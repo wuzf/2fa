@@ -488,7 +488,8 @@ function appearanceEditorClient(createAppearanceDraft, themeGuideUrl) {
 				);
 			}
 			if (!available.length && !failed.length) {
-				section.append(node('p', 'appearance-note', tr('appearanceCatalogEmpty')));
+				// Installed entries are hidden here, so a listed catalog can leave nothing to show.
+				section.append(node('p', 'appearance-note', tr(state.catalog.length ? 'appearanceCatalogAllInstalled' : 'appearanceCatalogEmpty')));
 			}
 		}
 		const cards = node('div', 'appearance-theme-grid');
