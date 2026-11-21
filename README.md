@@ -195,6 +195,12 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 - **导入主题** — 安装自己做好的主题 ZIP，或添加自己的主题目录
 - **制作主题** — 只换配色和布局用 v1（不写 JavaScript）；自己设计整个界面用 v2，从 [主题模板](https://github.com/wuzf/2fa-theme-template) 开始。详见 [自定义主题](docs/THEMES.md)
 
+|                  [Pixel](https://github.com/wuzf/2fa-theme-pixel)                  |                  [Sketch](https://github.com/wuzf/2fa-theme-sketch)                  |                  [Journal](https://github.com/wuzf/2fa-theme-journal)                  |                  [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                  |
+| :--------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------: |
+| ![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp) | ![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp) | ![Journal](https://raw.githubusercontent.com/wuzf/2fa-theme-journal/main/preview.webp) | ![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp) |
+
+以上是部分社区主题，全部主题见 [社区主题目录](https://github.com/wuzf/2fa-theme-mytheme)。
+
 主题导致页面无法操作时，访问 `https://你的域名/?safeMode=1` 临时停用主题。
 
 ### 安装为手机应用（PWA）

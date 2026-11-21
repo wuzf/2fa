@@ -195,6 +195,12 @@ Haz clic en el botón flotante → **⚙️ Ajustes → Apariencia y temas**:
 - **Importar tema** — Instala el ZIP de un tema que hayas creado o añade tu propio catálogo de temas.
 - **Crear tema** — Usa v1 para cambiar solo los colores y la disposición (sin JavaScript); usa v2 para diseñar toda la interfaz a tu manera, a partir de la [plantilla de temas](https://github.com/wuzf/2fa-theme-template). Consulta [Temas personalizados](../THEMES.md) (actualmente en chino).
 
+|                  [Pixel](https://github.com/wuzf/2fa-theme-pixel)                  |                  [Sketch](https://github.com/wuzf/2fa-theme-sketch)                  |                  [Journal](https://github.com/wuzf/2fa-theme-journal)                  |                  [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                  |
+| :--------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------: |
+| ![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp) | ![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp) | ![Journal](https://raw.githubusercontent.com/wuzf/2fa-theme-journal/main/preview.webp) | ![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp) |
+
+Estos son solo algunos temas de la comunidad; todos están en el [catálogo de temas de la comunidad](https://github.com/wuzf/2fa-theme-mytheme).
+
 Si un tema deja la página inutilizable, abre `https://tu-dominio/?safeMode=1` para desactivar los temas temporalmente.
 
 ### Instalar como aplicación móvil (PWA)

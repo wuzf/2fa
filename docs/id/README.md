@@ -195,6 +195,12 @@ Klik tombol mengambang → **⚙️ Pengaturan → Tampilan dan tema**:
 - **Impor tema** — Pasang ZIP tema buatan Anda sendiri, atau tambahkan katalog tema milik Anda
 - **Buat tema** — Gunakan v1 untuk mengubah warna dan tata letak saja (tanpa JavaScript); gunakan v2 untuk merancang seluruh antarmuka sendiri, dimulai dari [templat tema](https://github.com/wuzf/2fa-theme-template). Lihat [Tema kustom](../THEMES.md) (saat ini dalam bahasa Tionghoa)
 
+|                  [Pixel](https://github.com/wuzf/2fa-theme-pixel)                  |                  [Sketch](https://github.com/wuzf/2fa-theme-sketch)                  |                  [Journal](https://github.com/wuzf/2fa-theme-journal)                  |                  [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                  |
+| :--------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------: |
+| ![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp) | ![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp) | ![Journal](https://raw.githubusercontent.com/wuzf/2fa-theme-journal/main/preview.webp) | ![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp) |
+
+Ini hanya sebagian tema komunitas; semua tema ada di [katalog tema komunitas](https://github.com/wuzf/2fa-theme-mytheme).
+
 Jika tema membuat halaman tidak dapat digunakan, buka `https://domain-anda/?safeMode=1` untuk menonaktifkan tema sementara.
 
 ### Pasang sebagai aplikasi seluler (PWA)

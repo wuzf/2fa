@@ -195,6 +195,12 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 - **Импортировать тему** — Установка собственной темы из архива ZIP или добавление своего каталога тем
 - **Создать тему** — v1 меняет только цвета и макет (без JavaScript), v2 позволяет самостоятельно спроектировать весь интерфейс на основе [шаблона темы](https://github.com/wuzf/2fa-theme-template). Подробнее: [Пользовательские темы](../THEMES.md) (пока на китайском языке)
 
+|                  [Pixel](https://github.com/wuzf/2fa-theme-pixel)                  |                  [Sketch](https://github.com/wuzf/2fa-theme-sketch)                  |                  [Journal](https://github.com/wuzf/2fa-theme-journal)                  |                  [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                  |
+| :--------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------: |
+| ![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp) | ![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp) | ![Journal](https://raw.githubusercontent.com/wuzf/2fa-theme-journal/main/preview.webp) | ![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp) |
+
+Это лишь некоторые темы сообщества; все темы — в [каталоге тем сообщества](https://github.com/wuzf/2fa-theme-mytheme).
+
 Если из-за темы страницей невозможно пользоваться, откройте `https://ваш-домен/?safeMode=1`, чтобы временно отключить темы.
 
 ### Установка как мобильного приложения (PWA)

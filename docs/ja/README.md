@@ -195,6 +195,12 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 - **テーマをインポート** — 自作のテーマ ZIP をインストールするか、独自のテーマカタログを追加します
 - **テーマを作成** — 配色とレイアウトだけを変えるなら v1（JavaScript 不要）、画面全体を自分でデザインするなら v2 を使い、[テーマテンプレート](https://github.com/wuzf/2fa-theme-template)から始めます。詳しくは[カスタムテーマ](../THEMES.md)（現在は中国語）を参照してください
 
+|                  [Pixel](https://github.com/wuzf/2fa-theme-pixel)                  |                  [Sketch](https://github.com/wuzf/2fa-theme-sketch)                  |                  [Journal](https://github.com/wuzf/2fa-theme-journal)                  |                  [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                  |
+| :--------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------: |
+| ![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp) | ![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp) | ![Journal](https://raw.githubusercontent.com/wuzf/2fa-theme-journal/main/preview.webp) | ![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp) |
+
+上はコミュニティテーマの一部です。すべてのテーマは[コミュニティテーマカタログ](https://github.com/wuzf/2fa-theme-mytheme)で確認できます。
+
 テーマが原因でページを操作できなくなった場合は、`https://あなたのドメイン/?safeMode=1` を開くとテーマを一時的に無効にできます。
 
 ### モバイルアプリとしてインストール（PWA）

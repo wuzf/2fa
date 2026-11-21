@@ -195,6 +195,12 @@ Click the floating button → **⚙️ Settings → Appearance and themes**:
 - **Import theme** — Install a theme ZIP you built, or add your own theme catalog
 - **Make a theme** — Use v1 to change only colors and layout (no JavaScript); use v2 to design the whole interface, starting from the [theme template](https://github.com/wuzf/2fa-theme-template). See [Custom Themes](../THEMES.md) (currently Chinese)
 
+|                  [Pixel](https://github.com/wuzf/2fa-theme-pixel)                  |                  [Sketch](https://github.com/wuzf/2fa-theme-sketch)                  |                  [Journal](https://github.com/wuzf/2fa-theme-journal)                  |                  [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                  |
+| :--------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------: |
+| ![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp) | ![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp) | ![Journal](https://raw.githubusercontent.com/wuzf/2fa-theme-journal/main/preview.webp) | ![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp) |
+
+These are a few of the community themes; see the [community theme catalog](https://github.com/wuzf/2fa-theme-mytheme) for all of them.
+
 If a theme makes the page unusable, open `https://your-domain/?safeMode=1` to turn themes off temporarily.
 
 ### Install as Mobile App (PWA)

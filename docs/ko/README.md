@@ -195,6 +195,12 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 - **테마 가져오기** — 직접 만든 테마 ZIP을 설치하거나 자신만의 테마 카탈로그를 추가합니다
 - **테마 만들기** — 색상과 레이아웃만 바꾸려면 v1(JavaScript 불필요), 인터페이스 전체를 직접 디자인하려면 v2를 사용하고, [테마 템플릿](https://github.com/wuzf/2fa-theme-template)에서 시작합니다. 자세한 내용은 [사용자 지정 테마](../THEMES.md)(현재 중국어)를 참고하세요
 
+|                  [Pixel](https://github.com/wuzf/2fa-theme-pixel)                  |                  [Sketch](https://github.com/wuzf/2fa-theme-sketch)                  |                  [Journal](https://github.com/wuzf/2fa-theme-journal)                  |                  [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                  |
+| :--------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------: |
+| ![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp) | ![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp) | ![Journal](https://raw.githubusercontent.com/wuzf/2fa-theme-journal/main/preview.webp) | ![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp) |
+
+위는 커뮤니티 테마의 일부입니다. 전체 테마는 [커뮤니티 테마 카탈로그](https://github.com/wuzf/2fa-theme-mytheme)에서 볼 수 있습니다.
+
 테마 때문에 페이지를 조작할 수 없게 되면 `https://내-도메인/?safeMode=1`에 접속해 테마를 일시적으로 끌 수 있습니다.
 
 ### 모바일 앱으로 설치(PWA)

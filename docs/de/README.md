@@ -195,6 +195,12 @@ Klicken Sie auf die schwebende Schaltfläche → **⚙️ Einstellungen → Dars
 - **Thema importieren** — Ein selbst erstelltes Design als ZIP installieren oder einen eigenen Designkatalog hinzufügen.
 - **Thema erstellen** — Mit v1 nur Farben und Layout ändern (ohne JavaScript); mit v2 die gesamte Oberfläche selbst gestalten, ausgehend von der [Designvorlage](https://github.com/wuzf/2fa-theme-template). Siehe [Eigene Designs](../THEMES.md) (derzeit auf Chinesisch).
 
+|                  [Pixel](https://github.com/wuzf/2fa-theme-pixel)                  |                  [Sketch](https://github.com/wuzf/2fa-theme-sketch)                  |                  [Journal](https://github.com/wuzf/2fa-theme-journal)                  |                  [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                  |
+| :--------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------: |
+| ![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp) | ![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp) | ![Journal](https://raw.githubusercontent.com/wuzf/2fa-theme-journal/main/preview.webp) | ![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp) |
+
+Das ist eine Auswahl der Community-Designs; alle finden Sie im [Katalog der Community-Designs](https://github.com/wuzf/2fa-theme-mytheme).
+
 Wenn ein Design die Seite unbedienbar macht, öffnen Sie `https://ihre-domain/?safeMode=1`, um Designs vorübergehend zu deaktivieren.
 
 ### Als mobile App installieren (PWA)
