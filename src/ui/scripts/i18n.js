@@ -151,6 +151,7 @@ export function getI18nCode() {
       }
       if (typeof updateAppearanceBranding === 'function') updateAppearanceBranding();
       if (typeof refreshAppearanceLanguage === 'function') refreshAppearanceLanguage();
+      if (typeof refreshDocumentationLinks === 'function') refreshDocumentationLinks();
     }
 
     function setLanguage(lang, options = {}) {

@@ -241,6 +241,18 @@ describe('settings and installation language behavior', () => {
 		expect(document.getElementById('appReleaseNotice').hidden).toBe(true);
 	});
 
+	it('opens the wiki in Simplified Chinese and the README of the active language otherwise', () => {
+		const h = harness();
+		const links = () => [...document.querySelectorAll('a[data-i18n="pageDocumentation"]')].map((link) => link.getAttribute('href'));
+		h.api.setLanguage('zh-CN');
+		expect(links()).toEqual(['https://github.com/wuzf/2fa/wiki', 'https://github.com/wuzf/2fa/wiki']);
+		expect(h.api.getAppAboutState().links.documentation).toBe('https://github.com/wuzf/2fa/wiki');
+		h.api.setLanguage('ja');
+		const readme = 'https://github.com/wuzf/2fa/blob/main/docs/ja/README.md';
+		expect(links()).toEqual([readme, readme]);
+		expect(h.api.getAppAboutState().links.documentation).toBe(readme);
+	});
+
 	it('reports an up-to-date version once the check has run', async () => {
 		const h = harness();
 		h.storage.set('2fa-version-check', JSON.stringify({ latest: 'v0.0.1', checkedAt: Date.now() }));
