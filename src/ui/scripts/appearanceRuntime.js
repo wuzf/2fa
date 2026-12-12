@@ -254,13 +254,89 @@ export function createAppearanceController(document, options = {}) {
 			}
 		}
 		let variables = '';
+		const normalizeFontVar = (name, value) => {
+			const text = String(value ?? '');
+			if ((name === '--2fa-font' || name === '--2fa-code-font') && text.trim() === 'ui-monospace,monospace') {
+				return "'JetBrains Mono','Cascadia Mono',SFMono-Regular,Consolas,ui-monospace,monospace";
+			}
+			return text;
+		};
+		const parseHex = (hex) => {
+			const raw = String(hex || '')
+				.trim()
+				.replace(/^#/, '');
+			let r,
+				g,
+				b,
+				a = 1;
+			if (raw.length === 3 || raw.length === 4) {
+				r = parseInt(raw[0] + raw[0], 16);
+				g = parseInt(raw[1] + raw[1], 16);
+				b = parseInt(raw[2] + raw[2], 16);
+				if (raw.length === 4) {
+					a = parseInt(raw[3] + raw[3], 16) / 255;
+				}
+			} else if (raw.length === 6 || raw.length === 8) {
+				r = parseInt(raw.slice(0, 2), 16);
+				g = parseInt(raw.slice(2, 4), 16);
+				b = parseInt(raw.slice(4, 6), 16);
+				if (raw.length === 8) {
+					a = parseInt(raw.slice(6, 8), 16) / 255;
+				}
+			} else {
+				return null;
+			}
+			if ([r, g, b, a].some((channel) => Number.isNaN(channel))) {
+				return null;
+			}
+			return { r, g, b, a };
+		};
+		const contrastTextForHex = (hex, surfaceHex = '#ffffff') => {
+			const fg = parseHex(hex);
+			if (!fg) {
+				return null;
+			}
+			const bg = parseHex(surfaceHex) || { r: 255, g: 255, b: 255, a: 1 };
+			const r = fg.r * fg.a + bg.r * (1 - fg.a);
+			const g = fg.g * fg.a + bg.g * (1 - fg.a);
+			const b = fg.b * fg.a + bg.b * (1 - fg.a);
+			const linear = (channel) => {
+				const s = channel / 255;
+				return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+			};
+			const lum = (rc, gc, bc) => 0.2126 * linear(rc) + 0.7152 * linear(gc) + 0.0722 * linear(bc);
+			const l = lum(r, g, b);
+			const darkRef = lum(11, 13, 16) + 0.05;
+			const whiteContrast = 1.05 / (l + 0.05);
+			const darkContrast = (l + 0.05) / darkRef;
+			return whiteContrast >= darkContrast ? '#ffffff' : '#0b0d10';
+		};
+		const isBuiltin = String(snapshot.packageId || '').startsWith('builtin:');
+		const accentField = (manifest.settings || []).find(
+			(field) => field.binding?.type === 'variable' && field.binding?.name === '--2fa-accent',
+		);
+		const hasCustomAccent = Boolean(
+			accentField && Object.prototype.hasOwnProperty.call(settings, accentField.key) && settings[accentField.key] !== accentField.default,
+		);
+		const skipDefaultAccent = isBuiltin && !hasCustomAccent;
 		knownAttributes.forEach((name) => root.removeAttribute(name));
 		knownAttributes = [];
+		let emittedAccentValue = null;
+		let settingSurfaceValue = null;
 		(manifest.settings || []).forEach((field) => {
 			const value = Object.prototype.hasOwnProperty.call(settings, field.key) ? settings[field.key] : field.default;
 			const binding = field.binding || {};
 			if (binding.type === 'variable' && /^--(?:theme|2fa)-[a-z0-9-]+$/i.test(binding.name)) {
-				variables += binding.name + ':' + String(value ?? '') + (field.type === 'number' ? binding.unit || '' : '') + ';';
+				if (binding.name === '--2fa-accent' && skipDefaultAccent) {
+					return;
+				}
+				const cssValue = normalizeFontVar(binding.name, value);
+				variables += binding.name + ':' + cssValue + (field.type === 'number' ? binding.unit || '' : '') + ';';
+				if (binding.name === '--2fa-accent') {
+					emittedAccentValue = value;
+				} else if (binding.name === '--2fa-surface') {
+					settingSurfaceValue = value;
+				}
 			} else if (binding.type === 'attribute' && /^data-theme-option-[a-z0-9-]+$/.test(binding.name)) {
 				root.setAttribute(binding.name, String(value ?? ''));
 				knownAttributes.push(binding.name);
@@ -268,23 +344,49 @@ export function createAppearanceController(document, options = {}) {
 				content[binding.component] = { ...content[binding.component], [binding.field]: value };
 			}
 		});
+		const applyCustomAccent = !nativeStyles && (!builtinFluent || hasCustomAccent);
+		const modeSurfaces = { light: '#ffffff', dark: '#292929' };
 		const tokens = ['light', 'dark']
 			.map((mode) => {
-				const values = Object.entries(manifest.tokens?.[mode] || {})
-					.filter(([key]) => /^--(?:2fa|theme)-[a-z0-9-]+$/i.test(key))
-					.map(([key, value]) => key + ':' + String(value) + ';')
-					.join('');
+				const entries = Object.entries(manifest.tokens?.[mode] || {}).filter(
+					([key]) => /^--(?:2fa|theme)-[a-z0-9-]+$/i.test(key) && (!builtinFluent || hasCustomAccent || key !== '--2fa-accent'),
+				);
+				let values = entries.map(([key, value]) => key + ':' + normalizeFontVar(key, value) + ';').join('');
+				const surfaceHex = settingSurfaceValue || entries.find(([key]) => key === '--2fa-surface')?.[1] || modeSurfaces[mode];
+				const modeAccent = entries.find(([key]) => key === '--2fa-accent')?.[1];
+				const modeAccentText = contrastTextForHex(modeAccent, surfaceHex);
+				if (modeAccentText) {
+					values += '--2fa-accent-text:' + modeAccentText + ';';
+				}
 				return ':root[data-theme="' + mode + '"]{' + values + '}';
 			})
 			.join('\n');
+		const customAccentCss =
+			emittedAccentValue === null
+				? ''
+				: ['light', 'dark']
+						.map((mode) => {
+							const surfaceHex = settingSurfaceValue || manifest.tokens?.[mode]?.['--2fa-surface'] || modeSurfaces[mode];
+							const accentText = contrastTextForHex(emittedAccentValue, surfaceHex);
+							return accentText ? ':root[data-theme="' + mode + '"]{--2fa-accent-text:' + accentText + ';}' : '';
+						})
+						.join('\n');
 		setStyle('appearance-theme-css', nativeStyles ? '' : tokens + '\n' + (snapshot.css || ''));
-		setStyle('appearance-config-css', nativeStyles ? '' : ':root[data-theme]{' + variables + '}');
+		setStyle(
+			'appearance-config-css',
+			nativeStyles ? '' : ':root[data-theme]{' + variables + '}' + (customAccentCss ? '\n' + customAccentCss : ''),
+		);
 		document.getElementById('appearance-first-paint')?.remove();
 		root.dataset.themeId = snapshot.themeId || manifest.id || 'fluent';
 		if (nativeStyles) {
 			delete root.dataset.appearanceReady;
 		} else {
 			root.dataset.appearanceReady = 'true';
+		}
+		if (applyCustomAccent) {
+			root.dataset.appearanceAccent = 'custom';
+		} else {
+			delete root.dataset.appearanceAccent;
 		}
 		root.dataset.appearanceRevision = String(snapshot.revision || 0);
 		if (layoutRoot) {
