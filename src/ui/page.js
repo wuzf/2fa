@@ -1398,7 +1398,7 @@ function getHTMLBody(appearance = null) {
             <div class="settings-divider"></div>
             <div class="settings-section">
               <div class="settings-about-links">
-                <a class="btn btn-secondary btn-sm" href="${APP_LINKS.documentation}" target="_blank" rel="noopener noreferrer" data-i18n="pageDocumentation">使用文档</a>
+                <a class="btn btn-secondary btn-sm" href="${APP_LINKS.documentation}" target="_blank" rel="noopener noreferrer" data-documentation-link data-i18n="pageDocumentation">使用文档</a>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="openBrowserExtensionStore()" data-i18n="pageBrowserExtension">浏览器扩展</button>
                 <a class="btn btn-secondary btn-sm" href="${APP_LINKS.feedback}" target="_blank" rel="noopener noreferrer" data-i18n="pageFeedback">反馈问题</a>
                 <a class="btn btn-secondary btn-sm" href="${APP_LINKS.source}" target="_blank" rel="noopener noreferrer" data-i18n="aboutSourceCode">源代码</a>
@@ -1836,7 +1836,7 @@ function getHTMLBody(appearance = null) {
   <footer class="page-footer" id="officialThemeFooter">
     <div class="footer-content">
       <div class="footer-links">
-        <a href="https://github.com/wuzf/2fa/blob/main/README.md" target="_blank" rel="noopener noreferrer" class="footer-link" data-i18n="pageDocumentation">
+        <a href="${APP_LINKS.documentation}" target="_blank" rel="noopener noreferrer" class="footer-link" data-documentation-link data-i18n="pageDocumentation">
           使用文档
         </a>
         <span class="footer-separator">•</span>

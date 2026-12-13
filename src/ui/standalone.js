@@ -236,44 +236,142 @@ function getStandaloneAppearanceStyles(appearance) {
 		return '';
 	}
 	const manifest = appearance.manifest || {};
-	let css =
-		`:root {--2fa-background:#fafafa;--2fa-surface:#fff;--2fa-text:#242424;--2fa-muted:#616161;--2fa-accent:#0f6cbd;--2fa-border:#e0e0e0;--2fa-hover:#f0f0f0;--2fa-font:'Segoe UI',sans-serif;--2fa-code-font:ui-monospace,monospace;--2fa-radius:8px;--2fa-shadow:0 2px 4px #0000000a;--2fa-background-image:none;}
-    :root[data-theme="dark"] {--2fa-background:#1f1f1f;--2fa-surface:#292929;--2fa-text:#fff;--2fa-muted:#bdbdbd;--2fa-accent:#62abf5;--2fa-border:#424242;--2fa-hover:#383838;}
-  ` +
-		['light', 'dark']
-			.map(
-				(mode) =>
-					':root[data-theme="' +
-					mode +
-					'"]{' +
-					Object.entries(manifest.tokens?.[mode] || {})
-						.filter(([key]) => /^--(?:2fa|theme)-[a-z0-9-]+$/i.test(key))
-						.map(([key, value]) => key + ':' + value + ';')
-						.join('') +
-					'}',
-			)
-			.join('\n');
-	css += '\n' + (appearance.css || '') + '\n';
+	const isBuiltin = String(appearance.packageId || '').startsWith('builtin:');
+	const builtinFluent = appearance.packageId === 'builtin:fluent';
+	const accentField = (manifest.settings || []).find(
+		(field) => field.binding?.type === 'variable' && field.binding?.name === '--2fa-accent',
+	);
+	const hasCustomAccent = Boolean(
+		accentField &&
+		appearance.settings &&
+		Object.prototype.hasOwnProperty.call(appearance.settings, accentField.key) &&
+		appearance.settings[accentField.key] !== accentField.default,
+	);
+	const skipDefaultAccent = isBuiltin && !hasCustomAccent;
+	const normalizeFontVar = (name, value) => {
+		const text = String(value ?? '');
+		if ((name === '--2fa-font' || name === '--2fa-code-font') && text.trim() === 'ui-monospace,monospace') {
+			return "'JetBrains Mono','Cascadia Mono',SFMono-Regular,Consolas,ui-monospace,monospace";
+		}
+		return text;
+	};
+	const parseHex = (hex) => {
+		const raw = String(hex || '')
+			.trim()
+			.replace(/^#/, '');
+		let r,
+			g,
+			b,
+			a = 1;
+		if (raw.length === 3 || raw.length === 4) {
+			r = parseInt(raw[0] + raw[0], 16);
+			g = parseInt(raw[1] + raw[1], 16);
+			b = parseInt(raw[2] + raw[2], 16);
+			if (raw.length === 4) {
+				a = parseInt(raw[3] + raw[3], 16) / 255;
+			}
+		} else if (raw.length === 6 || raw.length === 8) {
+			r = parseInt(raw.slice(0, 2), 16);
+			g = parseInt(raw.slice(2, 4), 16);
+			b = parseInt(raw.slice(4, 6), 16);
+			if (raw.length === 8) {
+				a = parseInt(raw.slice(6, 8), 16) / 255;
+			}
+		} else {
+			return null;
+		}
+		if ([r, g, b, a].some((channel) => Number.isNaN(channel))) {
+			return null;
+		}
+		return { r, g, b, a };
+	};
+	const contrastTextForHex = (hex, surfaceHex = '#ffffff') => {
+		const fg = parseHex(hex);
+		if (!fg) {
+			return null;
+		}
+		const bg = parseHex(surfaceHex) || { r: 255, g: 255, b: 255, a: 1 };
+		const r = fg.r * fg.a + bg.r * (1 - fg.a);
+		const g = fg.g * fg.a + bg.g * (1 - fg.a);
+		const b = fg.b * fg.a + bg.b * (1 - fg.a);
+		const linear = (channel) => {
+			const s = channel / 255;
+			return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+		};
+		const lum = (rc, gc, bc) => 0.2126 * linear(rc) + 0.7152 * linear(gc) + 0.0722 * linear(bc);
+		const l = lum(r, g, b);
+		const darkRef = lum(11, 13, 16) + 0.05;
+		const whiteContrast = 1.05 / (l + 0.05);
+		const darkContrast = (l + 0.05) / darkRef;
+		return whiteContrast >= darkContrast ? '#ffffff' : '#0b0d10';
+	};
 	let variables = '';
+	let emittedAccentValue = null;
+	let settingSurfaceValue = null;
 	for (const field of manifest.settings || []) {
 		if (field.binding?.type !== 'variable' || !/^--(?:2fa|theme)-[a-z0-9-]+$/i.test(field.binding.name)) {
 			continue;
 		}
+		if (field.binding.name === '--2fa-accent' && skipDefaultAccent) {
+			continue;
+		}
 		const value = appearance.settings?.[field.key] ?? field.default;
-		variables += field.binding.name + ':' + String(value ?? '') + (field.type === 'number' ? field.binding.unit || '' : '') + ';';
+		variables +=
+			field.binding.name +
+			':' +
+			normalizeFontVar(field.binding.name, value) +
+			(field.type === 'number' ? field.binding.unit || '' : '') +
+			';';
+		if (field.binding.name === '--2fa-accent') {
+			emittedAccentValue = value;
+		} else if (field.binding.name === '--2fa-surface') {
+			settingSurfaceValue = value;
+		}
 	}
+	const modeSurfaces = { light: '#ffffff', dark: '#292929' };
+	let css =
+		`:root {--2fa-background:#fafafa;--2fa-surface:#fff;--2fa-text:#242424;--2fa-muted:#616161;--2fa-accent:#0f6cbd;--2fa-accent-text:#ffffff;--2fa-border:#e0e0e0;--2fa-hover:#f0f0f0;--2fa-font:'Segoe UI',sans-serif;--2fa-code-font:'JetBrains Mono','Cascadia Mono',SFMono-Regular,Consolas,ui-monospace,monospace;--2fa-radius:8px;--2fa-shadow:0 2px 4px #0000000a;--2fa-background-image:none;}
+    :root[data-theme="dark"] {--2fa-background:#1f1f1f;--2fa-surface:#292929;--2fa-text:#fff;--2fa-muted:#bdbdbd;--2fa-accent:#62abf5;--2fa-accent-text:#0b0d10;--2fa-border:#424242;--2fa-hover:#383838;}
+  ` +
+		['light', 'dark']
+			.map((mode) => {
+				const entries = Object.entries(manifest.tokens?.[mode] || {}).filter(
+					([key]) => /^--(?:2fa|theme)-[a-z0-9-]+$/i.test(key) && (!builtinFluent || hasCustomAccent || key !== '--2fa-accent'),
+				);
+				let values = entries.map(([key, value]) => key + ':' + normalizeFontVar(key, value) + ';').join('');
+				const surfaceHex = settingSurfaceValue || entries.find(([key]) => key === '--2fa-surface')?.[1] || modeSurfaces[mode];
+				const modeAccent = entries.find(([key]) => key === '--2fa-accent')?.[1];
+				const modeAccentText = contrastTextForHex(modeAccent, surfaceHex);
+				if (modeAccentText) {
+					values += '--2fa-accent-text:' + modeAccentText + ';';
+				}
+				return ':root[data-theme="' + mode + '"]{' + values + '}';
+			})
+			.join('\n');
+	css += '\n' + (appearance.css || '') + '\n';
+	const customAccentCss =
+		emittedAccentValue === null
+			? ''
+			: ['light', 'dark']
+					.map((mode) => {
+						const surfaceHex = settingSurfaceValue || manifest.tokens?.[mode]?.['--2fa-surface'] || modeSurfaces[mode];
+						const accentText = contrastTextForHex(emittedAccentValue, surfaceHex);
+						return accentText ? ':root[data-theme="' + mode + '"]{--2fa-accent-text:' + accentText + ';}' : '';
+					})
+					.join('\n');
 	css +=
 		':root[data-theme]{' +
 		variables +
 		`
       --page-bg:var(--2fa-background);--page-surface:var(--2fa-surface);--page-hover:var(--2fa-hover,var(--2fa-surface));
       --page-text:var(--2fa-text);--page-muted:var(--2fa-muted);--page-line:var(--2fa-border);--page-stroke:var(--2fa-border);
-      --page-brand:var(--2fa-accent);--page-shadow:var(--2fa-shadow);
+      --page-brand:var(--2fa-accent);--page-brand-text:var(--2fa-accent-text,#ffffff);--page-shadow:var(--2fa-shadow);
     }
+    ${customAccentCss}
     body {font-family:var(--2fa-font);font-size:var(--2fa-font-size,14px);background-image:var(--2fa-background-image);background-size:cover;}
     .standalone-card {border-radius:var(--2fa-radius);}
     .token-value,.next-token-value {font-family:var(--2fa-code-font);}
-    .page-button,.page-button:hover {background:var(--page-brand);border-color:var(--page-brand);}
+    .page-button,.page-button:hover {background:var(--page-brand);border-color:var(--page-brand);color:var(--page-brand-text);}
   `;
 	return css;
 }

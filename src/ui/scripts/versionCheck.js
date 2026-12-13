@@ -4,14 +4,27 @@
  */
 
 import { APP_VERSION } from '../../utils/version.js';
+import { SUPPORTED_LANGUAGES } from '../../shared/languages.js';
 
 const GITHUB_REPO = 'wuzf/2fa';
 // 检查结果缓存 24 小时，避免频繁请求 GitHub API（匿名限额 60 次/小时/IP）
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
-/** 官方底部、设置「关于」页和主题共用的链接 */
+/** 「使用文档」按界面语言打开：Wiki 是简体中文手册，其他语言打开各自的 README */
+export const DOCUMENTATION_LINKS = Object.freeze(
+	Object.fromEntries(
+		SUPPORTED_LANGUAGES.map((language) => [
+			language,
+			language === 'zh-CN'
+				? `https://github.com/${GITHUB_REPO}/wiki`
+				: `https://github.com/${GITHUB_REPO}/blob/main/docs/${language}/README.md`,
+		]),
+	),
+);
+
+/** 官方底部、设置「关于」页和主题共用的链接；页面默认是简体中文 */
 export const APP_LINKS = Object.freeze({
-	documentation: `https://github.com/${GITHUB_REPO}/blob/main/README.md`,
+	documentation: DOCUMENTATION_LINKS['zh-CN'],
 	feedback: `https://github.com/${GITHUB_REPO}/issues`,
 	source: `https://github.com/${GITHUB_REPO}`,
 	releases: `https://github.com/${GITHUB_REPO}/releases/latest`,
@@ -30,7 +43,17 @@ export function getVersionCheckCode() {
     let availableVersion = null;
     let latestVersionKnown = false;
     const APP_LINKS = ${JSON.stringify(APP_LINKS)};
+    const DOCUMENTATION_LINKS = ${JSON.stringify(DOCUMENTATION_LINKS)};
     const RELEASE_NOTICE_KEY = '2fa-release-notice-dismissed';
+
+    function getDocumentationLink() {
+      return DOCUMENTATION_LINKS[typeof getLanguage === 'function' ? getLanguage() : 'en'] || DOCUMENTATION_LINKS.en;
+    }
+
+    // applyTranslations 在启动和切换语言时调用
+    function refreshDocumentationLinks() {
+      document.querySelectorAll('a[data-documentation-link]').forEach(link => link.setAttribute('href', getDocumentationLink()));
+    }
 
     // 主题通过 SDK 的 host.about 读取；版本号不带 v 前缀
     function getAppAboutState() {
@@ -40,7 +63,7 @@ export function getVersionCheckCode() {
         upToDate: latestVersionKnown && !availableVersion,
         author: 'wuzf',
         license: 'MIT',
-        links: { ...APP_LINKS }
+        links: { ...APP_LINKS, documentation: getDocumentationLink() }
       };
     }
 

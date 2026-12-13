@@ -137,7 +137,11 @@ export function createAppPreviewMockSdk({ config, call, report, now = Date.now, 
 					author: 'wuzf',
 					license: 'MIT',
 					links: {
-						documentation: 'https://github.com/wuzf/2fa/blob/main/README.md',
+						// Same rule as the host: the wiki is the Simplified Chinese manual, other languages open their README.
+						documentation:
+							config.language === 'zh-CN'
+								? 'https://github.com/wuzf/2fa/wiki'
+								: `https://github.com/wuzf/2fa/blob/main/docs/${config.language || 'en'}/README.md`,
 						feedback: 'https://github.com/wuzf/2fa/issues',
 						source: 'https://github.com/wuzf/2fa',
 						releases: 'https://github.com/wuzf/2fa/releases/latest',

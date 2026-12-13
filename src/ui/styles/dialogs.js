@@ -185,7 +185,7 @@ export function getDialogStyles() {
       transition: background-color .12s ease;
     }
     .modal .btn:hover { background: var(--dialog-hover); box-shadow: none; transform: none; }
-    .modal .btn-primary { background: var(--btn-primary-bg); border-color: var(--btn-primary-bg); color: #fff; }
+    .modal .btn-primary { background: var(--btn-primary-bg); border-color: var(--btn-primary-bg); color: var(--btn-primary-text, #fff); }
     .modal .btn-primary:hover { background: var(--btn-primary-hover); }
     .modal .btn-danger { background: #b10e1c; border-color: #b10e1c; color: #fff; }
     .modal .btn-danger:hover { background: #960b18; }

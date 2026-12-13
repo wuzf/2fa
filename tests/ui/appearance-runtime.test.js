@@ -12,15 +12,16 @@ import { getSearchCode } from '../../src/ui/scripts/search.js';
 import { createOfficialAccountView } from '../../src/ui/scripts/officialAccountView.js';
 import { getStyles } from '../../src/ui/styles/index.js';
 import { getBuiltinTheme } from '../../src/themes/builtins.js';
-import { validateManifest } from '../../src/themes/schema.js';
+import { validateManifest, validateSettingValue } from '../../src/themes/schema.js';
 import { createMainPage } from '../../src/ui/page.js';
+import { getStandaloneHead } from '../../src/ui/standalone.js';
 import { createDefaultAppearance } from '../../src/api/themes.js';
 
 const windows = [];
 function page() {
 	const window = new Window({ url: 'https://example.com' });
 	windows.push(window);
-	window.document.body.innerHTML = `<div class="container"><div class="content"><div class="search-section"><div class="search-action-row"><input id="searchInput"><div class="sort-controls"><button id="sortTrigger">Sort</button></div></div><span id="searchStats"></span></div><div id="menuOverlay"></div><div id="offlineQueue"></div><div id="hiddenSecrets"></div><div id="loading"></div><div id="secretsList"></div><div id="emptyState"></div></div></div><div class="action-menu-float"><button id="mainActionBtn"></button><div id="actionSubmenu"></div></div><footer class="page-footer">Footer</footer><div class="modal"><input id="unsavedModalInput" value="keep me"></div>`;
+	window.document.body.innerHTML = `<div class="container"><div class="content"><div class="search-section"><div class="search-action-row"><input id="searchInput"><div class="sort-controls"><button id="sortTrigger">Sort</button></div></div><span id="searchStats"></span></div><div id="menuOverlay"></div><div id="offlineQueue"></div><div id="hiddenSecrets"></div><div id="loading"></div><div id="secretsList"></div><div id="emptyState"></div></div></div><div class="action-menu-float"><button id="mainActionBtn" class="main-action-button"></button><div id="actionSubmenu"></div></div><footer class="page-footer">Footer</footer><div class="modal"><input id="unsavedModalInput" value="keep me"></div>`;
 	return window;
 }
 const layout = {
@@ -420,6 +421,11 @@ describe('appearance runtime', () => {
 		expect(window.getComputedStyle(document.querySelector('[data-part="account-header"]')).minWidth).toBe('0');
 		expect(window.getComputedStyle(document.querySelector('[data-part="account-name"]')).textOverflow).toBe('ellipsis');
 		expect(window.getComputedStyle(document.querySelector('[data-part="code"]')).fontSize).toBe('25px');
+		expect(window.getComputedStyle(document.querySelector('[data-part="account-header"]')).display).toBe(width >= 768 ? 'contents' : 'flex');
+		expect(window.getComputedStyle(document.querySelector('[data-part="identity"]')).gridColumn).toBe(width >= 768 ? '1' : 'auto');
+		expect(window.getComputedStyle(document.querySelector('[data-part="codes"]')).gridColumn).toBe(width >= 768 ? '2' : 'auto');
+		expect(window.getComputedStyle(document.querySelector('[data-part="menu"]')).gridColumn).toBe(width >= 768 ? '3' : 'auto');
+		expect(compact.manifest.layout.header.some((item) => item === 'actions' || item?.id === 'actions')).toBe(true);
 		controller.apply({
 			...compact,
 			css: '[data-part="account"]{display:block;padding:7px}[data-part="code"]{font-size:31px}[data-part="region-main"]{display:grid}',
@@ -707,5 +713,147 @@ describe('appearance runtime', () => {
 		link.href = '/';
 		window.document.body.append(link);
 		expect(link.dispatchEvent(new window.MouseEvent('click', { cancelable: true, bubbles: true }))).toBe(false);
+	});
+
+	it('keeps purple breathing FAB, preserves legacy Monospace values, and keeps button foreground accessible across surfaces', () => {
+		const html = getStyles();
+		const window = page();
+		const document = window.document;
+		document.body.className = 'fluent-app';
+		document.documentElement.dataset.theme = 'light';
+		const styles = document.createElement('style');
+		styles.textContent = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+		document.head.append(styles);
+
+		const fab = document.getElementById('mainActionBtn');
+		expect(fab.classList.contains('main-action-button')).toBe(true);
+		const defaultFabLight = window.getComputedStyle(fab);
+		expect(defaultFabLight.backgroundColor).toBe('#8e44ad');
+		expect(defaultFabLight.color).toBe('#fff');
+		expect(defaultFabLight.animation).toContain('fab-breath');
+
+		const actionBtn = document.createElement('button');
+		actionBtn.className = 'workspace-action';
+		document.getElementById('emptyState').append(actionBtn);
+		expect(window.getComputedStyle(actionBtn).backgroundColor).toBe('#0f6cbd');
+		expect(window.getComputedStyle(actionBtn).color).toBe('#ffffff');
+
+		document.documentElement.dataset.theme = 'dark';
+		expect(window.getComputedStyle(actionBtn).backgroundColor).toBe('#62abf5');
+		expect(window.getComputedStyle(actionBtn).color).toBe('#0b0d10');
+		document.documentElement.dataset.theme = 'light';
+
+		const fluent = getBuiltinTheme('fluent');
+		const fontField = fluent.manifest.settings.find((field) => field.key === 'font');
+		expect(validateSettingValue(fontField, 'ui-monospace,monospace')).toBe(true);
+
+		const controller = createAppearanceController(document);
+		controller.apply({ ...fluent, settings: { radius: '16px', font: 'ui-monospace,monospace' } });
+
+		const rootStyle = window.getComputedStyle(document.documentElement);
+		for (const stack of [
+			rootStyle.getPropertyValue('--2fa-code-font'),
+			rootStyle.getPropertyValue('--2fa-font'),
+			fluent.manifest.tokens.light['--2fa-code-font'],
+		]) {
+			const normalized = stack.toLowerCase();
+			expect(normalized.indexOf('jetbrains mono')).toBeGreaterThanOrEqual(0);
+			expect(normalized.indexOf('jetbrains mono')).toBeLessThan(normalized.indexOf('ui-monospace'));
+		}
+
+		// Changing only radius/font on builtin:fluent preserves official Fluent brand colors.
+		expect(document.documentElement.dataset.appearanceAccent).toBeUndefined();
+		expect(window.getComputedStyle(document.body).getPropertyValue('--workspace-brand').trim()).toBe('#0f6cbd');
+		expect(window.getComputedStyle(actionBtn).backgroundColor).toBe('#0f6cbd');
+
+		const modalBtn = document.createElement('button');
+		modalBtn.className = 'btn-primary';
+		document.querySelector('.modal').append(modalBtn);
+		const previewLogin = document.createElement('section');
+		previewLogin.className = 'appearance-preview-login';
+		const previewBtn = document.createElement('button');
+		previewLogin.append(previewBtn);
+		document.body.append(previewLogin);
+
+		const checkWorkspaceButtons = (expectedColor) => {
+			expect(window.getComputedStyle(actionBtn).color).toBe(expectedColor);
+			expect(window.getComputedStyle(modalBtn).color).toBe(expectedColor);
+			expect(window.getComputedStyle(previewBtn).color).toBe(expectedColor);
+		};
+
+		controller.apply({ ...fluent, settings: { accent: '#ffffff' } });
+		expect(document.documentElement.dataset.appearanceAccent).toBe('custom');
+		expect(window.getComputedStyle(actionBtn).backgroundColor).toBe('#ffffff');
+		checkWorkspaceButtons('#0b0d10');
+
+		controller.apply({ ...fluent, settings: { accent: '#787878' } });
+		checkWorkspaceButtons('#ffffff');
+
+		controller.apply({ ...fluent, settings: { accent: '#7d7d7d' } });
+		checkWorkspaceButtons('#0b0d10');
+
+		controller.apply({ ...fluent, settings: { accent: '#00000020' } });
+		checkWorkspaceButtons('#0b0d10');
+		document.documentElement.dataset.theme = 'dark';
+		checkWorkspaceButtons('#ffffff');
+
+		controller.apply({ ...fluent, settings: { accent: '#1d4ed8' } });
+		checkWorkspaceButtons('#ffffff');
+
+		controller.apply(getBuiltinTheme('compact'));
+		expect(window.getComputedStyle(document.body).getPropertyValue('--workspace-brand').trim()).toBe('#65b5ff');
+		checkWorkspaceButtons('#0b0d10');
+
+		const checkStandaloneButton = (appearance, mode, expectedColor, expectedBg) => {
+			const sw = new Window({ url: 'https://example.com' });
+			windows.push(sw);
+			sw.document.documentElement.dataset.theme = mode;
+			const st = sw.document.createElement('style');
+			st.textContent = getStandaloneHead('Test', '', appearance).match(/<style>([\s\S]*?)<\/style>/)[1];
+			sw.document.head.append(st);
+			const btn = sw.document.createElement('button');
+			btn.className = 'page-button';
+			sw.document.body.append(btn);
+			const btnStyle = sw.getComputedStyle(btn);
+			expect(btnStyle.color).toBe(expectedColor);
+			if (expectedBg) {
+				expect(btnStyle.backgroundColor).toBe(expectedBg);
+			}
+		};
+		checkStandaloneButton({ ...fluent, settings: { accent: '#ffffff' } }, 'light', '#0b0d10', '#ffffff');
+		checkStandaloneButton({ ...fluent, settings: { accent: '#787878' } }, 'light', '#ffffff');
+		checkStandaloneButton({ ...fluent, settings: { accent: '#7d7d7d' } }, 'light', '#0b0d10');
+		checkStandaloneButton({ ...fluent, settings: { accent: '#00000020' } }, 'light', '#0b0d10');
+		checkStandaloneButton({ ...fluent, settings: { accent: '#00000020' } }, 'dark', '#ffffff');
+		checkStandaloneButton({ ...fluent, settings: { accent: '#1d4ed8' } }, 'dark', '#ffffff');
+		checkStandaloneButton(getBuiltinTheme('compact'), 'dark', '#0b0d10', '#65b5ff');
+
+		// Third-party v1 theme binding default --2fa-accent without tokens must emit its default accent, and
+		// setting-bound --2fa-surface must drive semi-transparent accent foreground contrast on workspace & standalone.
+		const thirdPartyTheme = {
+			packageId: 'a'.repeat(64),
+			themeId: 'custom-v1',
+			manifest: {
+				id: 'custom-v1',
+				layout,
+				settings: [
+					{ key: 'accent', type: 'color', label: 'Accent', default: '#cc0000', binding: { type: 'variable', name: '--2fa-accent' } },
+					{ key: 'surface', type: 'color', label: 'Surface', default: '#ffffff', binding: { type: 'variable', name: '--2fa-surface' } },
+				],
+			},
+		};
+		document.documentElement.dataset.theme = 'light';
+		controller.apply(thirdPartyTheme);
+		expect(window.getComputedStyle(actionBtn).backgroundColor).toBe('#cc0000');
+		checkWorkspaceButtons('#ffffff');
+		checkStandaloneButton(thirdPartyTheme, 'light', '#ffffff', '#cc0000');
+
+		const darkSurfaceSemiAccent = {
+			...thirdPartyTheme,
+			settings: { surface: '#101010', accent: '#00000020' },
+		};
+		controller.apply(darkSurfaceSemiAccent);
+		checkWorkspaceButtons('#ffffff');
+		checkStandaloneButton(darkSurfaceSemiAccent, 'light', '#ffffff');
 	});
 });

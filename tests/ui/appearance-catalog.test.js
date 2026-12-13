@@ -110,15 +110,26 @@ describe('community theme catalog', () => {
 		expect(h.document.querySelector('[data-appearance-action=catalog-retry]')).not.toBeNull();
 	});
 
-	it('hides catalog entries that are already installed and shows the empty state', async () => {
+	it('hides catalog entries that are already installed and says every listed theme is installed', async () => {
 		const pkg = await theme();
 		const h = harness({ theme: getBuiltinTheme('fluent') });
 		setup(h, { catalog: [entry(pkg)], installed: [pkg] });
 		await h.window.showAppearanceEditor();
 		await flush();
 		expect(cards(h)).toHaveLength(0);
-		expect(catalogText(h)).toContain(zh.appearanceCatalogEmpty);
+		expect(catalogText(h)).toContain(zh.appearanceCatalogAllInstalled);
+		expect(catalogText(h)).not.toContain(zh.appearanceCatalogEmpty);
 		expect(themeCard(h, pkg.packageId)).not.toBeNull();
+	});
+
+	it('shows the empty state when the catalog lists no themes', async () => {
+		const h = harness({ theme: getBuiltinTheme('fluent') });
+		setup(h, { catalog: [] });
+		await h.window.showAppearanceEditor();
+		await flush();
+		expect(cards(h)).toHaveLength(0);
+		expect(catalogText(h)).toContain(zh.appearanceCatalogEmpty);
+		expect(catalogText(h)).not.toContain(zh.appearanceCatalogAllInstalled);
 	});
 
 	it('installs the selected package identity, selects it without applying and keeps the trust confirmation', async () => {

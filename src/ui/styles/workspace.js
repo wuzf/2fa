@@ -7,6 +7,7 @@ export function getWorkspaceStyles() {
       --workspace-hover: #f0f0f0;
       --workspace-selected: #eff6fc;
       --workspace-brand: #0f6cbd;
+      --workspace-brand-text: #ffffff;
       --workspace-text: #242424;
       --workspace-muted: #616161;
       --workspace-line: #e0e0e0;
@@ -68,6 +69,7 @@ export function getWorkspaceStyles() {
       --workspace-hover: #383838;
       --workspace-selected: #20384c;
       --workspace-brand: #62abf5;
+      --workspace-brand-text: #0b0d10;
       --workspace-text: #ffffff;
       --workspace-muted: #bdbdbd;
       --workspace-line: #424242;
@@ -160,8 +162,8 @@ export function getWorkspaceStyles() {
     .fluent-app .empty-state .icon svg { width: 36px; height: 36px; }
     .fluent-app .empty-state h3 { font-size: 20px; font-weight: 600; color: var(--workspace-text); margin-bottom: 8px; }
     .fluent-app .empty-state p { font-size: 14px; line-height: 22px; }
-    .fluent-app .workspace-action { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 6px 16px; margin-top: 20px; border: 1px solid #0f6cbd; border-radius: 4px; background: #0f6cbd; color: #fff; font: 600 14px/20px 'Segoe UI','Microsoft YaHei',sans-serif; cursor: pointer; }
-    .fluent-app .workspace-action:hover { background: #115ea3; }
+    .fluent-app .workspace-action { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 6px 16px; margin-top: 20px; border: 1px solid var(--workspace-brand); border-radius: 4px; background: var(--workspace-brand); color: var(--workspace-brand-text); font: 600 14px/20px 'Segoe UI','Microsoft YaHei',sans-serif; cursor: pointer; }
+    .fluent-app .workspace-action:hover { background: var(--workspace-brand); filter: brightness(0.92); }
     .fluent-app .page-footer { background: transparent; font-size: 12px; padding-bottom: 28px; border-top: 1px solid var(--workspace-line); }
     .fluent-app .footer-link, .fluent-app .footer-info { color: var(--workspace-muted); }
     .fluent-app .footer-link:hover { color: var(--workspace-brand); }

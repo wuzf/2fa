@@ -1861,6 +1861,7 @@
 	"Loading community themes…": "コミュニティテーマを読み込み中…",
 	"Community themes are unavailable. Try again later.": "コミュニティテーマを読み込めません。しばらくしてから再試行してください。",
 	"No community themes are listed yet.": "公開されているコミュニティテーマはまだありません。",
+	"All community themes are installed. Choose one under Themes above.": "コミュニティテーマはすべてインストール済みです。上の「テーマ」から選択してください。",
 	"Choose theme": "テーマを選択",
 	"Update theme": "テーマを更新",
 	"Update official themes automatically": "公式テーマを自動更新",
