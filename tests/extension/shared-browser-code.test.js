@@ -94,6 +94,7 @@ describe('shared modules in standalone Worker pages', () => {
 				filtered: filterAccountsByQuery(testAccounts, 'Google'),
 				groups: groupSecretsByServiceFamily(testAccounts, testAccounts),
 				domain: resolveServiceDomain('https://accounts.google.com/signin'),
+				productLogo: getServiceLogo('Gemini'),
 				rejectedDomain: resolveServiceDomain('GitHub@evil.example/signin'),
 				cache: parseOfflineSecretsCache(testCache),
 				clock: parseOfflineClockCache(testClock, testNow, testNow),
@@ -110,6 +111,7 @@ describe('shared modules in standalone Worker pages', () => {
 			expect(web.filtered).toEqual(filterAccountsByQuery(accounts, 'Google'));
 			expect(web.groups).toEqual(groupSecretsByServiceFamily(accounts, accounts));
 			expect(web.domain).toBe(resolveServiceDomain('https://accounts.google.com/signin'));
+			expect(web.productLogo).toBe('/api/favicon/gemini.google.com');
 			expect(web.rejectedDomain).toBeNull();
 			expect(web.cache).toEqual(parseOfflineSecretsCache(browser.testCache));
 			expect(web.clock).toEqual(parseOfflineClockCache(browser.testClock, browser.testNow, browser.testNow));

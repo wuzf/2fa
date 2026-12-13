@@ -169,9 +169,22 @@ describe('service identity resolution', () => {
 		expect(api.resolveServiceDomain('github.com.evil.example')).toBeNull();
 		expect(api.resolveServiceDomain('YouTube Premium')).toBe('youtube.com');
 		expect(api.resolveServiceDomain('OneDrive Business')).toBe('onedrive.live.com');
-		expect(api.resolveServiceDomain('ChatGPT Team')).toBe('openai.com');
+		expect(api.resolveServiceDomain('ChatGPT Team')).toBe('chatgpt.com');
 		expect(api.resolveServiceDomain('PayPal Business')).toBe('paypal.com');
 		expect(api.resolveServiceDomain('AWSConsole')).toBe('aws.amazon.com');
+	});
+
+	it('keeps the original account families for products with their own icons', () => {
+		for (const [parent, names] of Object.entries({
+			OpenAI: ['ChatGPT Team', 'chatgpt.com', 'Codex', 'OpenAI Platform'],
+			Anthropic: ['Claude', 'Claude Code', 'claude.ai', 'platform.claude.com'],
+			Microsoft: ['Microsoft Copilot', 'Hotmail', 'login.live.com'],
+		})) {
+			for (const name of names) {
+				expect(api.resolveServiceIdentity(name).key).toBe(api.resolveServiceIdentity(parent).key);
+			}
+		}
+		expect(api.resolveServiceIdentity('Gemini').key).not.toBe(api.resolveServiceIdentity('gemini.com').key);
 	});
 
 	it('keeps punctuation-sensitive exact mappings distinct', () => {

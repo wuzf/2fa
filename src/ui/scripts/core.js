@@ -190,10 +190,9 @@ export function getCoreCode() {
     function getServiceLogo(serviceName) {
       if (!serviceName) return null;
 
-      // Keep card icons aligned with smart aggregation. The aggregation module
-      // is emitted into the same browser script and owns the canonical resolver.
-      if (typeof resolveServiceDomain === 'function') {
-        const resolvedDomain = resolveServiceDomain(serviceName);
+      // Share product icons with the extension, including offline cards.
+      if (typeof resolveServiceIconDomain === 'function') {
+        const resolvedDomain = resolveServiceIconDomain(serviceName);
         return resolvedDomain ? \`/api/favicon/\${resolvedDomain}\` : null;
       }
 

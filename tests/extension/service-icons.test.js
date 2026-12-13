@@ -32,6 +32,44 @@ afterEach(() => {
 });
 
 describe('bounded offline service icons', () => {
+	it('uses the same product icons for offline accounts and distinguishes the Gemini exchange', () => {
+		const names = ['Claude Code', 'claude.ai', 'ChatGPT', 'Codex', 'Gemini', 'gemini.google.com', 'gemini.com', '豆包', 'DeepSeek'];
+		expect(collectServiceDomains(names.map((name) => ({ name })))).toEqual([
+			'claude.ai',
+			'chatgpt.com',
+			'gemini.google.com',
+			'gemini.com',
+			'doubao.com',
+			'deepseek.com',
+		]);
+	});
+
+	it('recognizes additional issuers and regional login domains', () => {
+		const names = ['EU.org', 'Firefox', 'Firefox Accounts', 'Mozilla account', 'Docker Hub', 'npmjs', 'Atlassian', 'vault.bitwarden.eu'];
+		expect(collectServiceDomains(names.map((name) => ({ name })))).toEqual([
+			'nic.eu.org',
+			'firefox.com',
+			'accounts.firefox.com',
+			'mozilla.org',
+			'hub.docker.com',
+			'npmjs.com',
+			'atlassian.com',
+			'vault.bitwarden.eu',
+		]);
+	});
+
+	it('deduplicates domain and brand labels while keeping Bybit EU separate', () => {
+		const names = ['Node Seek', 'nodeseek.com', '华为', 'huawei.com', 'Bybit EU', 'bybit.eu', 'Bybit', 'Vodafone', 'OKX', 'okx.com'];
+		expect(collectServiceDomains(names.map((name) => ({ name })))).toEqual([
+			'nodeseek.com',
+			'huawei.com',
+			'bybit.eu',
+			'bybit.com',
+			'vodafone.com',
+			'okx.com',
+		]);
+	});
+
 	it('uses the shared service resolver, removes duplicates and limits domains', () => {
 		expect(collectServiceDomains([...ACCOUNTS, { name: 'alice@example.com' }, { name: '../private' }, null])).toEqual([
 			'github.com',

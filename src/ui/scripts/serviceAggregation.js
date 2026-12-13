@@ -1,5 +1,5 @@
 import { createServiceAggregation } from '../../shared/service-aggregation.js';
-import { SERVICE_FAMILY_ALIASES, SERVICE_FAMILY_NAMES, SERVICE_FUZZY_MATCH_KEYS } from '../config/serviceLogos.js';
+import { SERVICE_ICON_ALIASES, SERVICE_FAMILY_ALIASES, SERVICE_FAMILY_NAMES, SERVICE_FUZZY_MATCH_KEYS } from '../config/serviceLogos.js';
 
 /** Emit the self-contained shared closure with stable browser bindings. */
 export function getServiceAggregationCode() {
@@ -9,6 +9,7 @@ export function getServiceAggregationCode() {
 	normalizeServiceExactName,
 	splitServiceWords,
 	resolveServiceDomain,
+	resolveServiceIconDomain,
 	resolveServiceFamilyDomain,
 	resolveServiceIdentity,
 	getOtherServiceGroupName,
@@ -18,6 +19,7 @@ export function getServiceAggregationCode() {
 	getServiceCacheSizes
 } = (${createServiceAggregation.toString()})({
 	SERVICE_LOGOS,
+	SERVICE_ICON_ALIASES: ${JSON.stringify(SERVICE_ICON_ALIASES)},
 	SERVICE_FAMILY_ALIASES: ${JSON.stringify(SERVICE_FAMILY_ALIASES)},
 	SERVICE_FAMILY_NAMES: ${JSON.stringify(SERVICE_FAMILY_NAMES)},
 	SERVICE_FUZZY_MATCH_KEYS: ${JSON.stringify(SERVICE_FUZZY_MATCH_KEYS)},

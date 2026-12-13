@@ -1,4 +1,4 @@
-import { resolveServiceDomain } from '../../../src/shared/service-aggregation.js';
+import { resolveServiceIconDomain } from '../../../src/shared/service-aggregation.js';
 import { normalizeInstanceOrigin } from './origin.js';
 
 const MAX_DOMAINS = 128;
@@ -26,7 +26,7 @@ export function collectServiceDomains(accounts) {
 		if (typeof account?.name !== 'string') {
 			continue;
 		}
-		const domain = resolveServiceDomain(account.name);
+		const domain = resolveServiceIconDomain(account.name);
 		if (validDomain(domain)) {
 			domains.add(domain);
 		}

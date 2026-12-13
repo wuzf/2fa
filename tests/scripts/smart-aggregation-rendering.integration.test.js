@@ -226,6 +226,82 @@ describe('smart aggregation rendering integration', () => {
 		expect(api.getServiceLogo('github.com.evil.example')).toBeNull();
 	});
 
+	it('resolves service icons for domain names and issuer labels without mixing regional services', async () => {
+		const { api } = await createHarness();
+		for (const [domain, labels] of Object.entries({
+			'nodeseek.com': ['NodeSeek', 'Node Seek'],
+			'huawei.com': ['Huawei', 'HUAWEI ID', '华为', '華為'],
+			'bybit.eu': ['Bybit EU', 'BybitEU'],
+			'vodafone.com': ['Vodafone', '沃达丰', '沃達豐'],
+			'okx.com': ['OKX', '欧易', '歐易'],
+		})) {
+			for (const label of [domain, ...labels]) {
+				expect(api.getServiceLogo(label)).toBe('/api/favicon/' + domain);
+			}
+			expect(api.getServiceLogo(domain + '.example')).toBeNull();
+		}
+		expect(api.getServiceLogo('Bybit')).toBe('/api/favicon/bybit.com');
+		expect(api.getServiceLogo('Huawei Cloud')).toBe('/api/favicon/huaweicloud.com');
+	});
+
+	it('shows product icons for AI issuer labels, localized names and addresses', async () => {
+		const { api } = await createHarness();
+		for (const [domain, labels] of Object.entries({
+			'chatgpt.com': ['ChatGPT', 'ChatGPT Team', 'Codex'],
+			'openai.com': ['OpenAI'],
+			'platform.openai.com': ['OpenAI Platform'],
+			'claude.ai': ['Claude', 'Claude Code'],
+			'anthropic.com': ['Anthropic'],
+			'gemini.google.com': ['Gemini', 'Google Gemini', 'Ｇｅｍｉｎｉ CLI'],
+			'gemini.com': ['Gemini Exchange'],
+			'aistudio.google.com': ['Google AI Studio', 'AI Studio'],
+			'notebooklm.google.com': ['NotebookLM', 'Notebook LM'],
+			'copilot.microsoft.com': ['Microsoft Copilot', 'Copilot'],
+			'github.com': ['GitHub Copilot'],
+			'grok.com': ['Grok'],
+			'x.ai': ['xAI'],
+			'perplexity.ai': ['Perplexity'],
+			'poe.com': ['Poe'],
+			'midjourney.com': ['Midjourney'],
+			'huggingface.co': ['Hugging Face'],
+			'mistral.ai': ['Mistral'],
+			'character.ai': ['Character.AI'],
+			'cursor.com': ['Cursor'],
+			'windsurf.com': ['Windsurf'],
+			'openrouter.ai': ['OpenRouter', 'Open Router'],
+			'deepseek.com': ['DeepSeek', '深度求索'],
+			'chat.deepseek.com': ['DeepSeek Chat'],
+			'kimi.com': ['Kimi'],
+			'doubao.com': ['豆包', 'Doubao'],
+			'tongyi.aliyun.com': ['通义千问', '通義千問'],
+			'qwen.ai': ['Qwen'],
+			'chatglm.cn': ['智谱清言', 'ChatGLM'],
+			'yuanbao.tencent.com': ['腾讯元宝'],
+			'yiyan.baidu.com': ['文心一言'],
+			'minimax.io': ['MiniMax'],
+			'klingai.com': ['可灵', '可灵 AI', 'Kling AI'],
+		})) {
+			for (const label of [domain, 'https://' + domain + '/login', ...labels]) {
+				expect(api.getServiceLogo(label), label).toBe('/api/favicon/' + domain);
+			}
+			expect(api.getServiceLogo(domain + '.example')).toBeNull();
+		}
+	});
+
+	it('limits display aliases to their intended issuer or hostname', async () => {
+		const { api } = await createHarness();
+		for (const label of ['EU.org', 'EU org', 'EUORG', 'EU-org', 'https://www.eu.org/', 'nic.eu.org']) {
+			expect(api.getServiceLogo(label)).toBe('/api/favicon/nic.eu.org');
+		}
+		expect(api.getServiceLogo('https://codex.openai.com/')).toBe('/api/favicon/chatgpt.com');
+		expect(api.getServiceLogo('minimax.chat')).toBe('/api/favicon/minimax.io');
+		expect(api.getServiceLogo('www.qqmail.com')).toBe('/api/favicon/mail.qq.com');
+		expect(api.getServiceLogo('baidubce.com')).toBe('/api/favicon/cloud.baidu.com');
+		for (const label of ['tenant.eu.org', 'Gemini@example.com', 'name@gemini.google.com', 'https://user@www.eu.org', 'Cursor Labs']) {
+			expect(api.getServiceLogo(label)).toBeNull();
+		}
+	});
+
 	it('searches the displayed other-services heading', async () => {
 		const { api, document } = await createHarness();
 		api.setSecrets([

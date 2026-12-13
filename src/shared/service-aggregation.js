@@ -1,4 +1,10 @@
-import { SERVICE_LOGOS, SERVICE_FAMILY_ALIASES, SERVICE_FAMILY_NAMES, SERVICE_FUZZY_MATCH_KEYS } from '../ui/config/serviceLogos.js';
+import {
+	SERVICE_LOGOS,
+	SERVICE_ICON_ALIASES,
+	SERVICE_FAMILY_ALIASES,
+	SERVICE_FAMILY_NAMES,
+	SERVICE_FUZZY_MATCH_KEYS,
+} from '../ui/config/serviceLogos.js';
 
 /**
  * Service identity and grouping shared by the web page and extension.
@@ -10,6 +16,7 @@ import { SERVICE_LOGOS, SERVICE_FAMILY_ALIASES, SERVICE_FAMILY_NAMES, SERVICE_FU
  */
 export function createServiceAggregation({
 	SERVICE_LOGOS,
+	SERVICE_ICON_ALIASES = {},
 	SERVICE_FAMILY_ALIASES,
 	SERVICE_FAMILY_NAMES,
 	SERVICE_FUZZY_MATCH_KEYS,
@@ -36,7 +43,9 @@ export function createServiceAggregation({
 		parseServiceAddress,
 		resolveKnownHostname,
 		isSafeDottedServiceLabel,
+		lookupServiceDomain,
 		resolveServiceDomain,
+		resolveServiceIconDomain,
 		findConfiguredParentDomain,
 		resolveServiceFamilyDomain,
 		resolveServiceIdentity,
@@ -240,6 +249,14 @@ export function createServiceAggregation({
 		},
 
 		resolveServiceDomain(serviceName) {
+			return lookupServiceDomain(serviceName);
+		},
+
+		resolveServiceIconDomain(serviceName) {
+			return lookupServiceDomain(serviceName, true);
+		},
+
+		lookupServiceDomain(serviceName, forIcon = false) {
 			const normalizedName = normalizeServiceExactName(serviceName);
 			if (!normalizedName) {
 				return null;
@@ -250,6 +267,13 @@ export function createServiceAggregation({
 			const { hostname, rejected } = parseServiceAddress(serviceName);
 			if (rejected) {
 				return null;
+			}
+
+			if (forIcon) {
+				const key = hostname || normalizedName;
+				if (Object.prototype.hasOwnProperty.call(SERVICE_ICON_ALIASES, key)) {
+					return SERVICE_ICON_ALIASES[key];
+				}
 			}
 
 			if (Object.prototype.hasOwnProperty.call(SERVICE_LOGOS, normalizedName)) {
@@ -557,6 +581,7 @@ export function createServiceAggregation({
 		normalizeServiceExactName,
 		splitServiceWords,
 		resolveServiceDomain,
+		resolveServiceIconDomain,
 		resolveServiceFamilyDomain,
 		resolveServiceIdentity,
 		getOtherServiceGroupName,
@@ -573,6 +598,7 @@ export const {
 	normalizeServiceExactName,
 	splitServiceWords,
 	resolveServiceDomain,
+	resolveServiceIconDomain,
 	resolveServiceFamilyDomain,
 	resolveServiceIdentity,
 	getOtherServiceGroupName,
@@ -580,4 +606,10 @@ export const {
 	getServiceFamilyMetadata,
 	groupSecretsByServiceFamily,
 	getServiceCacheSizes,
-} = /* @__PURE__ */ createServiceAggregation({ SERVICE_LOGOS, SERVICE_FAMILY_ALIASES, SERVICE_FAMILY_NAMES, SERVICE_FUZZY_MATCH_KEYS });
+} = /* @__PURE__ */ createServiceAggregation({
+	SERVICE_LOGOS,
+	SERVICE_ICON_ALIASES,
+	SERVICE_FAMILY_ALIASES,
+	SERVICE_FAMILY_NAMES,
+	SERVICE_FUZZY_MATCH_KEYS,
+});

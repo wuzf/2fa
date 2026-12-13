@@ -2,7 +2,7 @@ import { t, tPlural, applyTranslations, localizeError } from '../shared/i18n.js'
 import { MESSAGE, accountMetadataMatches } from '../shared/protocol.js';
 import { extensionIcon } from '../shared/icons.js';
 import { sanitizeServiceIcons } from '../shared/service-icons.js';
-import { resolveServiceDomain } from '../../../src/shared/service-aggregation.js';
+import { resolveServiceIconDomain } from '../../../src/shared/service-aggregation.js';
 import { getAccountChoices } from './accounts.js';
 import { createCodePreview } from './code-preview.js';
 
@@ -455,7 +455,7 @@ export function createAccountsController({
 				nextTime: find('.preview-next-time'),
 			},
 		};
-		const serviceDomain = resolveServiceDomain(account.name);
+		const serviceDomain = resolveServiceIconDomain(account.name);
 		card.ui.code.textContent = '------';
 		card.ui.nextCode.textContent = '------';
 		if (serviceDomain) {
@@ -866,7 +866,7 @@ export function createAccountsController({
 		},
 		applyIcons(icons) {
 			for (const card of accountCards.values()) {
-				const iconUrl = icons[resolveServiceDomain(card.account.name)] || null;
+				const iconUrl = icons[resolveServiceIconDomain(card.account.name)] || null;
 				if (iconUrl === card.iconUrl && !card.iconFailed) {
 					continue;
 				}

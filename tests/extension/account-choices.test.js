@@ -162,10 +162,12 @@ it('filters a Google challenge by exact email and service rather than shared ema
 			{ id: 'google-b', name: 'Google', account: 'bob@example.com', type: 'TOTP' },
 			{ id: 'github-a', name: 'GitHub', account: 'alice@example.com', type: 'TOTP' },
 			{ id: 'gmail-a', name: 'Gmail', account: 'alice@example.com', type: 'TOTP' },
+			{ id: 'gemini-a', name: 'Gemini', account: 'alice@example.com', type: 'TOTP' },
+			{ id: 'notebook-a', name: 'NotebookLM', account: 'alice@example.com', type: 'TOTP' },
 		],
 	};
 	expect(ids(getAccountChoices(googleFlow)).sort()).toEqual(['gmail-a', 'google-a']);
-	expect(ids(getAccountChoices(googleFlow, { scope: 'all' }))).toHaveLength(4);
+	expect(ids(getAccountChoices(googleFlow, { scope: 'all' }))).toHaveLength(6);
 	expect(ids(getAccountChoices(googleFlow, { query: 'bob' }))).toEqual(['google-b']);
 	expect(ids(getAccountChoices({ ...googleFlow, loginContext: { provider: 'google', email: 'missing@example.com' } }))).toEqual([]);
 });
