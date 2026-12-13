@@ -53,6 +53,21 @@ function setup(h, { catalog, installed = [], install } = {}) {
 }
 
 describe('community theme catalog', () => {
+	it('opens a separate public preview without sending instance data, even if the catalog fails', async () => {
+		const h = harness({ theme: getBuiltinTheme('fluent') });
+		setup(h, { catalog: () => json({}, 503) });
+		await h.window.showAppearanceEditor();
+		await flush();
+		const preview = h.document.querySelector('#appearanceCatalog a.appearance-link');
+		expect(preview.getAttribute('href')).toBe('https://2fa-themes.pages.dev/');
+		expect(preview.target).toBe('_blank');
+		expect(preview.rel).toBe('noopener noreferrer');
+		expect(preview.textContent).toBe(zh.appearanceGallery);
+		for (const locale of Object.values(LOCALES)) {
+			expect(locale.appearanceGallery).toBeTruthy();
+		}
+	});
+
 	it('loads independently of local themes and renders entries when the catalog arrives', async () => {
 		const pending = deferred();
 		const pkg = await theme();

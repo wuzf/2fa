@@ -2,6 +2,8 @@
 
 Un sistema di gestione delle chiavi per l'autenticazione a due fattori basato su Cloudflare Workers. Distribuzione gratuita, accelerazione globale e supporto PWA per l'utilizzo offline.
 
+**[Prova i temi online](https://2fa-themes.pages.dev/)**
+
 ![Versione](https://img.shields.io/github/package-json/v/wuzf/2fa?label=version)
 ![Licenza](https://img.shields.io/badge/license-MIT-green)
 ![Piattaforma](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)
@@ -194,6 +196,16 @@ Fai clic sul pulsante flottante → **⚙️ Impostazioni → Aspetto e temi**:
 - **Cambia tema** — Scegli il tema ufficiale predefinito o un tema della comunità, visualizzane l'anteprima a destra e fai clic su **Applica aspetto** per usarlo
 - **Importa tema** — Installa lo ZIP di un tema che hai creato oppure aggiungi un tuo catalogo di temi
 - **Crea tema** — Usa v1 per cambiare solo colori e disposizione (senza JavaScript); usa v2 per progettare l'intera interfaccia a modo tuo, partendo dal [modello di tema](https://github.com/wuzf/2fa-theme-template). Consulta [Temi personalizzati](../THEMES.md) (attualmente in cinese)
+
+|                                          [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                           |                                         [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                         |                                            [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                             |
+| :-----------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                        [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                         |                                          [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                           |                                         [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                         |
+| :-----------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+Questi sono solo alcuni temi della comunità; li trovi tutti nel [catalogo dei temi della comunità](https://github.com/wuzf/2fa-theme-mytheme).
 
 Se un tema rende la pagina inutilizzabile, apri `https://tuo-dominio/?safeMode=1` per disattivare temporaneamente i temi.
 

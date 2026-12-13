@@ -2,6 +2,8 @@
 
 Система управления ключами двухфакторной аутентификации на базе Cloudflare Workers. Бесплатное развёртывание, глобальное ускорение и поддержка работы офлайн через PWA.
 
+**[Попробовать темы онлайн](https://2fa-themes.pages.dev/)**
+
 ![Версия](https://img.shields.io/github/package-json/v/wuzf/2fa?label=version)
 ![Лицензия](https://img.shields.io/badge/license-MIT-green)
 ![Платформа](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)
@@ -194,6 +196,16 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 - **Сменить тему** — Выбор официальной темы по умолчанию или темы сообщества, предварительный просмотр справа и применение кнопкой **Применить оформление**
 - **Импортировать тему** — Установка собственной темы из архива ZIP или добавление своего каталога тем
 - **Создать тему** — v1 меняет только цвета и макет (без JavaScript), v2 позволяет самостоятельно спроектировать весь интерфейс на основе [шаблона темы](https://github.com/wuzf/2fa-theme-template). Подробнее: [Пользовательские темы](../THEMES.md) (пока на китайском языке)
+
+|                                          [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                           |                                         [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                         |                                            [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                             |
+| :-----------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                        [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                         |                                          [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                           |                                         [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                         |
+| :-----------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+Это лишь некоторые темы сообщества; все темы — в [каталоге тем сообщества](https://github.com/wuzf/2fa-theme-mytheme).
 
 Если из-за темы страницей невозможно пользоваться, откройте `https://ваш-домен/?safeMode=1`, чтобы временно отключить темы.
 

@@ -457,7 +457,13 @@ function appearanceEditorClient(createAppearanceDraft, themeGuideUrl) {
 		section.setAttribute('aria-labelledby', 'appearanceCatalogTitle');
 		const title = node('h3', 'appearance-section-title', tr('appearanceCommunityThemes'));
 		title.id = 'appearanceCatalogTitle';
-		section.append(title);
+		const head = node('div', 'appearance-section-head');
+		const gallery = node('a', 'appearance-link', tr('appearanceGallery'));
+		gallery.href = 'https://2fa-themes.pages.dev/';
+		gallery.target = '_blank';
+		gallery.rel = 'noopener noreferrer';
+		head.append(title, gallery);
+		section.append(head);
 		const available = [];
 		for (const theme of state.catalog) {
 			if (

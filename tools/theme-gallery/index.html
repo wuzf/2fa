@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="referrer" content="no-referrer" />
+		<title>2FA · Theme gallery</title>
+		<style>
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				--paper: #fff;
+				--ink: #142239;
+				--muted: #51617a;
+				--link: #1759c6;
+				--line: #d9e1ee;
+				--bg: #eff4fa;
+				margin: 0;
+				background: var(--bg);
+				color: var(--ink);
+				font:
+					14px/1.5 system-ui,
+					sans-serif;
+			}
+			body.dark {
+				--paper: #172236;
+				--ink: #f6faff;
+				--muted: #c5d4e8;
+				--link: #9fc2ff;
+				--line: #374560;
+				--bg: #0a1220;
+				color-scheme: dark;
+			}
+			main {
+				height: 100vh;
+				height: 100dvh;
+				display: flex;
+				flex-direction: column;
+			}
+			header,
+			nav,
+			footer,
+			.row {
+				display: flex;
+				align-items: center;
+				gap: 12px;
+				flex-wrap: wrap;
+			}
+			header,
+			nav {
+				padding: 14px 24px;
+				background: var(--paper);
+				border-bottom: 1px solid var(--line);
+			}
+			header {
+				justify-content: space-between;
+			}
+			h1 {
+				display: flex;
+				align-items: center;
+				gap: 12px;
+				font-size: 18px;
+				margin: 0;
+			}
+			strong {
+				color: white;
+				background: #1861cb;
+				border-radius: 11px;
+				padding: 5px 10px;
+				font-size: 20px;
+				letter-spacing: -1px;
+			}
+			a,
+			button,
+			select {
+				font: inherit;
+				font-weight: 550;
+				color: var(--ink);
+				cursor: pointer;
+				text-decoration: none;
+			}
+			button,
+			select,
+			.deploy {
+				background: var(--paper);
+				padding: 8px 13px;
+				border: 1px solid var(--line);
+				border-radius: 9px;
+			}
+			a:hover,
+			button:hover {
+				color: var(--link);
+				text-decoration: underline;
+			}
+			.deploy,
+			.deploy:hover {
+				background: #1759c6;
+				color: white;
+				border-color: transparent;
+			}
+			:focus-visible {
+				outline: 3px solid #588ef7;
+				outline-offset: 2px;
+			}
+			nav {
+				justify-content: space-between;
+				padding-block: 10px;
+			}
+			.count,
+			footer {
+				font-size: 13px;
+				color: var(--muted);
+			}
+			select {
+				max-width: 55vw;
+			}
+			fieldset {
+				border: 0;
+				background: var(--bg);
+				border-radius: 10px;
+				display: flex;
+				padding: 3px;
+				margin: 0;
+			}
+			fieldset button {
+				border: 0;
+				padding: 6px 14px;
+				background: none;
+				color: var(--muted);
+			}
+			button[aria-pressed='true'] {
+				background: var(--paper);
+				color: var(--link);
+				box-shadow: 0 1px 4px #10234623;
+			}
+			#stage {
+				min-height: 0;
+				flex: 1;
+				display: grid;
+				place-items: center;
+				overflow: hidden;
+				background: radial-gradient(var(--line) 0.9px, transparent 1px) center/16px 16px;
+			}
+			#screen {
+				position: relative;
+				background: var(--paper);
+				box-shadow:
+					0 8px 32px #05132914,
+					0 0 0 1px var(--line);
+				border-radius: 13px;
+				overflow: hidden;
+			}
+			iframe {
+				border: 0;
+				display: block;
+				transform-origin: top left;
+				position: absolute;
+			}
+			footer {
+				padding: 9px 24px;
+				justify-content: center;
+			}
+			footer button,
+			footer a {
+				color: var(--link);
+				background: none;
+				padding: 0;
+				border: 0;
+			}
+			dialog {
+				background: var(--paper);
+				color: var(--ink);
+				border: 1px solid var(--line);
+				max-width: min(90vw, 780px);
+				border-radius: 12px;
+			}
+			pre {
+				white-space: pre-wrap;
+				overflow-wrap: anywhere;
+				max-height: 65vh;
+				overflow: auto;
+			}
+			dialog::backdrop {
+				background: #10193099;
+			}
+			@media (max-width: 760px) {
+				header,
+				nav,
+				footer {
+					padding: 8px 10px;
+					gap: 7px;
+				}
+				h1 {
+					font-size: 16px;
+				}
+				strong {
+					font-size: 16px;
+				}
+				.count {
+					display: none;
+				}
+				.row {
+					gap: 8px;
+				}
+				footer {
+					font-size: 12px;
+				}
+				button,
+				select,
+				.deploy {
+					padding: 7px 9px;
+				}
+			}
+			@media (max-width: 590px) {
+				h1 span {
+					display: none;
+				}
+				header .row a:not(.deploy) {
+					font-size: 0;
+				}
+				header .row a:not(.deploy)::before {
+					content: '☆ GitHub';
+					font-size: 13px;
+				}
+				header .row {
+					font-size: 13px;
+				}
+				nav .row {
+					justify-content: space-between;
+					width: 100%;
+				}
+				fieldset {
+					flex: 1;
+				}
+				fieldset button {
+					flex: 1;
+					padding-inline: 6px;
+				}
+				footer span {
+					width: 100%;
+					text-align: center;
+				}
+				select {
+					max-width: 73vw;
+					flex: 1;
+				}
+			}
+			#status {
+				position: absolute;
+				inset: 0;
+				display: grid;
+				place-items: center;
+				padding: 20px;
+				color: var(--muted);
+			}
+			#status[hidden] {
+				display: none;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<header>
+				<h1><strong>2FA</strong><span data-label="gallery"></span></h1>
+				<div class="row">
+					<button id="lang" type="button"></button>
+					<a href="https://github.com/wuzf/2fa" target="_blank" rel="noopener noreferrer">☆ Star on GitHub</a>
+					<a
+						class="deploy"
+						href="https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa"
+						target="_blank"
+						rel="noopener noreferrer"
+						data-label="deploy"
+					></a>
+				</div>
+			</header>
+			<nav>
+				<div class="row">
+					<select id="theme"></select>
+					<button id="next" type="button">→</button>
+					<span class="count" id="count"></span>
+				</div>
+				<div class="row">
+					<fieldset>
+						<button data-device="desktop" data-label="desktop"></button>
+						<button data-device="tablet" data-label="tablet"></button>
+						<button data-device="phone" data-label="phone"></button>
+					</fieldset>
+					<button id="tone"></button>
+				</div>
+			</nav>
+			<section id="stage">
+				<div id="screen">
+					<output id="status" role="status"></output>
+					<iframe
+						sandbox="allow-scripts"
+						referrerpolicy="no-referrer"
+						allow="clipboard-read 'none'; clipboard-write 'none'; camera 'none'"
+					></iframe>
+				</div>
+			</section>
+			<footer>
+				<span data-label="demo"></span>
+				<a id="source" rel="noopener noreferrer" target="_blank" data-label="source"></a>
+				<a href="https://github.com/wuzf/2fa-theme-mytheme" rel="noopener noreferrer" target="_blank" data-label="catalog"></a>
+				<button id="notices" data-label="license"></button>
+			</footer>
+		</main>
+		<dialog>
+			<form method="dialog"><button data-label="close"></button></form>
+			<pre></pre>
+		</dialog>
+		<script type="application/json" id="packages">
+			<!--GALLERY_DATA-->
+		</script>
+		<script>
+			const $ = (s) => document.querySelector(s);
+			const { themes, preview, license, labels } = JSON.parse($('#packages').textContent);
+			$('#packages').remove();
+			const text = {
+				en: {
+					gallery: 'Theme gallery',
+					loading: 'Loading theme…',
+					failed: 'Could not load this theme. Try another one or reload the page.',
+					deploy: 'Deploy 2FA',
+					desktop: 'Desktop',
+					tablet: 'Tablet',
+					phone: 'Phone',
+					light: 'Light',
+					dark: 'Dark',
+					lang: '中文',
+					theme: 'Theme',
+					next: 'Next theme',
+					demo: 'Sample accounts only. Copying and editing are simulated.',
+					source: 'Theme source',
+					catalog: 'All themes',
+					license: 'Licenses',
+					close: 'Close',
+				},
+				'zh-CN': {
+					gallery: '主题预览',
+					loading: '正在加载主题…',
+					failed: '暂时无法加载此主题，请切换主题或刷新页面。',
+					deploy: '一键部署',
+					desktop: '桌面',
+					tablet: '平板',
+					phone: '手机',
+					light: '浅色',
+					dark: '深色',
+					lang: 'EN',
+					theme: '主题',
+					next: '下一款主题',
+					demo: '仅展示虚构账号，复制和编辑均为模拟操作。',
+					source: '主题源码',
+					catalog: '全部主题',
+					license: '开源许可',
+					close: '关闭',
+				},
+			};
+			const sizes = { desktop: [1280, 800], tablet: [768, 1024], phone: [390, 844] };
+			const picker = $('#theme'),
+				frame = $('iframe');
+			let language = navigator.language.startsWith('zh') ? 'zh-CN' : 'en';
+			let device = innerWidth < 600 ? 'phone' : innerWidth < 970 ? 'tablet' : 'desktop';
+			let mode = 'light';
+			for (const entry of themes) picker.add(new Option(entry.name, entry.id));
+			function fromHash() {
+				const id = location.hash.slice(1) || 'cupertino-for-2fa';
+				picker.value = themes.some((t) => t.id === id) ? id : themes[0].id;
+				render();
+			}
+			function resize() {
+				const [w, h] = sizes[device];
+				const width = $('#stage').clientWidth - 24,
+					height = $('#stage').clientHeight - 24;
+				const scale = Math.max(0.1, Math.min(width / w, height / h, 1));
+				Object.assign($('#screen').style, { width: Math.floor(w * scale) + 'px', height: Math.floor(h * scale) + 'px' });
+				Object.assign(frame.style, { width: w + 'px', height: h + 'px', transform: 'scale(' + scale + ')' });
+				for (const button of document.querySelectorAll('[data-device]'))
+					button.setAttribute('aria-pressed', String(button.dataset.device === device));
+			}
+			let generation = 0;
+			let current;
+			async function render() {
+				const ticket = ++generation;
+				const entry = themes[picker.selectedIndex],
+					t = text[language];
+				document.documentElement.lang = language;
+				document.title = entry.name + ' · 2FA ' + t.gallery;
+				document.body.classList.toggle('dark', mode === 'dark');
+				document.querySelectorAll('[data-label]').forEach((el) => (el.textContent = t[el.dataset.label]));
+				$('#lang').textContent = t.lang;
+				$('#tone').textContent = mode === 'dark' ? '☀ ' + t.light : '☾ ' + t.dark;
+				$('#next').setAttribute('aria-label', t.next);
+				$('#count').textContent = picker.selectedIndex + 1 + ' / ' + themes.length;
+				picker.setAttribute('aria-label', t.theme);
+				$('fieldset').setAttribute('aria-label', t.gallery);
+				$('#source').hidden = !entry.source;
+				$('#source').href = entry.source || '';
+				frame.title = entry.name + ' · ' + t.gallery;
+				frame.removeAttribute('data-ready');
+				frame.hidden = true;
+				frame.removeAttribute('srcdoc');
+				$('#status').hidden = false;
+				$('#status').textContent = t.loading;
+				$('#notices').disabled = true;
+				resize();
+				let item = entry;
+				try {
+					if (entry.filename) {
+						if (current?.id === entry.id) {
+							item = current;
+						} else {
+							const response = await fetch(entry.filename, { credentials: 'omit', redirect: 'error' });
+							if (!response.ok) throw Error('theme-load');
+							item = await response.json();
+							if (item.id !== entry.id || item.version !== entry.version) throw Error('theme-mismatch');
+						}
+					}
+				} catch {
+					if (ticket === generation) $('#status').textContent = t.failed;
+					return;
+				}
+				if (ticket !== generation) return;
+				current = item;
+				$('#notices').disabled = false;
+				$('pre').textContent = item.name + ' ' + item.version + '\n\n' + item.license + '\n\n2FA\n' + license;
+				$('#status').hidden = true;
+				frame.hidden = false;
+				const config = JSON.stringify({ appearance: item.appearance, mode, language, labels: labels[language] }).replaceAll('<', '\\u003c');
+				const js = (item.js + '\n' + preview).replace(/<\/script/gi, '<\\/script');
+				const css = item.css.replace(/<\/style/gi, '<\\/style');
+				frame.srcdoc = `<!doctype html><html lang="${language}" data-theme="${mode}"><meta charset="utf-8">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'">
+ <style>body{margin:0}#feedback{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);border-radius:8px;background:#121c30;color:white;padding:10px 15px;z-index:999999;width:max-content;max-width:88%;font:14px/1.5 system-ui}${css}</style>
+ <main id="app"></main><output id="feedback" hidden>${t.demo}</output>
+ <script id="config" type="application/json">${config}<\/script><script>${js}<\/script></html>`;
+				resize();
+			}
+			function selectTheme(id) {
+				if (id === location.hash.slice(1)) fromHash();
+				else location.hash = id;
+			}
+			picker.onchange = () => selectTheme(picker.value);
+			$('#next').onclick = () => {
+				selectTheme(themes[(picker.selectedIndex + 1) % themes.length].id);
+			};
+			$('#lang').onclick = () => {
+				language = language === 'en' ? 'zh-CN' : 'en';
+				render();
+			};
+			$('#tone').onclick = () => {
+				mode = mode === 'light' ? 'dark' : 'light';
+				render();
+			};
+			$('#notices').onclick = () => $('dialog').showModal();
+			for (const button of document.querySelectorAll('[data-device]'))
+				button.onclick = () => {
+					device = button.dataset.device;
+					resize();
+				};
+			new ResizeObserver(resize).observe($('#stage'));
+			window.addEventListener('hashchange', fromHash);
+			window.addEventListener('message', (event) => {
+				if (event.source !== frame.contentWindow || event.origin !== 'null' || event.data?.theme !== picker.value) return;
+				frame.dataset.ready = String(event.data.ok === true);
+			});
+			fromHash();
+		</script>
+	</body>
+</html>

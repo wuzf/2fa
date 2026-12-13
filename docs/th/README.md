@@ -2,6 +2,8 @@
 
 ระบบจัดการคีย์การยืนยันตัวตนสองขั้นตอนที่สร้างบน Cloudflare Workers ใช้งานได้ฟรี พร้อมเครือข่ายที่ช่วยให้เข้าถึงได้รวดเร็วทั่วโลก และรองรับการใช้งานออฟไลน์ผ่าน PWA
 
+**[ลองใช้ธีมออนไลน์](https://2fa-themes.pages.dev/)**
+
 ![Version](https://img.shields.io/github/package-json/v/wuzf/2fa?label=version)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Platform](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)
@@ -194,6 +196,16 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 - **เปลี่ยนธีม** — เลือกธีมเริ่มต้นอย่างเป็นทางการหรือธีมจากชุมชน ดูตัวอย่างทางด้านขวา แล้วคลิก **ใช้รูปลักษณ์นี้** เพื่อเริ่มใช้งาน
 - **นำเข้าธีม** — ติดตั้งไฟล์ ZIP ของธีมที่คุณสร้างเอง หรือเพิ่มแคตตาล็อกธีมของคุณเอง
 - **สร้างธีม** — ใช้ v1 เมื่อต้องการเปลี่ยนเฉพาะสีและเค้าโครง (ไม่ต้องเขียน JavaScript) และใช้ v2 เมื่อต้องการออกแบบส่วนติดต่อทั้งหมดเอง โดยเริ่มจาก[เทมเพลตธีม](https://github.com/wuzf/2fa-theme-template) ดูรายละเอียดที่[ธีมที่กำหนดเอง](../THEMES.md) (ขณะนี้เป็นภาษาจีน)
+
+|                                          [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                           |                                         [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                         |                                            [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                             |
+| :-----------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                        [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                         |                                          [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                           |                                         [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                         |
+| :-----------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+ด้านบนเป็นเพียงธีมจากชุมชนบางส่วน ดูธีมทั้งหมดได้ที่ [แคตตาล็อกธีมจากชุมชน](https://github.com/wuzf/2fa-theme-mytheme)
 
 หากธีมทำให้ใช้งานหน้าเว็บไม่ได้ ให้เปิด `https://โดเมนของคุณ/?safeMode=1` เพื่อปิดธีมชั่วคราว
 

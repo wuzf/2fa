@@ -2,6 +2,8 @@
 
 Ein Verwaltungssystem für Schlüssel zur Zwei-Faktor-Authentifizierung auf Basis von Cloudflare Workers. Kostenlos bereitstellbar, weltweit beschleunigt und mit PWA-Unterstützung für die Offline-Nutzung.
 
+**[Designs online ausprobieren](https://2fa-themes.pages.dev/)**
+
 ![Version](https://img.shields.io/github/package-json/v/wuzf/2fa?label=version)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Platform](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)
@@ -194,6 +196,16 @@ Klicken Sie auf die schwebende Schaltfläche → **⚙️ Einstellungen → Dars
 - **Design wechseln** — Das offizielle Standarddesign oder ein Community-Design auswählen, rechts in der Vorschau ansehen und mit **Darstellung anwenden** übernehmen.
 - **Thema importieren** — Ein selbst erstelltes Design als ZIP installieren oder einen eigenen Designkatalog hinzufügen.
 - **Thema erstellen** — Mit v1 nur Farben und Layout ändern (ohne JavaScript); mit v2 die gesamte Oberfläche selbst gestalten, ausgehend von der [Designvorlage](https://github.com/wuzf/2fa-theme-template). Siehe [Eigene Designs](../THEMES.md) (derzeit auf Chinesisch).
+
+|                                          [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                           |                                         [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                         |                                            [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                             |
+| :-----------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                        [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                         |                                          [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                           |                                         [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                         |
+| :-----------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+Das ist eine Auswahl der Community-Designs; alle finden Sie im [Katalog der Community-Designs](https://github.com/wuzf/2fa-theme-mytheme).
 
 Wenn ein Design die Seite unbedienbar macht, öffnen Sie `https://ihre-domain/?safeMode=1`, um Designs vorübergehend zu deaktivieren.
 

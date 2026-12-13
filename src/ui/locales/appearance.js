@@ -2,6 +2,7 @@
 export const APPEARANCE_LOCALES = {
 	en: {
 		appearanceCommunityThemes: 'Community themes',
+		appearanceGallery: 'Try themes online',
 		appearanceCatalogLoading: 'Loading community themes…',
 		appearanceCatalogUnavailable: 'Community themes are unavailable. Try again later.',
 		appearanceCatalogEmpty: 'No community themes are listed yet.',
@@ -146,6 +147,7 @@ export const APPEARANCE_LOCALES = {
 	},
 	'zh-CN': {
 		appearanceCommunityThemes: '社区主题',
+		appearanceGallery: '在线体验主题',
 		appearanceCatalogLoading: '正在加载社区主题…',
 		appearanceCatalogUnavailable: '社区主题暂时无法加载，请稍后重试。',
 		appearanceCatalogEmpty: '暂无已上架的社区主题。',
@@ -287,6 +289,7 @@ export const APPEARANCE_LOCALES = {
 	},
 	'zh-TW': {
 		appearanceCommunityThemes: '社群主題',
+		appearanceGallery: '線上體驗主題',
 		appearanceCatalogLoading: '正在載入社群主題…',
 		appearanceCatalogUnavailable: '社群主題暫時無法載入，請稍後重試。',
 		appearanceCatalogEmpty: '尚無已上架的社群主題。',

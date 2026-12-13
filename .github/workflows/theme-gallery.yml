@@ -1,0 +1,108 @@
+name: Theme gallery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/theme-gallery.yml'
+      - 'tools/theme-gallery/**'
+      - 'tests/scripts/theme-gallery.test.js'
+      - 'src/themes/**'
+      - 'src/shared/locales/**'
+      - 'src/ui/locales/**'
+      - 'src/ui/scripts/appThemePreview.js'
+      - 'src/ui/runtime/hostAppearance.js'
+      - 'src/utils/version.js'
+      - 'package*.json'
+      - 'LICENSE'
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: cloudflare-theme-gallery
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'wuzf/2fa' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.compare.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node node_modules/vitest/vitest.mjs run tests/scripts/theme-gallery.test.js
+      - uses: actions/checkout@v7
+        with:
+          repository: wuzf/2fa-theme-mytheme
+          ref: main
+          path: catalog
+          persist-credentials: false
+      - name: Build from the reviewed catalog snapshot
+        run: |
+          git -C catalog rev-parse HEAD
+          test -z "$(git -C catalog ls-files -s | awk '$1 == "120000" {print $4}')"
+          node tools/theme-gallery/build.js catalog --site
+      - name: Compare the index including content-addressed asset filenames
+        id: compare
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          publish=true
+          if [[ "$EVENT" == schedule ]] && curl -fsS --max-time 30 --compressed \
+            https://2fa-themes.pages.dev/ -o "$RUNNER_TEMP/current.html" && cmp -s dist/theme-site/index.html "$RUNNER_TEMP/current.html"; then
+            publish=false
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "Publish gallery: $publish" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: steps.compare.outputs.publish == 'true'
+        with:
+          name: gallery
+          path: dist/theme-site/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@v8
+        with:
+          name: gallery
+          path: site
+      - name: Deploy only static files to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          test -f site/index.html
+          test -z "$(find site -mindepth 1 ! -name index.html ! -name '*.json' -print -quit)"
+          cd "$RUNNER_TEMP"
+          "$GITHUB_WORKSPACE/node_modules/.bin/wrangler" pages deploy "$GITHUB_WORKSPACE/site" \
+            --project-name 2fa-themes --branch main --commit-hash "$GITHUB_SHA" --commit-message "Refresh theme gallery"

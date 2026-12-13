@@ -2,6 +2,8 @@
 
 Sistem pengelolaan kunci autentikasi dua faktor yang dibangun di atas Cloudflare Workers. Gratis untuk diterapkan, dengan akselerasi global dan dukungan PWA untuk penggunaan offline.
 
+**[Coba tema secara online](https://2fa-themes.pages.dev/)**
+
 ![Versi](https://img.shields.io/github/package-json/v/wuzf/2fa?label=version)
 ![Lisensi](https://img.shields.io/badge/license-MIT-green)
 ![Platform](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)
@@ -194,6 +196,16 @@ Klik tombol mengambang → **⚙️ Pengaturan → Tampilan dan tema**:
 - **Ganti tema** — Pilih tema bawaan resmi atau tema komunitas, lihat pratinjaunya di sebelah kanan, lalu klik **Terapkan tampilan** untuk menggunakannya
 - **Impor tema** — Pasang ZIP tema buatan Anda sendiri, atau tambahkan katalog tema milik Anda
 - **Buat tema** — Gunakan v1 untuk mengubah warna dan tata letak saja (tanpa JavaScript); gunakan v2 untuk merancang seluruh antarmuka sendiri, dimulai dari [templat tema](https://github.com/wuzf/2fa-theme-template). Lihat [Tema kustom](../THEMES.md) (saat ini dalam bahasa Tionghoa)
+
+|                                          [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                           |                                         [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                         |                                            [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                             |
+| :-----------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                        [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                         |                                          [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                           |                                         [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                         |
+| :-----------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+Ini hanya sebagian tema komunitas; semua tema ada di [katalog tema komunitas](https://github.com/wuzf/2fa-theme-mytheme).
 
 Jika tema membuat halaman tidak dapat digunakan, buka `https://domain-anda/?safeMode=1` untuk menonaktifkan tema sementara.
 

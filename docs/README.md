@@ -6,6 +6,7 @@
 
 ### 新用户
 
+- **[在线体验主题](https://2fa-themes.pages.dev/)** - 用模拟账号体验社区主题，支持切换桌面、平板与手机视图
 - **[部署指南](DEPLOYMENT.md)** - 一键部署到 Cloudflare Workers
 - **[PWA 安装指南](PWA_GUIDE.md)** - 安装 PWA 到手机和桌面
 - **[浏览器扩展指南](BROWSER_EXTENSION.md)** - Chrome / Edge / Firefox 商店安装、验证码辅助填充与故障排查
@@ -13,6 +14,7 @@
 
 ### 开发者
 
+- **[主题展示页构建与发布](../tools/theme-gallery/README.md)** - 生成离线预览页和配置 Cloudflare Pages 自动发布
 - **[开发文档](DEVELOPMENT.md)** - 本地开发、测试、部署流程
 - **[架构文档](ARCHITECTURE.md)** - 系统设计和技术架构
 - **[API 参考](API_REFERENCE.md)** - API 端点和集成文档

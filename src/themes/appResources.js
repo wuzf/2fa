@@ -45,7 +45,7 @@ function importMetaUrl(node) {
 		node.object.property.name === 'meta'
 	);
 }
-function jsReferences(text, path) {
+export function jsReferences(text, path) {
 	let ast;
 	try {
 		ast = parseJavaScript(text, { ecmaVersion: 'latest', sourceType: 'module' });
@@ -71,7 +71,7 @@ function jsReferences(text, path) {
 		) {
 			const value = literal(node.arguments[0]);
 			if (value !== null) {
-				references.push({ value, module: false });
+				references.push({ value, module: false, start: node.start, end: node.end });
 			}
 		}
 		for (const value of Object.values(node)) {
