@@ -8,7 +8,7 @@ Demo password `2fa-Demo.` · Never enter real secrets on the demo site.
 
 ![Default desktop view and the dark Cupertino theme on mobile](../images/overview.webp)
 
-![Version](https://img.shields.io/badge/version-2.0.0-blue)
+![Version](https://img.shields.io/badge/version-2.0.1-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Platform](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)
 
