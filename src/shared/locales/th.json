@@ -701,6 +701,7 @@
 	"Current version: {version}": "เวอร์ชันปัจจุบัน: {version}",
 	"You have the latest version": "คุณใช้เวอร์ชันล่าสุดแล้ว",
 	"Source code": "ซอร์สโค้ด",
+	"Star on GitHub": "ให้ดาวบน GitHub",
 	"License: {license}": "สัญญาอนุญาต: {license}",
 	"View update": "ดูการอัปเดต",
 	"This extension supports desktop Chrome, Edge, and Firefox (153+). Install it on a computer.": "ส่วนขยายนี้รองรับเดสก์ท็อป Chrome, Edge และ Firefox (153+) ติดตั้งบนคอมพิวเตอร์",

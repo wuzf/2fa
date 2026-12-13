@@ -701,6 +701,7 @@
 	"Current version: {version}": "Aktuelle Version: {version}",
 	"You have the latest version": "Sie verwenden die neueste Version",
 	"Source code": "Quellcode",
+	"Star on GitHub": "Auf GitHub mit Stern markieren",
 	"License: {license}": "Lizenz: {license}",
 	"View update": "Update ansehen",
 	"This extension supports desktop Chrome, Edge, and Firefox (153+). Install it on a computer.": "Diese Erweiterung unterstützt Desktop Chrome, Edge und Firefox (153+). Installieren Sie es auf einem Computer.",

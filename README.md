@@ -1,8 +1,18 @@
 # 🔐 2FA
 
-基于 Cloudflare Workers 的两步验证密钥管理系统。免费部署、全球加速、支持 PWA 离线使用。
+_Self-hosted TOTP/HOTP authenticator for Cloudflare Workers · [English](docs/en/README.md)_
 
-**[在线体验主题](https://2fa-themes.pages.dev/)**
+在自己的 Cloudflare 账户中一键部署两步验证器，无需购买服务器。电脑上用浏览器扩展自动填码，手机离线也能查看验证码。
+
+**[一键部署](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [在线体验](https://2fa-dev.wzf.workers.dev) · [使用指南](https://github.com/wuzf/2fa/wiki) · [在线体验主题](https://2fa-themes.pages.dev/)**
+
+演示密码 `2fa-Demo.` · 请勿在演示站输入真实密钥。
+
+![桌面端默认主题与手机端 Cupertino 深色主题](docs/images/overview.webp)
+
+![Version](https://img.shields.io/badge/version-2.0.0-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+![Platform](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)
 
 <!-- README_LANGUAGE_NAV_START -->
 
@@ -12,13 +22,27 @@
 
 <!-- README_LANGUAGE_NAV_END -->
 
-![Version](https://img.shields.io/badge/version-2.0.0-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
-![Platform](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)
+<a name="community-themes"></a>
 
-**主要特性：** TOTP/HOTP 验证码自动生成 · 二维码扫描/图片识别/粘贴截图/拖拽图片添加密钥 · AES-GCM 256 位加密存储 · 从 Google Authenticator、Aegis、2FAS、Bitwarden 等应用批量导入 · 多格式导出（TXT/JSON/CSV/HTML/Google 迁移二维码） · 自动备份与还原 · WebDAV/S3/OneDrive/Google Drive 远程备份同步 · 账户安全/同步/偏好设置 · 项目全模块 15 语支持（自动检测 / 手动切换） · 浅色/深色/跟随系统主题 · Fluent 2 风格响应式界面
+## 主题预览
 
-网页、浏览器扩展、首次设置、公开 OTP 页面、接口提示及备份文档统一支持：简体中文、繁體中文、English、日本語、한국어、Deutsch、Français、Español、Português (Brasil)、Italiano、Русский、Türkçe、Bahasa Indonesia、Tiếng Việt、ไทย。界面可跟随浏览器或手动选择，未支持的浏览器语言回退英文；不同语言导出的 CSV/HTML 备份可相互导入。
+|                                           [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                            |                                          [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                          |                                             [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                              |
+| :-------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                         [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                          |                                           [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                            |                                          [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                          |
+| :-------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+在 **设置 → 外观与主题 → 主题 → 社区主题** 中预览和安装。查看[全部社区主题](https://github.com/wuzf/2fa-theme-mytheme)。
+
+## 主要特性
+
+- **添加账号**　扫描二维码、粘贴截图或拖入图片，生成 TOTP 和 HOTP 验证码。
+- **迁移账号**　从 Google Authenticator、Aegis、2FAS、Bitwarden 等批量导入，支持 TXT、JSON、CSV、HTML 和 Google 迁移二维码导出。
+- **备份与恢复**　可将自动备份同步到 WebDAV、S3、OneDrive 或 Google Drive。配置 `ENCRYPTION_KEY` 后，新建备份使用 AES-256-GCM 加密。
+
+网页和扩展支持 15 种语言，可跟随浏览器或手动切换。不同界面语言导出的 CSV 和 HTML 备份可相互导入。
 
 ## 🧩 浏览器扩展
 
@@ -35,10 +59,6 @@
 | ![桌面端](docs/images/screenshot-desktop.png) | ![平板端](docs/images/screenshot-tablet.png) | ![手机端](docs/images/screenshot-mobile.png) |
 
 ## 🚀 快速部署
-
-### 在线体验
-
-访问演示站点（密码 `2fa-Demo.`）：**[https://2fa-dev.wzf.workers.dev](https://2fa-dev.wzf.workers.dev)**
 
 ### 一键部署（推荐）
 
@@ -110,6 +130,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 4. 如果你自己维护了非常特殊的 `wrangler.toml` 配置，再按需要补充提交
 
 > 如果 Cloudflare 没有自动开始重新部署，也是在 **Deployments** 页面重新部署当前仓库的最新提交，而不是删除后重装。
+
+<a name="guide"></a>
 
 ## 📖 使用指南
 
@@ -197,16 +219,6 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 - **导入主题** — 安装自己做好的主题 ZIP，或添加自己的主题目录
 - **制作主题** — 只换配色和布局用 v1（不写 JavaScript）；自己设计整个界面用 v2，从 [主题模板](https://github.com/wuzf/2fa-theme-template) 开始。详见 [自定义主题](docs/THEMES.md)
 
-|                                          [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                           |                                         [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                         |                                            [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                             |
-| :-----------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------: |
-| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
-
-|                                        [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                         |                                          [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                           |                                         [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                         |
-| :-----------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------: |
-| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
-
-在 **设置 → 外观与主题 → 主题 → 社区主题** 中预览和安装。查看[全部社区主题](https://github.com/wuzf/2fa-theme-mytheme)。
-
 主题导致页面无法操作时，访问 `https://你的域名/?safeMode=1` 临时停用主题。
 
 ### 安装为手机应用（PWA）
@@ -225,6 +237,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 详见[安装与使用指南](docs/BROWSER_EXTENSION.md)、[Chrome / Edge 隐私说明](extension/PRIVACY.md)及[Firefox 隐私说明](extension/PRIVACY_FIREFOX.md)。
 
 ## 🔒 安全
+
+[**数据如何存储与恢复**](.github/SECURITY.md#storage-zh)
 
 - **密码**：PBKDF2-SHA256（100,000 次迭代）加盐哈希，JWT 存储在 HttpOnly + Secure + SameSite=Strict Cookie 中
 - **数据加密**：配置 `ENCRYPTION_KEY` 后所有密钥、备份以及 WebDAV/S3/OneDrive/Google Drive 凭据使用 AES-GCM 256 位加密；请务必保存原始密钥，丢失后无法解密已有数据
@@ -280,7 +294,7 @@ TOTP 网页同时显示当前和下一个验证码，均可点击复制，到期
 
 <div align="center">
 
-**如果这个项目对您有帮助，请给一个 ⭐**
+**如果 2FA 帮到了你，欢迎在 [GitHub](https://github.com/wuzf/2fa) 上点个 Star。**
 
 Made with ❤️ by [wuzf](https://github.com/wuzf)
 

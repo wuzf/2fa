@@ -701,6 +701,7 @@
 	"Current version: {version}": "Versi saat ini: {version}",
 	"You have the latest version": "Anda menggunakan versi terbaru",
 	"Source code": "Kode sumber",
+	"Star on GitHub": "Beri bintang di GitHub",
 	"License: {license}": "Lisensi: {license}",
 	"View update": "Lihat pembaruan",
 	"This extension supports desktop Chrome, Edge, and Firefox (153+). Install it on a computer.": "Ekstensi ini mendukung desktop Chrome, Edge, dan Firefox (153+). Instal di komputer.",

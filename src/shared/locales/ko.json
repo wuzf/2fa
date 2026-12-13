@@ -701,6 +701,7 @@
 	"Current version: {version}": "현재 버전: {version}",
 	"You have the latest version": "최신 버전입니다",
 	"Source code": "소스 코드",
+	"Star on GitHub": "GitHub에서 스타 주기",
 	"License: {license}": "라이선스: {license}",
 	"View update": "업데이트 보기",
 	"This extension supports desktop Chrome, Edge, and Firefox (153+). Install it on a computer.": "이 확장 프로그램은 데스크톱 Chrome, Edge 및 Firefox(153+)을 지원합니다. 컴퓨터에 설치하세요.",

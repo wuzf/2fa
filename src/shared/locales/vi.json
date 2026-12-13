@@ -701,6 +701,7 @@
 	"Current version: {version}": "Phiên bản hiện tại: {version}",
 	"You have the latest version": "Bạn đang dùng phiên bản mới nhất",
 	"Source code": "Mã nguồn",
+	"Star on GitHub": "Gắn sao trên GitHub",
 	"License: {license}": "Giấy phép: {license}",
 	"View update": "Xem bản cập nhật",
 	"This extension supports desktop Chrome, Edge, and Firefox (153+). Install it on a computer.": "Tiện ích mở rộng này hỗ trợ máy tính để bàn Chrome, Edge và Firefox (153+). Cài đặt nó trên máy tính.",

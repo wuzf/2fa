@@ -1,8 +1,12 @@
 # 🔐 2FA
 
-Hệ thống quản lý khóa xác thực hai yếu tố được xây dựng trên Cloudflare Workers. Triển khai miễn phí, tăng tốc trên toàn cầu và hỗ trợ sử dụng ngoại tuyến qua PWA.
+Tự lưu trữ ứng dụng xác thực trên Cloudflare Workers. Tự động điền mã trong trình duyệt và xem mã trên điện thoại ngay cả khi ngoại tuyến.
 
-**[Trải nghiệm giao diện trực tuyến](https://2fa-themes.pages.dev/)**
+**[Triển khai một lần nhấp](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [Dùng thử](https://2fa-dev.wzf.workers.dev) · [Hướng dẫn](#guide) · [Trải nghiệm giao diện trực tuyến](https://2fa-themes.pages.dev/)**
+
+Mật khẩu dùng thử `2fa-Demo.` · Không nhập khóa bí mật thật trên trang dùng thử.
+
+![Giao diện mặc định trên máy tính và giao diện Cupertino tối trên điện thoại](../images/overview.webp)
 
 ![Phiên bản](https://img.shields.io/github/package-json/v/wuzf/2fa?label=version)
 ![Giấy phép](https://img.shields.io/badge/license-MIT-green)
@@ -16,7 +20,25 @@ Hệ thống quản lý khóa xác thực hai yếu tố được xây dựng tr
 
 <!-- README_LANGUAGE_NAV_END -->
 
-**Tính năng chính:** Tự động tạo mã TOTP/HOTP · Thêm khóa bằng cách quét mã QR, nhận diện hình ảnh, dán ảnh chụp màn hình hoặc kéo thả ảnh · Lưu trữ mã hóa AES-GCM 256 bit · Nhập hàng loạt từ Google Authenticator, Aegis, 2FAS, Bitwarden và các ứng dụng khác · Xuất nhiều định dạng (TXT/JSON/CSV/HTML/mã QR di chuyển của Google) · Tự động sao lưu và khôi phục · Đồng bộ bản sao lưu từ xa qua WebDAV/S3/OneDrive/Google Drive · Cài đặt bảo mật, đồng bộ và tùy chọn · 15 ngôn ngữ trên toàn dự án (tự động nhận diện / chọn thủ công) · Giao diện sáng, tối hoặc theo hệ thống · Giao diện thích ứng lấy cảm hứng từ Fluent 2
+<a name="community-themes"></a>
+
+## Giao diện
+
+|                                           [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                            |                                          [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                          |                                             [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                              |
+| :-------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                         [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                          |                                           [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                            |                                          [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                          |
+| :-------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+Đây chỉ là một vài chủ đề cộng đồng; xem tất cả trong [danh mục chủ đề cộng đồng](https://github.com/wuzf/2fa-theme-mytheme).
+
+## Tính năng chính
+
+- Tự động tạo mã TOTP/HOTP · Thêm khóa bằng cách quét mã QR, nhận diện hình ảnh, dán ảnh chụp màn hình hoặc kéo thả ảnh
+- Nhập hàng loạt từ Google Authenticator, Aegis, 2FAS, Bitwarden và các ứng dụng khác · Xuất nhiều định dạng (TXT/JSON/CSV/HTML/mã QR di chuyển của Google)
+- Tự động sao lưu và khôi phục · Đồng bộ bản sao lưu từ xa qua WebDAV/S3/OneDrive/Google Drive
 
 Ứng dụng web, tiện ích trình duyệt, thiết lập ban đầu, trang OTP công khai, thông báo API và tài liệu sao lưu hỗ trợ tiếng Trung giản thể, tiếng Trung phồn thể, tiếng Anh, tiếng Nhật, tiếng Hàn, tiếng Đức, tiếng Pháp, tiếng Tây Ban Nha, tiếng Bồ Đào Nha (Brazil), tiếng Ý, tiếng Nga, tiếng Thổ Nhĩ Kỳ, tiếng Indonesia, tiếng Việt và tiếng Thái. Giao diện dùng ngôn ngữ của trình duyệt hoặc lựa chọn thủ công; nếu ngôn ngữ trình duyệt không được hỗ trợ thì dùng tiếng Anh. Có thể nhập bản sao lưu CSV/HTML giữa các ngôn ngữ giao diện khác nhau.
 
@@ -35,10 +57,6 @@ Mở liên kết cài đặt trong trình duyệt tương ứng. Sau khi cài đ
 | ![Máy tính](../images/screenshot-desktop.png) | ![Máy tính bảng](../images/screenshot-tablet.png) | ![Điện thoại](../images/screenshot-mobile.png) |
 
 ## 🚀 Triển khai nhanh
-
-### Bản dùng thử trực tuyến
-
-Truy cập trang dùng thử (mật khẩu `2fa-Demo.`): **[https://2fa-dev.wzf.workers.dev](https://2fa-dev.wzf.workers.dev)**
 
 ### Triển khai bằng một lần nhấp (khuyến nghị)
 
@@ -110,6 +128,8 @@ Quy trình `Sync Upstream` được thiết kế để luôn hoàn tất nâng c
 4. Nếu duy trì các cấu hình `wrangler.toml` rất đặc thù, hãy tạo thêm commit khi cần
 
 > Nếu Cloudflare không tự động bắt đầu triển khai lại, vào trang **Deployments** và triển khai lại commit mới nhất của kho mã hiện tại — không xóa rồi cài đặt lại.
+
+<a name="guide"></a>
 
 ## 📖 Hướng dẫn sử dụng
 
@@ -197,16 +217,6 @@ Nhấp nút nổi → **⚙️ Cài đặt → Giao diện và chủ đề**:
 - **Nhập chủ đề** — Cài tệp ZIP chủ đề do bạn tự làm, hoặc thêm danh mục chủ đề của riêng bạn
 - **Tạo chủ đề** — Dùng v1 để chỉ thay đổi màu sắc và bố cục (không cần JavaScript); dùng v2 để tự thiết kế toàn bộ giao diện, bắt đầu từ [mẫu chủ đề](https://github.com/wuzf/2fa-theme-template). Xem [Chủ đề tùy chỉnh](../THEMES.md) (hiện bằng tiếng Trung)
 
-|                                          [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                           |                                         [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                         |                                            [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                             |
-| :-----------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------: |
-| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
-
-|                                        [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                         |                                          [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                           |                                         [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                         |
-| :-----------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------: |
-| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
-
-Đây chỉ là một vài chủ đề cộng đồng; xem tất cả trong [danh mục chủ đề cộng đồng](https://github.com/wuzf/2fa-theme-mytheme).
-
 Nếu chủ đề khiến trang không thể sử dụng được, hãy mở `https://tên-miền-của-bạn/?safeMode=1` để tạm thời tắt chủ đề.
 
 ### Cài đặt như ứng dụng di động (PWA)
@@ -225,6 +235,8 @@ Sau khi đăng nhập vào hệ thống 2FA trong cùng hồ sơ trình duyệt 
 Xem [hướng dẫn cài đặt và sử dụng](../BROWSER_EXTENSION.md), [thông báo quyền riêng tư Chrome / Edge](../../extension/PRIVACY.md) và [thông báo quyền riêng tư Firefox](../../extension/PRIVACY_FIREFOX.md) (hiện bằng tiếng Trung).
 
 ## 🔒 Bảo mật
+
+[**Lưu trữ và khôi phục dữ liệu**](../../.github/SECURITY.md#storage-en)
 
 - **Mật khẩu**: Băm có salt bằng PBKDF2-SHA256 (100.000 vòng lặp); JWT được lưu trong cookie HttpOnly + Secure + SameSite=Strict
 - **Mã hóa dữ liệu**: Khi cấu hình `ENCRYPTION_KEY`, mọi khóa bí mật, bản sao lưu và thông tin xác thực WebDAV/S3/OneDrive/Google Drive được mã hóa bằng AES-GCM 256 bit; hãy giữ giá trị khóa gốc — không thể giải mã dữ liệu nếu mất khóa
@@ -280,7 +292,7 @@ Hoan nghênh bạn gửi [Issue](https://github.com/wuzf/2fa/issues) và [Pull R
 
 <div align="center">
 
-**Nếu dự án hữu ích với bạn, hãy tặng một ⭐**
+**Nếu 2FA hữu ích với bạn, hãy tặng dự án một sao trên [GitHub](https://github.com/wuzf/2fa).**
 
 Được tạo bằng ❤️ bởi [wuzf](https://github.com/wuzf)
 

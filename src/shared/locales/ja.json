@@ -701,6 +701,7 @@
 	"Current version: {version}": "現在のバージョン: {version}",
 	"You have the latest version": "最新バージョンです",
 	"Source code": "ソースコード",
+	"Star on GitHub": "GitHub でスターを付ける",
 	"License: {license}": "ライセンス: {license}",
 	"View update": "更新を見る",
 	"This extension supports desktop Chrome, Edge, and Firefox (153+). Install it on a computer.": "この拡張機能はデスクトップ Chrome、Edge、および Firefox (153+) をサポートします。コンピューターにインストールします。",

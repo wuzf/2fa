@@ -241,6 +241,24 @@ describe('settings and installation language behavior', () => {
 		expect(document.getElementById('appReleaseNotice').hidden).toBe(true);
 	});
 
+	it('links to the project from About and the footer in the active language', () => {
+		const h = harness();
+		const links = [...document.querySelectorAll('[data-i18n="pageGitHubStar"]')].map((label) => label.closest('a'));
+		expect(links).toHaveLength(2);
+		expect(links[0].closest('.settings-about-links')).toBeTruthy();
+		expect(links[1].closest('.footer-links')).toBeTruthy();
+		for (const link of links) {
+			expect(link.getAttribute('href')).toBe('https://github.com/wuzf/2fa');
+			expect(link.getAttribute('rel')).toContain('noopener');
+			expect(link.getAttribute('rel')).toContain('noreferrer');
+		}
+		for (const [language, labels] of Object.entries(LOCALES)) {
+			h.api.setLanguage(language);
+			expect(labels.pageGitHubStar).toContain('GitHub');
+			expect(links.map((link) => link.textContent.trim())).toEqual([labels.pageGitHubStar, labels.pageGitHubStar]);
+		}
+	});
+
 	it('opens the wiki in Simplified Chinese and the README of the active language otherwise', () => {
 		const h = harness();
 		const links = () => [...document.querySelectorAll('a[data-i18n="pageDocumentation"]')].map((link) => link.getAttribute('href'));

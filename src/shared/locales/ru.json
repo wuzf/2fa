@@ -701,6 +701,7 @@
 	"Current version: {version}": "Текущая версия: {version}",
 	"You have the latest version": "Установлена последняя версия",
 	"Source code": "Исходный код",
+	"Star on GitHub": "Поставить звезду на GitHub",
 	"License: {license}": "Лицензия: {license}",
 	"View update": "Подробнее об обновлении",
 	"This extension supports desktop Chrome, Edge, and Firefox (153+). Install it on a computer.": "Это расширение поддерживает настольные компьютеры Chrome, Edge и Firefox (153+). Установите его на компьютер.",

@@ -1,8 +1,12 @@
 # 🔐 2FA
 
-A two-factor authentication key management system built on Cloudflare Workers. Free to deploy, globally accelerated, with PWA offline support.
+Host your own TOTP/HOTP authenticator on Cloudflare Workers. Autofill codes in your browser and get them offline on your phone.
 
-**[Try themes online](https://2fa-themes.pages.dev/)**
+**[Deploy in one click](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [Live demo](https://2fa-dev.wzf.workers.dev) · [User guide](#guide) · [Try themes online](https://2fa-themes.pages.dev/)**
+
+Demo password `2fa-Demo.` · Never enter real secrets on the demo site.
+
+![Default desktop view and the dark Cupertino theme on mobile](../images/overview.webp)
 
 ![Version](https://img.shields.io/badge/version-2.0.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -16,9 +20,27 @@ A two-factor authentication key management system built on Cloudflare Workers. F
 
 <!-- README_LANGUAGE_NAV_END -->
 
-**Key Features:** TOTP/HOTP code auto-generation · QR code scanning/image recognition/paste screenshot/drag & drop image to add keys · AES-GCM 256-bit encrypted storage · Bulk import from Google Authenticator, Aegis, 2FAS, Bitwarden, etc. · Multi-format export (TXT/JSON/CSV/HTML/Google migration QR codes) · Auto backup & restore · WebDAV/S3/OneDrive/Google Drive remote backup sync · Security/sync/preference settings · 15 languages across the project (auto-detection / manual selection) · Light/dark/follow-system themes · Fluent 2-inspired responsive UI
+<a name="community-themes"></a>
 
-The web app, browser extensions, initial setup, public OTP pages, API messages and backup documents support Simplified Chinese, Traditional Chinese, English, Japanese, Korean, German, French, Spanish, Portuguese (Brazil), Italian, Russian, Turkish, Indonesian, Vietnamese and Thai. Interfaces follow the browser or a manual selection, with English as the fallback for unsupported browser languages. CSV/HTML backups can be imported across interface languages.
+## Theme gallery
+
+|                                           [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                            |                                          [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                          |                                             [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                              |
+| :-------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                         [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                          |                                           [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                            |                                          [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                          |
+| :-------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+Explore the [full community catalog](https://github.com/wuzf/2fa-theme-mytheme). Install themes from **Settings → Appearance and themes → Themes → Community themes**.
+
+## Key features
+
+- **Add accounts** by scanning a QR code, pasting a screenshot or dropping an image.
+- **Move your accounts** from Google Authenticator, Aegis, 2FAS or Bitwarden. Export to TXT, JSON, CSV, HTML or Google migration QR codes.
+- **Back up automatically** to WebDAV, S3, OneDrive or Google Drive. Set `ENCRYPTION_KEY` to encrypt new backups with AES-256-GCM.
+
+The web app and extensions support 15 languages. CSV and HTML backups work across languages.
 
 ## 🧩 Browser Extension
 
@@ -35,10 +57,6 @@ Open the installation link in the corresponding browser. After installation, ent
 | ![Desktop](../images/screenshot-desktop.png) | ![Tablet](../images/screenshot-tablet.png) | ![Mobile](../images/screenshot-mobile.png) |
 
 ## 🚀 Quick Deployment
-
-### Live Demo
-
-Visit the demo site (password `2fa-Demo.`): **[https://2fa-dev.wzf.workers.dev](https://2fa-dev.wzf.workers.dev)**
 
 ### One-Click Deploy (Recommended)
 
@@ -110,6 +128,8 @@ The `Sync Upstream` workflow is designed to always complete upgrades on **the sa
 4. If you maintain very specific `wrangler.toml` configurations, make additional commits as needed
 
 > If Cloudflare doesn't automatically start redeployment, go to the **Deployments** page and redeploy the latest commit of your current repository — do not delete and reinstall.
+
+<a name="guide"></a>
 
 ## 📖 User Guide
 
@@ -197,16 +217,6 @@ Click the floating button → **⚙️ Settings → Appearance and themes**:
 - **Import theme** — Install a theme ZIP you built, or add your own theme catalog
 - **Make a theme** — Use v1 to change only colors and layout (no JavaScript); use v2 to design the whole interface, starting from the [theme template](https://github.com/wuzf/2fa-theme-template). See [Custom Themes](../THEMES.md) (currently Chinese)
 
-|                                          [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                           |                                         [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                         |                                            [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                             |
-| :-----------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------: |
-| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
-
-|                                        [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                         |                                          [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                           |                                         [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                         |
-| :-----------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------: |
-| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
-
-Explore the [full community catalog](https://github.com/wuzf/2fa-theme-mytheme). Install themes from **Settings → Appearance and themes → Themes → Community themes**.
-
 If a theme makes the page unusable, open `https://your-domain/?safeMode=1` to turn themes off temporarily.
 
 ### Install as Mobile App (PWA)
@@ -225,6 +235,8 @@ After signing in to the 2FA instance in the same browser profile and granting in
 See the [installation and usage guide](../BROWSER_EXTENSION.md), [Chrome / Edge privacy notice](../../extension/PRIVACY.md), and [Firefox privacy notice](../../extension/PRIVACY_FIREFOX.md) (currently Chinese).
 
 ## 🔒 Security
+
+[**Data storage and recovery**](../../.github/SECURITY.md#storage-en)
 
 - **Password**: PBKDF2-SHA256 (100,000 iterations) salted hash, JWT stored in HttpOnly + Secure + SameSite=Strict cookies
 - **Data Encryption**: With `ENCRYPTION_KEY` configured, all secrets, backups, and WebDAV/S3/OneDrive/Google Drive credentials are encrypted with AES-GCM 256-bit; make sure to save the original key — encrypted data cannot be decrypted if lost
@@ -280,7 +292,7 @@ Welcome to submit [Issues](https://github.com/wuzf/2fa/issues) and [Pull Request
 
 <div align="center">
 
-**If this project helps you, please give it a ⭐**
+**If 2FA helps you, give the project a star on [GitHub](https://github.com/wuzf/2fa).**
 
 Made with ❤️ by [wuzf](https://github.com/wuzf)
 

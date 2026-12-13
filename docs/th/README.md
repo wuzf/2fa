@@ -1,8 +1,12 @@
 # 🔐 2FA
 
-ระบบจัดการคีย์การยืนยันตัวตนสองขั้นตอนที่สร้างบน Cloudflare Workers ใช้งานได้ฟรี พร้อมเครือข่ายที่ช่วยให้เข้าถึงได้รวดเร็วทั่วโลก และรองรับการใช้งานออฟไลน์ผ่าน PWA
+ติดตั้งแอปยืนยันตัวตนของคุณเองบน Cloudflare Workers กรอกรหัสอัตโนมัติในเบราว์เซอร์และดูรหัสบนมือถือได้แม้ออฟไลน์
 
-**[ลองใช้ธีมออนไลน์](https://2fa-themes.pages.dev/)**
+**[ติดตั้งในคลิกเดียว](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [ทดลองใช้](https://2fa-dev.wzf.workers.dev) · [คู่มือ](#guide) · [ลองใช้ธีมออนไลน์](https://2fa-themes.pages.dev/)**
+
+รหัสผ่านสำหรับทดลองใช้ `2fa-Demo.` · อย่าป้อนคีย์ลับจริงในเว็บไซต์ทดลองใช้
+
+![ธีมเริ่มต้นบนเดสก์ท็อปและธีม Cupertino สีเข้มบนมือถือ](../images/overview.webp)
 
 ![Version](https://img.shields.io/github/package-json/v/wuzf/2fa?label=version)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -16,7 +20,25 @@
 
 <!-- README_LANGUAGE_NAV_END -->
 
-**คุณสมบัติหลัก:** สร้างรหัส TOTP/HOTP อัตโนมัติ · เพิ่มคีย์ด้วยการสแกน QR Code/อ่านจากรูปภาพ/วางภาพหน้าจอ/ลากและวางรูปภาพ · จัดเก็บข้อมูลด้วยการเข้ารหัส AES-GCM 256 บิต · นำเข้าหลายรายการจาก Google Authenticator, Aegis, 2FAS, Bitwarden และแอปอื่น ๆ · ส่งออกได้หลายรูปแบบ (TXT/JSON/CSV/HTML/QR Code สำหรับย้ายข้อมูล Google) · สำรองและกู้คืนข้อมูลอัตโนมัติ · ซิงค์ข้อมูลสำรองระยะไกลผ่าน WebDAV/S3/OneDrive/Google Drive · ตั้งค่าความปลอดภัย/การซิงค์/การใช้งาน · รองรับ 15 ภาษาทั่วทั้งโครงการ (ตรวจหาอัตโนมัติ/เลือกเอง) · ธีมสว่าง/มืด/ตามระบบ · UI ที่ปรับตามขนาดหน้าจอและได้รับแรงบันดาลใจจาก Fluent 2
+<a name="community-themes"></a>
+
+## ธีม
+
+|                                           [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                            |                                          [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                          |                                             [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                              |
+| :-------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                         [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                          |                                           [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                            |                                          [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                          |
+| :-------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+ด้านบนเป็นเพียงธีมจากชุมชนบางส่วน ดูธีมทั้งหมดได้ที่ [แคตตาล็อกธีมจากชุมชน](https://github.com/wuzf/2fa-theme-mytheme)
+
+## คุณสมบัติหลัก
+
+- สร้างรหัส TOTP/HOTP อัตโนมัติ · เพิ่มคีย์ด้วยการสแกน QR Code/อ่านจากรูปภาพ/วางภาพหน้าจอ/ลากและวางรูปภาพ
+- นำเข้าหลายรายการจาก Google Authenticator, Aegis, 2FAS, Bitwarden และแอปอื่น ๆ · ส่งออกได้หลายรูปแบบ (TXT/JSON/CSV/HTML/QR Code สำหรับย้ายข้อมูล Google)
+- สำรองและกู้คืนข้อมูลอัตโนมัติ · ซิงค์ข้อมูลสำรองระยะไกลผ่าน WebDAV/S3/OneDrive/Google Drive
 
 เว็บแอป ส่วนขยายเบราว์เซอร์ การตั้งค่าเริ่มต้น หน้า OTP สาธารณะ ข้อความ API และเอกสารสำรองข้อมูล รองรับภาษาจีนตัวย่อ จีนตัวเต็ม อังกฤษ ญี่ปุ่น เกาหลี เยอรมัน ฝรั่งเศส สเปน โปรตุเกส (บราซิล) อิตาลี รัสเซีย ตุรกี อินโดนีเซีย เวียดนาม และไทย อินเทอร์เฟซจะใช้ภาษาตามเบราว์เซอร์หรือภาษาที่เลือกเอง และใช้ภาษาอังกฤษหากไม่รองรับภาษาของเบราว์เซอร์ สามารถนำเข้าไฟล์สำรอง CSV/HTML ได้แม้อินเทอร์เฟซจะใช้ภาษาต่างจากตอนสร้างไฟล์
 
@@ -35,10 +57,6 @@
 | ![เดสก์ท็อป](../images/screenshot-desktop.png) | ![แท็บเล็ต](../images/screenshot-tablet.png) | ![มือถือ](../images/screenshot-mobile.png) |
 
 ## 🚀 ติดตั้งใช้งานอย่างรวดเร็ว
-
-### เว็บไซต์สาธิต
-
-เข้าใช้งานเว็บไซต์สาธิต (รหัสผ่าน `2fa-Demo.`): **[https://2fa-dev.wzf.workers.dev](https://2fa-dev.wzf.workers.dev)**
 
 ### ติดตั้งด้วยคลิกเดียว (แนะนำ)
 
@@ -110,6 +128,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 4. หากคุณมีการตั้งค่า `wrangler.toml` เฉพาะทาง ให้คอมมิตเพิ่มเติมตามความจำเป็น
 
 > หาก Cloudflare ไม่เริ่มติดตั้งใหม่โดยอัตโนมัติ ให้ไปที่หน้า **Deployments** แล้วติดตั้งจากคอมมิตล่าสุดของที่เก็บโค้ดปัจจุบันอีกครั้ง อย่าลบแล้วติดตั้งใหม่
+
+<a name="guide"></a>
 
 ## 📖 คู่มือการใช้งาน
 
@@ -197,16 +217,6 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 - **นำเข้าธีม** — ติดตั้งไฟล์ ZIP ของธีมที่คุณสร้างเอง หรือเพิ่มแคตตาล็อกธีมของคุณเอง
 - **สร้างธีม** — ใช้ v1 เมื่อต้องการเปลี่ยนเฉพาะสีและเค้าโครง (ไม่ต้องเขียน JavaScript) และใช้ v2 เมื่อต้องการออกแบบส่วนติดต่อทั้งหมดเอง โดยเริ่มจาก[เทมเพลตธีม](https://github.com/wuzf/2fa-theme-template) ดูรายละเอียดที่[ธีมที่กำหนดเอง](../THEMES.md) (ขณะนี้เป็นภาษาจีน)
 
-|                                          [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                           |                                         [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                         |                                            [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                             |
-| :-----------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------: |
-| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
-
-|                                        [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                         |                                          [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                           |                                         [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                         |
-| :-----------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------: |
-| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
-
-ด้านบนเป็นเพียงธีมจากชุมชนบางส่วน ดูธีมทั้งหมดได้ที่ [แคตตาล็อกธีมจากชุมชน](https://github.com/wuzf/2fa-theme-mytheme)
-
 หากธีมทำให้ใช้งานหน้าเว็บไม่ได้ ให้เปิด `https://โดเมนของคุณ/?safeMode=1` เพื่อปิดธีมชั่วคราว
 
 ### ติดตั้งเป็นแอปบนมือถือ (PWA)
@@ -225,6 +235,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ดู[คู่มือติดตั้งและใช้งาน](../BROWSER_EXTENSION.md), [ประกาศความเป็นส่วนตัวสำหรับ Chrome / Edge](../../extension/PRIVACY.md) และ[ประกาศความเป็นส่วนตัวสำหรับ Firefox](../../extension/PRIVACY_FIREFOX.md) (ขณะนี้เป็นภาษาจีน)
 
 ## 🔒 ความปลอดภัย
+
+[**การจัดเก็บและกู้คืนข้อมูล**](../../.github/SECURITY.md#storage-en)
 
 - **รหัสผ่าน**: ใช้แฮช PBKDF2-SHA256 พร้อม salt (100,000 รอบ) และเก็บ JWT ในคุกกี้แบบ HttpOnly + Secure + SameSite=Strict
 - **การเข้ารหัสข้อมูล**: เมื่อตั้งค่า `ENCRYPTION_KEY` คีย์ลับ ข้อมูลสำรอง และข้อมูลรับรอง WebDAV/S3/OneDrive/Google Drive ทั้งหมดจะเข้ารหัสด้วย AES-GCM 256 บิต โปรดเก็บคีย์ต้นฉบับให้ดี เพราะหากสูญหายจะถอดรหัสข้อมูลที่เข้ารหัสไว้ไม่ได้
@@ -280,7 +292,7 @@ https://your-worker.workers.dev/otp/YOUR_SECRET_KEY?type=hotp&counter=5
 
 <div align="center">
 
-**หากโครงการนี้มีประโยชน์กับคุณ โปรดให้ดาว ⭐**
+**หาก 2FA มีประโยชน์กับคุณ ฝากให้ดาวบน [GitHub](https://github.com/wuzf/2fa) ด้วยนะครับ**
 
 สร้างด้วย ❤️ โดย [wuzf](https://github.com/wuzf)
 

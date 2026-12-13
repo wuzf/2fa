@@ -1,8 +1,12 @@
 # 🔐 2FA
 
-Система управления ключами двухфакторной аутентификации на базе Cloudflare Workers. Бесплатное развёртывание, глобальное ускорение и поддержка работы офлайн через PWA.
+Разверните собственный аутентификатор на Cloudflare Workers. Заполняйте коды в браузере автоматически и просматривайте их на телефоне без интернета.
 
-**[Попробовать темы онлайн](https://2fa-themes.pages.dev/)**
+**[Развернуть в один клик](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [Демо](https://2fa-dev.wzf.workers.dev) · [Руководство](#guide) · [Попробовать темы онлайн](https://2fa-themes.pages.dev/)**
+
+Пароль для демо `2fa-Demo.` · Не вводите настоящие секретные ключи на демосайте.
+
+![Стандартная тема на компьютере и тёмная тема Cupertino на телефоне](../images/overview.webp)
 
 ![Версия](https://img.shields.io/github/package-json/v/wuzf/2fa?label=version)
 ![Лицензия](https://img.shields.io/badge/license-MIT-green)
@@ -16,7 +20,25 @@
 
 <!-- README_LANGUAGE_NAV_END -->
 
-**Основные возможности:** Автоматическая генерация кодов TOTP/HOTP · Добавление ключей через сканирование QR-кода, распознавание изображения, вставку снимка экрана или перетаскивание изображения · Хранение с шифрованием AES-GCM, 256 бит · Массовый импорт из Google Authenticator, Aegis, 2FAS, Bitwarden и других приложений · Экспорт в разные форматы (TXT/JSON/CSV/HTML/QR-коды миграции Google) · Автоматическое резервное копирование и восстановление · Синхронизация удалённых резервных копий через WebDAV/S3/OneDrive/Google Drive · Настройки безопасности, синхронизации и предпочтений · 15 языков во всём проекте (автоопределение или ручной выбор) · Светлая, тёмная и системная темы · Адаптивный интерфейс в стиле Fluent 2
+<a name="community-themes"></a>
+
+## Темы
+
+|                                           [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                            |                                          [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                          |                                             [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                              |
+| :-------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                         [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                          |                                           [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                            |                                          [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                          |
+| :-------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+Это лишь некоторые темы сообщества; все темы — в [каталоге тем сообщества](https://github.com/wuzf/2fa-theme-mytheme).
+
+## Основные возможности
+
+- Автоматическая генерация кодов TOTP/HOTP · Добавление ключей через сканирование QR-кода, распознавание изображения, вставку снимка экрана или перетаскивание изображения
+- Массовый импорт из Google Authenticator, Aegis, 2FAS, Bitwarden и других приложений · Экспорт в разные форматы (TXT/JSON/CSV/HTML/QR-коды миграции Google)
+- Автоматическое резервное копирование и восстановление · Синхронизация удалённых резервных копий через WebDAV/S3/OneDrive/Google Drive
 
 Веб-приложение, расширения браузера, первоначальная настройка, публичные страницы OTP, сообщения API и документы резервных копий поддерживают упрощённый китайский, традиционный китайский, английский, японский, корейский, немецкий, французский, испанский, португальский (Бразилия), итальянский, русский, турецкий, индонезийский, вьетнамский и тайский языки. Интерфейс использует язык браузера или выбранный вручную язык; если язык браузера не поддерживается, используется английский. Резервные копии CSV/HTML можно импортировать независимо от языка интерфейса.
 
@@ -35,10 +57,6 @@
 | ![Компьютер](../images/screenshot-desktop.png) | ![Планшет](../images/screenshot-tablet.png) | ![Телефон](../images/screenshot-mobile.png) |
 
 ## 🚀 Быстрое развёртывание
-
-### Онлайн-демонстрация
-
-Откройте демонстрационный сайт (пароль `2fa-Demo.`): **[https://2fa-dev.wzf.workers.dev](https://2fa-dev.wzf.workers.dev)**
 
 ### Развёртывание одним нажатием (рекомендуется)
 
@@ -110,6 +128,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 4. Если вы поддерживаете специфические настройки `wrangler.toml`, при необходимости внесите их дополнительными коммитами
 
 > Если Cloudflare не запускает повторное развёртывание автоматически, откройте страницу **Deployments** и повторно разверните последний коммит текущего репозитория — не удаляйте установку и не устанавливайте её заново.
+
+<a name="guide"></a>
 
 ## 📖 Руководство пользователя
 
@@ -197,16 +217,6 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 - **Импортировать тему** — Установка собственной темы из архива ZIP или добавление своего каталога тем
 - **Создать тему** — v1 меняет только цвета и макет (без JavaScript), v2 позволяет самостоятельно спроектировать весь интерфейс на основе [шаблона темы](https://github.com/wuzf/2fa-theme-template). Подробнее: [Пользовательские темы](../THEMES.md) (пока на китайском языке)
 
-|                                          [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                           |                                         [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                         |                                            [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                             |
-| :-----------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------: |
-| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
-
-|                                        [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                         |                                          [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                           |                                         [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                         |
-| :-----------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------: |
-| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
-
-Это лишь некоторые темы сообщества; все темы — в [каталоге тем сообщества](https://github.com/wuzf/2fa-theme-mytheme).
-
 Если из-за темы страницей невозможно пользоваться, откройте `https://ваш-домен/?safeMode=1`, чтобы временно отключить темы.
 
 ### Установка как мобильного приложения (PWA)
@@ -225,6 +235,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 См. [руководство по установке и использованию](../BROWSER_EXTENSION.md), [уведомление о конфиденциальности Chrome / Edge](../../extension/PRIVACY.md) и [уведомление о конфиденциальности Firefox](../../extension/PRIVACY_FIREFOX.md) (пока на китайском языке).
 
 ## 🔒 Безопасность
+
+[**Хранение и восстановление данных**](../../.github/SECURITY.md#storage-en)
 
 - **Пароль**: хеш PBKDF2-SHA256 с солью (100 000 итераций), JWT хранится в cookie с атрибутами HttpOnly + Secure + SameSite=Strict
 - **Шифрование данных**: при настроенной `ENCRYPTION_KEY` все секреты, резервные копии и учётные данные WebDAV/S3/OneDrive/Google Drive шифруются AES-GCM с ключом 256 бит; обязательно сохраните исходный ключ — при его потере расшифровка данных невозможна
@@ -280,7 +292,7 @@ https://your-worker.workers.dev/otp/YOUR_SECRET_KEY?type=hotp&counter=5
 
 <div align="center">
 
-**Если этот проект вам полезен, поставьте ему ⭐**
+**Если вам пригодился 2FA, поставьте проекту звезду на [GitHub](https://github.com/wuzf/2fa).**
 
 Сделано с ❤️ автором [wuzf](https://github.com/wuzf)
 
