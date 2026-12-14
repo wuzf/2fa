@@ -47,7 +47,7 @@
 
 ## 🔗 其他资源
 
-- [项目主 README](../README.md) - 项目介绍和特性
+- [简体中文使用指南](zh-CN/README.md) · [中文 Wiki](https://github.com/wuzf/2fa/wiki) · [English README](../README.md)
 - [GitHub Issues](https://github.com/wuzf/2fa/issues) - 问题反馈
 
 ---

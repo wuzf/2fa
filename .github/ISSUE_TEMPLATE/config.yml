@@ -1,8 +1,11 @@
 blank_issues_enabled: true
 contact_links:
-  - name: 📖 项目文档
-    url: https://github.com/wuzf/2fa/blob/main/README.md
+  - name: 📖 简体中文使用指南
+    url: https://github.com/wuzf/2fa/blob/main/docs/zh-CN/README.md
     about: 查看项目使用文档和说明
+  - name: 📖 English README
+    url: https://github.com/wuzf/2fa/blob/main/README.md
+    about: Read the setup instructions and user guide
   - name: 💬 讨论区
     url: https://github.com/wuzf/2fa/discussions
     about: 在讨论区提问或分享想法

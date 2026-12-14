@@ -123,6 +123,25 @@ describe('release preparation worktree boundary', () => {
 		expectRejectedWithoutChanges(/尚未提交[\s\S]*package\.json/);
 	});
 
+	it('syncs the root and Simplified Chinese badges without touching the old English link', () => {
+		mkdirSync(join(fixture, 'scripts'), { recursive: true });
+		for (const script of ['release.js', 'is-main-module.js']) {
+			copyFileSync(new URL(`../../scripts/${script}`, import.meta.url), join(fixture, 'scripts', script));
+		}
+		write('src/utils/version.js', "export const APP_VERSION = '0.9.0';");
+		const guides = ['README.md', 'docs/zh-CN/README.md'];
+		for (const guide of guides) {
+			write(guide, '![Version](https://img.shields.io/badge/version-0.9.0-blue)');
+		}
+		const compatibilityLink = '[English README](../../README.md)';
+		write('docs/en/README.md', compatibilityLink);
+		execFileSync(process.execPath, ['scripts/release.js', '--sync'], { cwd: fixture, windowsHide: true });
+		for (const guide of guides) {
+			expect(readFileSync(join(fixture, guide), 'utf8')).toContain('badge/version-1.0.0-blue');
+		}
+		expect(readFileSync(join(fixture, 'docs/en/README.md'), 'utf8')).toBe(compatibilityLink);
+	});
+
 	it.each(['01.2.3', '1.02.3', '1.2.03'])('rejects the leading-zero version %s before changing versions or tags', (version) => {
 		mkdirSync(join(fixture, 'scripts'), { recursive: true });
 		copyFileSync(new URL('../../scripts/release.js', import.meta.url), join(fixture, 'scripts', 'release.js'));

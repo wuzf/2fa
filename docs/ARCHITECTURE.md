@@ -1260,6 +1260,6 @@ export function getBackupManager(env) {
 
 - [部署指南](DEPLOYMENT.md) - 如何部署应用
 - [API 参考](API_REFERENCE.md) - API 端点文档
-- [项目说明](../README.md) - 功能概览与使用指南
+- [项目说明](zh-CN/README.md) - 功能概览与使用指南
 
 ---

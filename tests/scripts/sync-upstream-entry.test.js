@@ -1,7 +1,8 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { SUPPORTED_LANGUAGES } from '../../src/shared/languages.js';
 
 const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
 const read = (name) => readFileSync(join(projectRoot, name), 'utf8').replace(/\r\n/g, '\n');
@@ -9,10 +10,8 @@ const entry = read('.github/sync-upstream-entry.yml');
 const workflow = read('.github/workflows/sync-upstream.yml');
 // One-click repositories add the entry through GitHub's "create file" page, filled from this link.
 const link = `https://github.com/OWNER/REPO/new/main?filename=.github/workflows/sync-upstream.yml&value=${encodeURIComponent(entry)}`;
-// The translated READMEs live in docs/<language>/README.md.
-const translations = readdirSync(join(projectRoot, 'docs'), { withFileTypes: true })
-	.filter((entry) => entry.isDirectory() && existsSync(join(projectRoot, 'docs', entry.name, 'README.md')))
-	.map((entry) => `docs/${entry.name}/README.md`);
+// docs/en is a compatibility link for older clients, not another copy of the guide.
+const translations = SUPPORTED_LANGUAGES.filter((language) => language !== 'en').map((language) => `docs/${language}/README.md`);
 const documents = ['README.md', ...translations, 'docs/DEPLOYMENT.md'];
 
 describe('Sync Upstream entry for one-click repositories', () => {
@@ -35,7 +34,7 @@ describe('Sync Upstream entry for one-click repositories', () => {
 	});
 
 	it('is linked from every README and the upgrade guide', () => {
-		expect(documents).toHaveLength(16);
+		expect(documents).toHaveLength(SUPPORTED_LANGUAGES.length + 1);
 		for (const name of documents) {
 			const text = read(name);
 			expect(text, name).toContain(link);

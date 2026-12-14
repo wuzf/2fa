@@ -1,30 +1,28 @@
 # 🔐 2FA
 
-_Self-hosted TOTP/HOTP authenticator for Cloudflare Workers · [English](docs/en/README.md)_
-
-在自己的 Cloudflare 账户中一键部署两步验证器，无需购买服务器。电脑上用浏览器扩展自动填码，手机离线也能查看验证码。
-
-**[一键部署](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [在线体验](https://2fa-dev.wzf.workers.dev) · [使用指南](https://github.com/wuzf/2fa/wiki) · [在线体验主题](https://2fa-themes.pages.dev/)**
-
-演示密码 `2fa-Demo.` · 请勿在演示站输入真实密钥。
-
-![桌面端默认主题与手机端 Cupertino 深色主题](docs/images/overview.webp)
-
-![Version](https://img.shields.io/badge/version-2.0.1-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
-![Platform](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)
+Self-host a TOTP and HOTP authenticator on Cloudflare Workers without managing a server. Autofill codes in your browser, use them offline on your phone, and back up accounts to your own storage. [MIT licensed](LICENSE).
 
 <!-- README_LANGUAGE_NAV_START -->
 
-**[简体中文](README.md)** · [繁體中文](docs/zh-TW/README.md) · [English](docs/en/README.md) · [日本語](docs/ja/README.md) · [한국어](docs/ko/README.md) ·
+**[English](README.md)** · **[简体中文](docs/zh-CN/README.md)** · [繁體中文](docs/zh-TW/README.md) · [日本語](docs/ja/README.md) · [한국어](docs/ko/README.md) ·
 [Deutsch](docs/de/README.md) · [Français](docs/fr/README.md) · [Español](docs/es/README.md) · [Português (Brasil)](docs/pt-BR/README.md) · [Italiano](docs/it/README.md) ·
 [Русский](docs/ru/README.md) · [Türkçe](docs/tr/README.md) · [Bahasa Indonesia](docs/id/README.md) · [Tiếng Việt](docs/vi/README.md) · [ไทย](docs/th/README.md)
 
 <!-- README_LANGUAGE_NAV_END -->
 
+**[Deploy in one click](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [Live demo](https://2fa-dev.wzf.workers.dev) · [Explore themes](https://2fa-themes.pages.dev/) · [User guide](#guide)**
+
+Demo password `2fa-Demo.` · Never enter real secrets on the demo site.
+
+![Default desktop view and the dark Cupertino theme on mobile](docs/images/overview.webp)
+
+![Version](https://img.shields.io/badge/version-2.0.1-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+![Platform](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)
+
 <a name="community-themes"></a>
 
-## 主题预览
+## Theme gallery
 
 |                                           [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                            |                                          [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                          |                                             [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                              |
 | :-------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------: |
@@ -34,221 +32,224 @@ _Self-hosted TOTP/HOTP authenticator for Cloudflare Workers · [English](docs/en
 | :-------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------: |
 | [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
 
-在 **设置 → 外观与主题 → 主题 → 社区主题** 中预览和安装。查看[全部社区主题](https://github.com/wuzf/2fa-theme-mytheme)。
+Explore the [full community catalog](https://github.com/wuzf/2fa-theme-mytheme). Install themes from **Settings → Appearance and themes → Themes → Community themes**.
 
-## 主要特性
+## Key features
 
-- **添加账号**　扫描二维码、粘贴截图或拖入图片，生成 TOTP 和 HOTP 验证码。
-- **迁移账号**　从 Google Authenticator、Aegis、2FAS、Bitwarden 等批量导入，支持 TXT、JSON、CSV、HTML 和 Google 迁移二维码导出。
-- **备份与恢复**　可将自动备份同步到 WebDAV、S3、OneDrive 或 Google Drive。配置 `ENCRYPTION_KEY` 后，新建备份使用 AES-256-GCM 加密。
+- **Add accounts** by scanning a QR code, pasting a screenshot or dropping an image.
+- **Autofill TOTP codes** in Chrome, Edge or Firefox on sites you approve.
+- **Use codes offline** on your phone after opening the installed web app once while online.
+- **Move your accounts** between 2FA and other authenticators, including Google Authenticator, Aegis, Ente Auth and Bitwarden. You can also import from 2FAS and export to TXT, JSON, CSV or HTML.
+- **Back up automatically** to WebDAV, S3, OneDrive or Google Drive. Set `ENCRYPTION_KEY` to encrypt new backups with AES-256-GCM.
 
-网页和扩展支持 15 种语言，可跟随浏览器或手动切换。不同界面语言导出的 CSV 和 HTML 备份可相互导入。
+The web app and extensions support 15 languages. CSV and HTML backups work across languages.
 
-## 🧩 浏览器扩展
+## 🧩 Browser Extension
 
-安装「2FA 验证助手」：**[Chrome 应用商店](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge 商店](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox 附加组件商店](https://addons.mozilla.org/zh-CN/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**。
+Install **2FA Authenticator Assistant** from the **[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**.
 
-请使用对应浏览器打开安装链接。安装后，在扩展设置中填写自己的 2FA 实例地址，并在同一浏览器中登录实例，即可查看、复制和填充 TOTP 验证码；自动填充按网站授权，可在首次填充时一并开启。扩展需配合已部署的本项目使用，界面支持上述 15 种语言。Firefox 桌面版与 Android 版均要求 153 及以上版本，并使用普通标签页；不支持桌面容器标签页和两端的隐私标签页。Firefox 附加组件商店自 1.2.0 版起支持 Android，尚未完成 Firefox Android 实机验证。Firefox Android 不提供扩展快捷键。Edge Android 已有用户实测可用。
+Open the installation link in the corresponding browser. After installation, enter your self-hosted 2FA instance URL in the extension settings and sign in to that instance in the same browser to view, copy, and fill TOTP codes. Automatic filling requires permission for each website, which you can grant the first time you fill a code there. The extension requires a deployed instance of this project, and its interface supports the 15 languages listed above. Firefox desktop and Android require version 153 or later and normal tabs; desktop container tabs and private tabs on either platform are not supported. Firefox for Android is supported from version 1.2.0 in the add-on store, but has not yet been tested on a physical device. Firefox for Android does not provide extension keyboard shortcuts. A user has confirmed that the extension works in Edge for Android.
 
-[安装与使用指南](docs/BROWSER_EXTENSION.md) · [Chrome / Edge 隐私政策](extension/PRIVACY.md) · [Firefox 隐私政策](extension/PRIVACY_FIREFOX.md)
+Read the [installation guide](docs/BROWSER_EXTENSION.md) and privacy policies for [Chrome and Edge](extension/PRIVACY.md) and [Firefox](extension/PRIVACY_FIREFOX.md) in Simplified Chinese.
 
-## 📸 截图预览
+## 📸 Screenshots
 
-|                    桌面端                     |                    平板端                    |                    手机端                    |
-| :-------------------------------------------: | :------------------------------------------: | :------------------------------------------: |
-| ![桌面端](docs/images/screenshot-desktop.png) | ![平板端](docs/images/screenshot-tablet.png) | ![手机端](docs/images/screenshot-mobile.png) |
+|                    Desktop                     |                    Tablet                    |                    Mobile                    |
+| :--------------------------------------------: | :------------------------------------------: | :------------------------------------------: |
+| ![Desktop](docs/images/screenshot-desktop.png) | ![Tablet](docs/images/screenshot-tablet.png) | ![Mobile](docs/images/screenshot-mobile.png) |
 
-## 🚀 快速部署
+<a name="quick-deployment"></a>
 
-### 一键部署（推荐）
+## 🚀 Quick Deployment
+
+### One-Click Deploy (Recommended)
 
 [![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa)
 
-> 推荐一键部署；所有用户统一通过 **Sync Upstream** 原地升级，禁止通过删除 Worker、删除仓库或重装方式升级。
+> Already deployed? [Update your existing Worker](#version-updates) in place using **Sync Upstream**. Keep your Worker and repository.
 
-1. 点击上方按钮，使用 GitHub 登录并授权
-2. 登录 Cloudflare 账户，点击 **Deploy** 等待部署完成（KV 存储自动创建）
-3. 打开 Cloudflare 给你的 Workers 链接，**设置管理密码**即可开始使用
+1. Click **Deploy to Cloudflare** above, sign in to GitHub and authorize Cloudflare.
+2. Sign in to Cloudflare and click **Deploy**. Cloudflare creates the KV namespace automatically.
+3. Open the Worker URL and **set your admin password**. Configure encryption before adding accounts.
 
-> Git 自动构建会直接使用仓库中的 `wrangler.toml` 部署；当前配置已显式声明 `SECRETS_KV`，Wrangler 会在首次部署时自动创建所需 KV，并在后续部署中继续复用当前 Worker 已绑定的资源。
-> 如果你在 Cloudflare Dashboard 中手动配置 Git 构建命令，**部署命令请使用 `npm run deploy`，不要直接写 `npx wrangler deploy`**，这样会保留项目里的版本注入流程，并和仓库默认部署入口保持一致。
+> Git auto-build uses the `wrangler.toml` from the repository directly. The current config explicitly declares `SECRETS_KV`, and Wrangler will automatically create the required KV on first deploy and continue reusing the resource bound to the current Worker on subsequent deploys.
+> If you connect the repository to Workers Builds yourself, change the deploy command from `npx wrangler deploy` to **`npm run deploy`** so the build includes the app version.
 
-#### 推荐：启用数据加密
+#### Recommended: Enable Data Encryption
 
-部署后，在 **Cloudflare Dashboard → Worker → Settings → Variables** 中添加 Secret `ENCRYPTION_KEY`：
+Generate a key locally with either command below. **Save the key in a password manager** before adding it to Cloudflare.
 
 ```bash
-# 生成加密密钥（任选一种）
+# Generate encryption key (choose one)
 openssl rand -base64 32
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
-> `ENCRYPTION_KEY` 是解密现有数据的主密钥。**推荐设置**，前提是你会把原始值立即保存到密码管理器、离线备份或其他安全位置。
->
-> 如果你无法确保保存原值，**宁可暂时不设置，也不要设置后丢失**：
->
-> - 设置后：密钥列表、自动备份、WebDAV/S3/OneDrive/Google Drive 凭据都会加密存储
-> - 丢失后：Cloudflare 不会再次显示原值，已有加密数据和加密备份将无法读取或恢复
-> - 当前程序行为：检测到已有加密数据但缺少 `ENCRYPTION_KEY` 时，会直接锁定读取和修改，避免误覆盖旧数据
+In the Cloudflare dashboard, open your Worker and go to **Settings → Variables and Secrets**. Add `ENCRYPTION_KEY` as a **Secret** and deploy the change.
 
-#### 版本更新
+The Worker encrypts stored account secrets, remote backup credentials and new backups. Ordinary exports and existing plaintext files remain unencrypted.
 
-一键部署生成的是独立仓库（非 Fork），升级统一使用 **Sync Upstream** 工作流原地完成。
+> Cloudflare hides the key after you save it. If you lose the key, you cannot recover encrypted data. When the Worker detects encrypted data but the key is missing, it blocks reads and writes to prevent accidental overwrites.
 
-> ⚠️ **升级前务必先备份数据**：在执行版本更新前，请先通过 **批量导出** 或 **还原配置 → 导出备份** 将当前数据导出到本地，以防操作失败导致数据丢失。
+#### Version Updates
 
-1. 打开一键部署时在你 GitHub 上生成的 2fa 仓库
-2. 进入 **Actions** → **Sync Upstream**
-3. 点击 **Run workflow**，上游分支保持默认的 `main`，发起一次新运行
-4. 等待同步完成及 Cloudflare 自动部署，之后刷新应用即可
+One-click deployment creates a separate GitHub repository. Use its **Sync Upstream** workflow to upgrade your existing Worker in place.
 
-工作流会自动保留你当前仓库里的 Worker 名称、KV 绑定和常见部署配置，并重新部署**同一个 Worker**。仓库中已有的工作流文件也会保留。
+> **Back up your data before upgrading.** Use **Batch Export** or **Backup & Restore → Export Backup** and store the file securely.
 
-> **没有 Sync Upstream 入口时**：一键部署导入仓库时不会复制 `.github/workflows`，所以新建的仓库里没有这个工作流，第一次升级前要先补上。把下面链接里的 `OWNER/REPO` 换成你的仓库（例如 `alice/2fa`）后在浏览器打开，GitHub 会填好文件名和内容，点 **Commit changes** 即可：
+1. Open the 2fa repository generated on your GitHub account during one-click deploy
+2. Go to **Actions** → **Sync Upstream**
+3. Click **Run workflow**, keep the upstream branch set to the default `main`, and start a new run
+4. Wait for synchronization and Cloudflare's automatic deployment to finish, then refresh the app
+
+The workflow automatically preserves your repository's Worker name, KV bindings, and common deployment settings, and redeploys **the same Worker**. Existing workflow files in your repository are also preserved.
+
+> **If Sync Upstream is missing**: One-click deploy does not copy `.github/workflows` when it imports the repository, so a new repository has no workflows and needs this entry before the first upgrade. Replace `OWNER/REPO` in the link below with your repository (for example `alice/2fa`) and open it in your browser. GitHub fills in the file name and contents; click **Commit changes**:
 >
 > ```text
 > https://github.com/OWNER/REPO/new/main?filename=.github/workflows/sync-upstream.yml&value=%23%20Save%20as%20.github%2Fworkflows%2Fsync-upstream.yml%20in%20your%20repository.%0A%23%20The%20upgrade%20steps%20come%20from%20wuzf%2F2fa%2C%20so%20this%20file%20never%20needs%20updating.%0Aname%3A%20Sync%20Upstream%0A%0Aon%3A%0A%20%20workflow_dispatch%3A%0A%20%20%20%20inputs%3A%0A%20%20%20%20%20%20upstream_ref%3A%0A%20%20%20%20%20%20%20%20description%3A%20Upstream%20branch%20or%20tag%20to%20sync%0A%20%20%20%20%20%20%20%20required%3A%20false%0A%20%20%20%20%20%20%20%20default%3A%20main%0A%0Apermissions%3A%0A%20%20contents%3A%20write%0A%0Ajobs%3A%0A%20%20sync%3A%0A%20%20%20%20uses%3A%20wuzf%2F2fa%2F.github%2Fworkflows%2Fsync-upstream.yml%40main%0A%20%20%20%20with%3A%0A%20%20%20%20%20%20upstream_ref%3A%20%24%7B%7B%20inputs.upstream_ref%20%7D%7D%0A
 > ```
 >
-> 也可以手动新建 `.github/workflows/sync-upstream.yml`，内容复制自 <https://github.com/wuzf/2fa/blob/main/.github/sync-upstream-entry.yml>。这个入口只有十几行，升级步骤由上游提供，以后不用再更新它。之后按上面步骤升级。
+> You can also create `.github/workflows/sync-upstream.yml` yourself and copy its contents from <https://github.com/wuzf/2fa/blob/main/.github/sync-upstream-entry.yml>. The entry is only a few lines; the upgrade steps come from upstream, so it never needs updating. Then follow the upgrade steps above.
 
-> **之前因 `without workflows permission` 升级失败**：修复发布到上游 `main` 后，已有自动合并部署配置步骤的 **Sync Upstream** 可以直接按上面步骤升级，无需修改 YAML 或配置 PAT。请选择 `main` 发起新运行，不要选择不含修复的旧版本标签。其他情况见[升级故障排查](docs/DEPLOYMENT.md#升级故障排查)。
+> If a previous upgrade failed with `without workflows permission`, start a new **Sync Upstream** run using `main`. Older release tags lack the fix. See [upgrade troubleshooting](docs/DEPLOYMENT.md#升级故障排查) (Simplified Chinese).
 
-这种方式不会动现有 Worker、KV 绑定或 Secrets。**如果你已经设置了 `ENCRYPTION_KEY`，升级时无需重新填写；如果你没设置，也照样用这套流程升级。**
+Upgrading in place preserves Worker secrets, including `ENCRYPTION_KEY`. Keep your original key safe.
 
-> ⚠️ `ENCRYPTION_KEY` 是解密现有数据的主密钥，请务必在首次创建时保存到密码管理器。Cloudflare Secret 保存后不会再次显示原值；正常升级不需要重新填写，但如果你把它删了又没保存原值，已有加密数据将无法恢复。
+> **Rolling back** to a version before 1.11.0 requires a [command-line deployment](docs/DEPLOYMENT.md#回滚到-1110-之前的版本) because of a Durable Object migration. If you use HOTP and need a version before 1.8.0, [save your current counters](docs/DEPLOYMENT.md#回滚到-180-之前的版本) first. Both guides are in Simplified Chinese.
 
-> ⚠️ **回滚到 1.8.0 之前的版本**：1.8.0 起 HOTP 计数器的递增单独存储，回滚前需要先调用一次压实接口把计数器写回主数据，否则 HOTP 计数器会退回到升级时的值。步骤见[回滚到 1.8.0 之前的版本](docs/DEPLOYMENT.md#回滚到-180-之前的版本)。只用 TOTP 的部署不受影响。
+#### Checking the Merge Result
 
-#### 如果你想检查合并结果
+The `Sync Upstream` workflow is designed to always complete upgrades on **the same repository and the same Worker**. The workflow now automatically merges `wrangler.toml` and shows the diff with upstream in the summary, so you can confirm which values come from your local deployment config:
 
-`Sync Upstream` 的设计目标是始终在**同一仓库、同一 Worker**上完成升级。现在工作流会自动合并 `wrangler.toml`，并在摘要中展示与上游的差异，便于你确认哪些值来自本地部署配置：
+1. Check the `wrangler.toml` diff in the GitHub Actions run summary
+2. Open `wrangler.toml` in your repository
+3. Confirm that the Worker name, KV bindings, routes, and existing deployment settings are still correct
+4. If you maintain very specific `wrangler.toml` configurations, make additional commits as needed
 
-1. 在 GitHub Actions 的运行摘要里查看 `wrangler.toml` diff
-2. 打开当前仓库里的 `wrangler.toml`
-3. 确认 Worker 名称、KV 绑定、路由和现有部署设置仍然正确
-4. 如果你自己维护了非常特殊的 `wrangler.toml` 配置，再按需要补充提交
-
-> 如果 Cloudflare 没有自动开始重新部署，也是在 **Deployments** 页面重新部署当前仓库的最新提交，而不是删除后重装。
+> If Cloudflare doesn't automatically start redeployment, go to the **Deployments** page and redeploy the latest commit of your current repository — do not delete and reinstall.
 
 <a name="guide"></a>
 
-## 📖 使用指南
+## 📖 User Guide
 
-### 添加密钥
+### Adding Keys
 
-点击右下角 **➕** 悬浮按钮：
+Click the **+** button in the bottom right to add an account.
 
-- **扫二维码** — 摄像头扫描 2FA 二维码，自动填入
-- **选择图片** — 上传二维码截图，自动识别
-- **粘贴截图** — Ctrl+V 粘贴剪贴板中的二维码截图（适合无摄像头的 PC 用户）
-- **拖拽图片** — 直接将二维码图片拖入弹窗，自动识别
-- **手动添加** — 输入服务名称和 Base32 密钥（可展开高级设置调整位数/周期/算法）
+- **Scan QR Code** — Use your camera, upload a QR code image, paste a screenshot or drag an image into the dialog.
+- **Add Manually** — Enter the service name and Base32 secret. Open the advanced settings to change the number of digits, period or algorithm.
 
-### 日常使用
+### Daily Use
 
-- **复制验证码**：直接点击验证码数字
-- **管理密钥**：点击卡片右上角 **⋯** → 查看二维码 / 复制 URI / 复制网页链接 / 编辑 / 删除
-- **搜索**：顶部搜索框按服务名或账户名实时搜索
-- **智能聚合**：默认按服务家族自动聚合，同一服务的多个账户归在一起，也可切换为全部平铺；刷新后的默认显示方式可在偏好设置中固定
-- **排序**：按添加时间或名称排序
-- **主题**：悬浮按钮 → **设置 → 偏好设置 → 主题模式**，选择浅色、深色或跟随系统
+- Click a code to copy it.
+- Open the **⋮** menu on a card to choose **QR Code**, **Copy URI**, **Copy Link**, **Edit** or **Delete**.
+- Search by service or account name.
+- Use **View & Sort** to group related accounts, switch to a flat list or sort by date or name. You can save the default view in **Preferences**.
+- Choose light, dark or system mode under **Settings → Preferences → Theme**.
 
-### 批量导入
+<a name="bulk-import"></a>
 
-点击悬浮按钮 → **📥 批量导入**，支持文件导入或文本粘贴。
+### Batch Import
 
-**兼容格式：**
+Choose **+ → Batch Import** and upload a file or paste the exported text.
 
-| 来源                   | 格式                                    |
-| ---------------------- | --------------------------------------- |
-| 通用                   | `otpauth://` URI 文本（TXT）、CSV、HTML |
-| Google Authenticator   | 迁移二维码（`otpauth-migration://`）    |
-| Aegis                  | JSON 导出文件                           |
-| 2FAS                   | `.2fas` 导出文件                        |
-| Bitwarden              | JSON、Authenticator CSV 导出文件        |
-| LastPass Authenticator | JSON 导出文件                           |
-| andOTP                 | JSON 导出文件                           |
-| Ente Auth              | 导出文件                                |
+**Compatible Formats:**
 
-### 批量导出
+| Source                 | Format                                     |
+| ---------------------- | ------------------------------------------ |
+| Universal              | `otpauth://` URI text (TXT), CSV, HTML     |
+| Google Authenticator   | Migration QR code (`otpauth-migration://`) |
+| Aegis                  | JSON export file                           |
+| 2FAS                   | `.2fas` export file                        |
+| Bitwarden              | JSON or Authenticator CSV export           |
+| LastPass Authenticator | JSON export file                           |
+| andOTP                 | JSON export file                           |
+| Ente Auth              | Export file                                |
 
-点击悬浮按钮 → **📤 批量导出**，支持 TXT、JSON、CSV、HTML 格式，以及生成 **Google Authenticator 迁移二维码**（可直接扫码导入）。
-标准 TXT / JSON / CSV / HTML 导出在在线时优先使用统一后端格式；离线或请求体过大时会自动回退到本地兼容导出，继续保证 PWA 可用性。
+<a name="bulk-export"></a>
 
-### 备份与还原
+### Batch Export
 
-系统自动备份（数据变化后自动触发 + 每天定时检查），保留最近 100 个备份（可在设置中调整）。
-新创建的备份文件格式会跟随 **设置 → 默认导出格式**；远程自动备份也会使用相同的扩展名（`txt` / `json` / `csv` / `html`）。
+Choose **+ → Batch Export** to save a TXT, JSON, CSV or HTML file, or generate a migration QR code that Google Authenticator can scan.
+Standard TXT / JSON / CSV / HTML exports prefer the unified backend format while online, and automatically fall back to a compatible local export when offline or when the request body is too large.
 
-点击悬浮按钮 → **🔄 还原配置** 查看备份列表、预览内容、还原或导出；也可以上传从 WebDAV/S3/OneDrive/Google Drive 下载的 `backup_*.(txt|json|csv|html)` 文件进行预览和恢复。
+### Backup & Restore
 
-#### 远程备份
+The app backs up your accounts when data changes and checks daily for updates. It keeps the latest 100 backups by default. **Default Export & Backup Format** determines the file extension for new local and remote backups.
 
-支持将备份同步到远程存储，数据变更时自动推送，可配置多个备份目标：
+Open **+ → Backup & Restore** to preview, restore or export a backup. You can also upload a backup file downloaded from WebDAV, S3, OneDrive or Google Drive.
 
-- **WebDAV** — 支持标准 WebDAV 协议的网盘或自建服务（⚠️ 不支持经 Cloudflare 代理的服务如坚果云，会触发 520 回环错误）
-- **S3 兼容存储** — 支持 AWS S3、Cloudflare R2、MinIO、阿里云 OSS 等 S3 兼容服务
-- **OneDrive** — 通过 Microsoft OAuth 授权后，将备份写入 OneDrive 应用专用目录下的子路径
-- **Google Drive** — 通过 Google OAuth 授权后，将备份写入 Google Drive 指定目录
+#### Remote Backup
 
-在 **设置 → 同步设置** 中添加和管理远程备份目标。
+Supports syncing backups to remote storage, automatically pushing on data changes, with multiple backup targets configurable:
 
-远程备份保存的是应用生成的同一份备份内容。若创建备份时已配置 `ENCRYPTION_KEY`，远程文件内容也是加密密文；恢复时需在 Worker 中保留同一个 `ENCRYPTION_KEY`。
+- **WebDAV** — Supports standard WebDAV protocol cloud drives or self-hosted services (⚠️ Does not support Cloudflare-proxied services like Nutstore/jianguoyun, which trigger 520 loop errors)
+- **S3-Compatible Storage** — Supports AWS S3, Cloudflare R2, MinIO, Alibaba Cloud OSS, and other S3-compatible services
+- **OneDrive** — After Microsoft OAuth authorization, backups are written into a subfolder inside the app-specific OneDrive folder
+- **Google Drive** — After Google OAuth authorization, backups are written into the configured Google Drive folder
 
-详细配置步骤见：[网盘备份配置指南](docs/CLOUD_DRIVE_SETUP.md)
+Add and manage remote backup targets in **Settings → Sync**.
 
-### 设置
+Remote backups store the same backup content generated by the app. If `ENCRYPTION_KEY` was configured when the backup was created, the remote file is encrypted ciphertext too; restoring it requires keeping the same `ENCRYPTION_KEY` in the Worker.
 
-点击悬浮按钮 → **⚙️ 设置**：
+See the [Cloud Drive Setup guide](docs/CLOUD_DRIVE_SETUP.md) (Simplified Chinese).
 
-- **修改密码** — 更改管理密码
-- **主题模式** — 选择浅色、深色或跟随系统
-- **验证码交接动效** — 关闭或选择流转、翻牌、聚光动效
-- **登录有效期** — 自定义 JWT 过期时间
-- **默认导出格式** — 控制导出按钮默认格式，也用于新建备份文件和远程自动备份的文件扩展名
-- **备份保留数量** — 调整自动备份保留份数
-- **远程备份** — 配置 WebDAV/S3/OneDrive/Google Drive 备份目标
-- **退出登录** — 一键清除当前会话 Cookie 与本地缓存，离线/服务端故障时仍能本地登出
+### Settings
 
-### 主题
+Open **+ → Settings** to manage your account and preferences.
 
-点击悬浮按钮 → **⚙️ 设置 → 外观与主题**：
+- **Change Password** — Update the admin password.
+- **Theme** — Choose light, dark or system mode.
+- **OTP Transition Animation** — Choose a transition or disable animation.
+- **Session Expiry** — Choose how long you stay signed in.
+- **Default Export & Backup Format** — Set the default format for exports and new backups.
+- **Max Backup Retention** — Set how many backups to keep.
+- **Sync** — Configure remote backup destinations.
+- **Log Out** — Clear the local cache and end your session. If the server is unreachable, the app signs you out locally.
 
-- **更换主题** — 选择官方默认主题或社区主题，在右侧预览，点击 **应用外观** 后生效
-- **导入主题** — 安装自己做好的主题 ZIP，或添加自己的主题目录
-- **制作主题** — 只换配色和布局用 v1（不写 JavaScript）；自己设计整个界面用 v2，从 [主题模板](https://github.com/wuzf/2fa-theme-template) 开始。详见 [自定义主题](docs/THEMES.md)
+### Themes
 
-主题导致页面无法操作时，访问 `https://你的域名/?safeMode=1` 临时停用主题。
+Click the floating button → **⚙️ Settings → Appearance and themes**:
 
-### 安装为手机应用（PWA）
+- **Change theme** — Choose the official default theme or a community theme, preview it on the right, and click **Apply appearance** to use it
+- **Import theme** — Install a theme ZIP you built, or add your own theme catalog
+- **Make a theme** — Use v1 to change only colors and layout without JavaScript. Use v2 to design the whole interface, starting from the [theme template](https://github.com/wuzf/2fa-theme-template). See [Custom Themes](docs/THEMES.md) (Simplified Chinese)
 
-- **iOS**：Safari 打开 → 分享按钮 → 添加到主屏幕
-- **Android**：Chrome 打开 → 菜单（⋮）→ 添加到主屏幕
+If a theme makes the page unusable, open `https://your-domain/?safeMode=1` to turn themes off temporarily.
 
-安装后可像原生应用一样全屏使用，支持离线访问。
+### Install as Mobile App (PWA)
 
-### Chrome / Edge / Firefox 验证码辅助填充
+- **iOS**: Open in Safari → Share button → Add to Home Screen
+- **Android**: Open in Chrome → Menu (⋮) → Add to Home Screen
 
-在目标网站点击扩展选择账户，或按 `Ctrl+Shift+U` 填入已绑定账户的当前 TOTP。为网站授权后，可在该网站自动检测验证码框并填充；多个账户匹配时显示选择面板。支持单框和 6/8 格输入，不主动提交表单。
+Open the installed app once while online so it can prepare your offline data.
 
-扩展使用网页登录会话，支持明确启用离线缓存，均无需保持主网页打开。网页登录模式在后台临时读取密钥，离线模式则在本机保留独立密钥缓存，断网后仍可取码。种子不传给弹窗或目标网站，离线缓存没有额外密码加密。支持开放 Shadow DOM 与同源 iframe；暂不支持 HOTP、跨域 iframe、关闭的 Shadow DOM 或隐私模式。
+### Chrome / Edge / Firefox TOTP Filling
 
-详见[安装与使用指南](docs/BROWSER_EXTENSION.md)、[Chrome / Edge 隐私说明](extension/PRIVACY.md)及[Firefox 隐私说明](extension/PRIVACY_FIREFOX.md)。
+Click the extension to select an account. For a previously bound account, press `Ctrl+Shift+U` (`Command+Shift+U` on macOS). On sites you approve, the extension can fill a single field or six or eight separate digit fields. If several accounts match, you can choose one. The form stays open for you to submit.
 
-## 🔒 安全
+After signing in to the 2FA instance in the same browser profile and granting instance access, you can close the instance tab. By default, the extension reads secrets through the valid session and computes codes in background memory for each task; sign in again when the session expires. Explicitly enabling offline use saves an independent local secret cache so codes remain available without a network connection or an open instance tab. The cache has no additional password encryption. Authorized extension code can read the entire secret list, but seeds are never sent to the popup or target site. Open Shadow DOM and same-origin iframe fields are supported; HOTP, cross-origin iframes, closed Shadow DOM, and private browsing are not supported.
 
-[**数据如何存储与恢复**](.github/SECURITY.md#storage-zh)
+The [installation guide](docs/BROWSER_EXTENSION.md) and privacy policies for [Chrome and Edge](extension/PRIVACY.md) and [Firefox](extension/PRIVACY_FIREFOX.md) are available in Simplified Chinese.
 
-- **密码**：PBKDF2-SHA256（100,000 次迭代）加盐哈希，JWT 存储在 HttpOnly + Secure + SameSite=Strict Cookie 中
-- **数据加密**：配置 `ENCRYPTION_KEY` 后所有密钥、备份以及 WebDAV/S3/OneDrive/Google Drive 凭据使用 AES-GCM 256 位加密；请务必保存原始密钥，丢失后无法解密已有数据
-- **传输**：全程 HTTPS，TLS 1.2+
-- **隐私**：OTP 在客户端生成，不收集使用数据，完全开源
-- **登录有效期**：默认 30 天，可在设置中自定义，活跃使用自动续期（剩余 < 7 天时自动延长）
+<a name="security"></a>
 
-## 🔗 公开 OTP API
+## 🔒 Security
 
-无需登录，通过 URL 直接生成验证码：
+[**Data storage and recovery**](.github/SECURITY.md#storage-en)
+
+- **Password** — The Worker stores a salted PBKDF2-SHA256 hash with 100,000 iterations. Session tokens use HttpOnly, Secure, SameSite=Strict cookies.
+- **Encryption at rest** — With `ENCRYPTION_KEY` set, the Worker encrypts stored account secrets, remote backup credentials and new backups with AES-256-GCM. Ordinary exports and existing plaintext files remain unencrypted. Without a key, account secrets are stored in plaintext.
+- **Transport** — Use HTTPS for your deployment.
+- **Privacy** — The web app generates codes on your device. The public OTP API receives the secret in the request URL.
+- **Session Expiry** — Sessions last 30 days by default. You can change this in settings. Active sessions renew automatically when fewer than seven days remain.
+
+## 🔗 Public OTP API
+
+Anyone with an OTP URL can generate codes from its secret. Use sample data when testing and keep real URLs out of logs, screenshots and public posts.
+
+These URLs work without signing in.
 
 ```
 https://your-worker.workers.dev/otp/YOUR_SECRET_KEY
@@ -256,29 +257,31 @@ https://your-worker.workers.dev/otp/YOUR_SECRET_KEY?digits=8&period=60
 https://your-worker.workers.dev/otp/YOUR_SECRET_KEY?type=hotp&counter=5
 ```
 
-参数：`type`（totp/hotp）、`digits`（6/8）、`period`（30/60/120）、`algorithm`（sha1/sha256/sha512）、`counter`（HOTP 用）
+Parameters: `type` (totp/hotp), `digits` (6/8), `period` (30/60/120), `algorithm` (sha1/sha256/sha512), `counter` (for HOTP)
 
-TOTP 网页同时显示当前和下一个验证码，均可点击复制，到期后原地更新。HOTP 网页显示链接中指定计数器的验证码，复制不会推进计数器。
+TOTP pages show both the current and next codes, each available to copy, and update in place when the period ends. HOTP pages use the counter specified in the link; copying does not advance it.
 
-## 📚 更多文档
+## 📚 More Documentation
 
-| 文档                                          | 说明                                               |
-| --------------------------------------------- | -------------------------------------------------- |
-| [部署指南](docs/DEPLOYMENT.md)                | 手动部署、KV 配置、Secrets 管理                    |
-| [网盘备份配置指南](docs/CLOUD_DRIVE_SETUP.md) | OneDrive / Google Drive 中文配置步骤与简化设计建议 |
-| [API 参考](docs/API_REFERENCE.md)             | 完整 API 端点文档                                  |
-| [架构设计](docs/ARCHITECTURE.md)              | 系统架构与技术实现                                 |
-| [开发指南](docs/DEVELOPMENT.md)               | 本地开发、测试、代码规范                           |
-| [PWA 指南](docs/PWA_GUIDE.md)                 | PWA 安装与离线功能                                 |
-| [浏览器扩展指南](docs/BROWSER_EXTENSION.md)   | Chrome / Edge / Firefox 扩展安装、使用与权限       |
-| [自定义主题](docs/THEMES.md)                  | 安装、切换和制作主题                               |
-| [主题 SDK](docs/THEME_APP_SDK.md)             | 完整前端主题的接口、打包与验收                     |
+The detailed guides below are in Simplified Chinese. For instructions in English, see [Quick Deployment](#quick-deployment), the [User Guide](#guide) and [Data storage and recovery](.github/SECURITY.md#storage-en).
 
-## 🤝 参与贡献
+| Document                                       | Description                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------ |
+| [Deployment Guide](docs/DEPLOYMENT.md)         | Manual deployment, KV config, Secrets                        |
+| [Cloud Drive Setup](docs/CLOUD_DRIVE_SETUP.md) | OneDrive / Google Drive setup steps                          |
+| [API Reference](docs/API_REFERENCE.md)         | Complete API endpoint documentation                          |
+| [Architecture](docs/ARCHITECTURE.md)           | System architecture & technical design                       |
+| [Development Guide](docs/DEVELOPMENT.md)       | Local development, testing, code style                       |
+| [PWA Guide](docs/PWA_GUIDE.md)                 | PWA installation & offline features                          |
+| [Browser Extension](docs/BROWSER_EXTENSION.md) | Chrome / Edge / Firefox installation, usage, and permissions |
+| [Custom Themes](docs/THEMES.md)                | Installing, switching and making themes                      |
+| [Theme SDK](docs/THEME_APP_SDK.md)             | Interfaces, packaging and checks for full frontend themes    |
 
-欢迎提交 [Issue](https://github.com/wuzf/2fa/issues) 和 [Pull Request](https://github.com/wuzf/2fa/pulls)。开发相关请参考 [开发指南](docs/DEVELOPMENT.md)。
+## 🤝 Contributing
 
-## 📄 许可证
+[Report an issue](https://github.com/wuzf/2fa/issues) or [open a pull request](https://github.com/wuzf/2fa/pulls). The [development guide](docs/DEVELOPMENT.md) covers local setup and testing.
+
+## 📄 License
 
 [MIT License](LICENSE)
 
@@ -294,7 +297,7 @@ TOTP 网页同时显示当前和下一个验证码，均可点击复制，到期
 
 <div align="center">
 
-**如果 2FA 帮到了你，欢迎在 [GitHub](https://github.com/wuzf/2fa) 上点个 Star。**
+**If 2FA helps you, give the project a star on [GitHub](https://github.com/wuzf/2fa).**
 
 Made with ❤️ by [wuzf](https://github.com/wuzf)
 

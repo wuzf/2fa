@@ -265,6 +265,10 @@ describe('settings and installation language behavior', () => {
 		h.api.setLanguage('zh-CN');
 		expect(links()).toEqual(['https://github.com/wuzf/2fa/wiki', 'https://github.com/wuzf/2fa/wiki']);
 		expect(h.api.getAppAboutState().links.documentation).toBe('https://github.com/wuzf/2fa/wiki');
+		h.api.setLanguage('en');
+		const english = 'https://github.com/wuzf/2fa/blob/main/README.md';
+		expect(links()).toEqual([english, english]);
+		expect(h.api.getAppAboutState().links.documentation).toBe(english);
 		h.api.setLanguage('ja');
 		const readme = 'https://github.com/wuzf/2fa/blob/main/docs/ja/README.md';
 		expect(links()).toEqual([readme, readme]);

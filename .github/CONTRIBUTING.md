@@ -118,4 +118,4 @@
 
 ---
 
-再次感谢你的贡献！如有任何疑问，请查看 [项目文档](../README.md) 或在 [Discussions](https://github.com/wuzf/2fa/discussions) 中提问。
+再次感谢你的贡献！如有任何疑问，请查看[中文使用指南](../docs/zh-CN/README.md)或[英文项目说明](../README.md)，也可以在 [Discussions](https://github.com/wuzf/2fa/discussions) 中提问。

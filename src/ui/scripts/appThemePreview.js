@@ -137,11 +137,13 @@ export function createAppPreviewMockSdk({ config, call, report, now = Date.now, 
 					author: 'wuzf',
 					license: 'MIT',
 					links: {
-						// Same rule as the host: the wiki is the Simplified Chinese manual, other languages open their README.
+						// This mock is serialized into an isolated frame. Keep it aligned with DOCUMENTATION_LINKS.
 						documentation:
 							config.language === 'zh-CN'
 								? 'https://github.com/wuzf/2fa/wiki'
-								: `https://github.com/wuzf/2fa/blob/main/docs/${config.language || 'en'}/README.md`,
+								: config.language && config.language !== 'en'
+									? `https://github.com/wuzf/2fa/blob/main/docs/${config.language}/README.md`
+									: 'https://github.com/wuzf/2fa/blob/main/README.md',
 						feedback: 'https://github.com/wuzf/2fa/issues',
 						source: 'https://github.com/wuzf/2fa',
 						releases: 'https://github.com/wuzf/2fa/releases/latest',
