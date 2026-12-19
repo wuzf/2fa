@@ -424,11 +424,21 @@ function decodeBackupContentByFormat(content, format, options = {}) {
 	}
 }
 
+function sanitizeFilenamePrefix(rawPrefix, fallback) {
+	const cleaned = String(rawPrefix || '')
+		.trim()
+		.replace(/[^A-Za-z0-9._-]+/g, '-')
+		.replace(/^-+|-+$/g, '')
+		.slice(0, 64);
+	return cleaned || fallback;
+}
+
 export async function buildDownloadContent(secrets, format, options = {}) {
-	const encoded = await encodeBackupContent(secrets, options);
+	const resolvedFormat = sanitizeBackupFormat(options.format ?? format);
+	const encoded = await encodeBackupContent(secrets, { ...options, format: resolvedFormat });
 	return {
 		content: encoded.content,
-		contentType: getBackupContentType(format),
+		contentType: getBackupContentType(resolvedFormat),
 		extension: encoded.format,
 		filename: getDownloadFilename(encoded.format, {
 			timestamp: options.timestamp || encoded.timestamp,
@@ -443,7 +453,7 @@ export function getDownloadFilename(format, options = {}) {
 	const dateStr = getDownloadDateString(options.timestamp);
 
 	if (options.reason === 'export') {
-		const prefix = String(options.filenamePrefix || '2FA-secrets').trim() || '2FA-secrets';
+		const prefix = sanitizeFilenamePrefix(options.filenamePrefix, '2FA-secrets');
 		switch (normalizedFormat) {
 			case 'txt':
 				return `${prefix}-otpauth-${dateStr}.txt`;
@@ -458,7 +468,7 @@ export function getDownloadFilename(format, options = {}) {
 		}
 	}
 
-	const prefix = String(options.filenamePrefix || '2FA-backup').trim() || '2FA-backup';
+	const prefix = sanitizeFilenamePrefix(options.filenamePrefix, '2FA-backup');
 	return `${prefix}-${dateStr}.${normalizedFormat}`;
 }
 
@@ -1043,11 +1053,27 @@ function parseOTPAuthUrl(uri) {
 	}
 	const type = parseBackupType(url.hostname);
 	const rawLabel = url.pathname.replace(/^\//, '');
-	const separatorIndex = rawLabel.indexOf(':');
+	const literalColonIndex = rawLabel.indexOf(':');
 	const issuerParam = url.searchParams.get('issuer') || '';
 	const label = safeDecodeURIComponent(rawLabel);
-	const issuerFromLabel = separatorIndex >= 0 ? safeDecodeURIComponent(rawLabel.slice(0, separatorIndex)) : '';
-	const accountFromLabel = separatorIndex >= 0 ? safeDecodeURIComponent(rawLabel.slice(separatorIndex + 1)) : '';
+	let issuerFromLabel = '';
+	let accountFromLabel = '';
+	if (literalColonIndex >= 0) {
+		issuerFromLabel = safeDecodeURIComponent(rawLabel.slice(0, literalColonIndex));
+		accountFromLabel = safeDecodeURIComponent(rawLabel.slice(literalColonIndex + 1));
+	} else if (issuerParam && label === issuerParam) {
+		issuerFromLabel = issuerParam;
+		accountFromLabel = '';
+	} else if (issuerParam && label.startsWith(`${issuerParam}:`)) {
+		issuerFromLabel = issuerParam;
+		accountFromLabel = label.slice(issuerParam.length + 1);
+	} else {
+		const encodedColonMatch = /%3A/i.exec(rawLabel);
+		if (encodedColonMatch) {
+			issuerFromLabel = safeDecodeURIComponent(rawLabel.slice(0, encodedColonMatch.index));
+			accountFromLabel = safeDecodeURIComponent(rawLabel.slice(encodedColonMatch.index + encodedColonMatch[0].length));
+		}
+	}
 	const inferredIssuer = issuerParam || issuerFromLabel || '';
 	const account = accountFromLabel || (inferredIssuer ? (label && label !== inferredIssuer ? label : '') : label);
 	const issuer = issuerParam || issuerFromLabel || label || 'Unknown';

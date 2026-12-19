@@ -22,23 +22,38 @@ export async function generateOTP(secret, loadTime, options = {}) {
 	const logger = options.env ? getLogger(options.env) : null;
 
 	try {
-		const digits = options.digits || 6;
-		const period = options.period || 30;
+		const digits = options.digits ?? 6;
+		const period = options.period ?? 30;
 		const algorithm = options.algorithm || 'SHA1';
 		const type = options.type || 'TOTP';
+
+		if (!Number.isInteger(digits) || digits <= 0 || digits > 10) {
+			throw new Error('Invalid OTP digits');
+		}
 
 		let counter;
 
 		// 根据类型计算 counter
 		switch (type.toUpperCase()) {
-			case 'HOTP':
-				counter = options.counter || 0;
+			case 'HOTP': {
+				const rawCounter = options.counter ?? 0;
+				if (!Number.isSafeInteger(rawCounter) || rawCounter < 0) {
+					throw new Error('Invalid HOTP counter');
+				}
+				counter = rawCounter;
 				break;
+			}
 			case 'TOTP':
 			default: {
-				// 如果提供了 loadTime，直接使用它（用于测试和客户端预览）
+				if (!Number.isFinite(period) || period <= 0) {
+					throw new Error('Invalid TOTP period');
+				}
+				// 如果提供了 loadTime（包含 0），直接使用它（用于测试和客户端预览）
 				// 否则使用当前时间
-				const timeForCalculation = loadTime || Math.floor(Date.now() / 1000);
+				const timeForCalculation = loadTime !== undefined && loadTime !== null ? loadTime : Math.floor(Date.now() / 1000);
+				if (!Number.isFinite(timeForCalculation) || timeForCalculation < 0) {
+					throw new Error('Invalid TOTP timestamp');
+				}
 				counter = Math.floor(timeForCalculation / period);
 				break;
 			}
@@ -115,8 +130,11 @@ export function getHashAlgorithm(algorithm) {
  * @throws {Error} 当Base32格式无效时抛出错误
  */
 export function base32toByteArray(base32) {
+	if (typeof base32 !== 'string') {
+		throw new Error('Invalid Base32 secret');
+	}
 	const charTable = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-	const cleanBase32 = base32.toUpperCase().replace(/=/g, '');
+	const cleanBase32 = base32.toUpperCase().replace(/[\s=]/g, '');
 
 	for (const c of cleanBase32) {
 		if (charTable.indexOf(c) === -1) {
@@ -143,6 +161,10 @@ export function base32toByteArray(base32) {
 		}
 	}
 
+	if (bytes.length === 0) {
+		throw new Error('Base32 secret decodes to empty key');
+	}
+
 	return new Uint8Array(bytes);
 }
 
@@ -158,9 +180,13 @@ export function base32toByteArray(base32) {
  */
 export async function generateTOTP(secret, counter, options = {}) {
 	try {
-		const digits = options.digits || 6;
+		const digits = options.digits ?? 6;
 		const algorithm = options.algorithm || 'SHA1';
 		const _type = options.type || 'TOTP';
+
+		if (!Number.isInteger(digits) || digits <= 0 || digits > 10 || !Number.isSafeInteger(counter) || counter < 0) {
+			return '-'.repeat(Number.isInteger(options.digits) && options.digits > 0 ? options.digits : 6);
+		}
 
 		// Base32解码
 		const key = base32toByteArray(secret);
@@ -217,8 +243,8 @@ export function generateOTPAuthURL(serviceName, accountName, secret, options = {
 	const type = options.type || 'TOTP';
 	const counter = options.counter || 0;
 
-	// 构建标签，格式：服务名:账户名
-	const label = serviceName + (accountName ? ':' + encodeURIComponent(accountName) : '');
+	// 构建标签，格式：服务名:账户名（分别编码，避免二次编码 accountName）
+	const label = accountName ? `${encodeURIComponent(serviceName)}:${encodeURIComponent(accountName)}` : encodeURIComponent(serviceName);
 
 	// 根据类型构建不同的 URL
 	let scheme, params;
@@ -247,5 +273,5 @@ export function generateOTPAuthURL(serviceName, accountName, secret, options = {
 			break;
 	}
 
-	return `otpauth://${scheme}/${encodeURIComponent(label)}?${params.toString()}`;
+	return `otpauth://${scheme}/${label}?${params.toString()}`;
 }

@@ -222,13 +222,27 @@ export async function pushToAllWebDAV(backupKey, backupContent, env) {
  * 推送备份到单个 WebDAV 目标
  * @private
  */
+function _encodePathSegments(path) {
+	if (!path || path === '/') {
+		return '';
+	}
+	return path
+		.split('/')
+		.filter(Boolean)
+		.map((segment) => encodeURIComponent(segment))
+		.join('/');
+}
+
 async function _pushToSingleWebDAV(backupKey, backupContent, config, env) {
 	const logger = getLogger(env);
 
 	try {
 		const baseUrl = config.url.replace(/\/+$/, '');
 		const cleanPath = config.path === '/' ? '' : config.path.replace(/\/+$/, '');
-		const targetUrl = `${baseUrl}${cleanPath}/${backupKey}`;
+		const encodedPath = _encodePathSegments(cleanPath);
+		const targetUrl = encodedPath
+			? `${baseUrl}/${encodedPath}/${encodeURIComponent(backupKey)}`
+			: `${baseUrl}/${encodeURIComponent(backupKey)}`;
 		const authHeader = 'Basic ' + _encodeBasicAuth(config.username, config.password);
 
 		logger.info('开始推送备份到 WebDAV', {
@@ -244,6 +258,7 @@ async function _pushToSingleWebDAV(backupKey, backupContent, config, env) {
 		try {
 			let response = await fetch(targetUrl, {
 				method: 'PUT',
+				redirect: 'error',
 				signal: controller.signal,
 				headers: {
 					Authorization: authHeader,
@@ -260,6 +275,7 @@ async function _pushToSingleWebDAV(backupKey, backupContent, config, env) {
 				if (mkcolOk) {
 					response = await fetch(targetUrl, {
 						method: 'PUT',
+						redirect: 'error',
 						signal: controller.signal,
 						headers: {
 							Authorization: authHeader,
@@ -354,7 +370,8 @@ export async function testWebDAVConnection(config) {
 	const baseUrl = config.url.replace(/\/+$/, '');
 	const path = config.path || '/';
 	const cleanPath = path === '/' ? '' : path.replace(/\/+$/, '');
-	const targetUrl = path === '/' ? `${baseUrl}/` : `${baseUrl}${path}`;
+	const encodedPath = _encodePathSegments(cleanPath);
+	const targetUrl = encodedPath ? `${baseUrl}/${encodedPath}` : `${baseUrl}/`;
 	const authHeader = 'Basic ' + _encodeBasicAuth(config.username, config.password);
 
 	const methods = [
@@ -378,6 +395,7 @@ export async function testWebDAVConnection(config) {
 		try {
 			const response = await fetch(targetUrl, {
 				method,
+				redirect: 'error',
 				signal: controller.signal,
 				headers,
 			});
@@ -434,7 +452,9 @@ export async function testWebDAVConnection(config) {
 
 	// 写入测试文件
 	const testFileName = '.2fa-webdav-test.txt';
-	const testFileUrl = `${baseUrl}${cleanPath}/${testFileName}`;
+	const testFileUrl = encodedPath
+		? `${baseUrl}/${encodedPath}/${encodeURIComponent(testFileName)}`
+		: `${baseUrl}/${encodeURIComponent(testFileName)}`;
 	const testContent = JSON.stringify({
 		test: true,
 		timestamp: new Date().toISOString(),
@@ -447,6 +467,7 @@ export async function testWebDAVConnection(config) {
 	try {
 		let putResponse = await fetch(testFileUrl, {
 			method: 'PUT',
+			redirect: 'error',
 			signal: controller.signal,
 			headers: {
 				Authorization: authHeader,
@@ -467,6 +488,7 @@ export async function testWebDAVConnection(config) {
 			if (mkcolOk) {
 				putResponse = await fetch(testFileUrl, {
 					method: 'PUT',
+					redirect: 'error',
 					signal: controller.signal,
 					headers: {
 						Authorization: authHeader,
@@ -563,12 +585,13 @@ async function _ensureDirectory(baseUrl, path, authHeader, logger, signal) {
 	let currentPath = '';
 
 	for (const part of parts) {
-		currentPath += '/' + part;
+		currentPath += '/' + encodeURIComponent(part);
 		const dirUrl = `${baseUrl}${currentPath}/`;
 
 		try {
 			const response = await fetch(dirUrl, {
 				method: 'MKCOL',
+				redirect: 'error',
 				headers: { Authorization: authHeader, 'User-Agent': WEBDAV_USER_AGENT },
 				signal,
 			});

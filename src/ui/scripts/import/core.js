@@ -146,9 +146,14 @@ export function getPreviewImportCode() {
           }
         }
       }
-      // 检测并解析CSV格式
-      else if (isKnownCSVHeader(text.split('\\n')[0]) ||
-               (text.toLowerCase().includes('service') && text.toLowerCase().includes('secret') && text.includes(','))) {
+      // 检测并解析CSV格式（排除 otpauth:// 开头，仅按首行表头特征启发式判定）
+      else if ((function(firstLine) {
+        const trimmedFirst = firstLine.trim();
+        if (!trimmedFirst || trimmedFirst.toLowerCase().startsWith('otpauth://')) return false;
+        const lowerFirst = trimmedFirst.toLowerCase();
+        return isKnownCSVHeader(trimmedFirst) ||
+          (lowerFirst.includes('service') && lowerFirst.includes('secret') && trimmedFirst.includes(','));
+      })(text.split('\\n').find(l => l.trim()) || '')) {
         const csvLines = parseCSVImport(text);
         if (csvLines.length === 0) {
           showCenterToast('❌', t('transferCSVNoKeys'));

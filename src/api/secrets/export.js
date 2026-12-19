@@ -5,6 +5,7 @@
 import { buildDownloadContent, normalizeBackupSecrets } from '../../utils/backup-format.js';
 import { getLogger } from '../../utils/logger.js';
 import { createErrorResponse } from '../../utils/response.js';
+import { getSecurityHeaders } from '../../utils/security.js';
 import { getRequestLanguage, normalizeLanguage } from '../../utils/i18n.js';
 import {
 	checkRateLimit,
@@ -224,15 +225,16 @@ export async function handleExportSecrets(request, env) {
 			filename: download.filename,
 		});
 
+		const securityHeaders = getSecurityHeaders(request, { includeCSP: false });
 		return new Response(download.content, {
 			status: 200,
 			headers: {
+				...securityHeaders,
 				'Content-Type': download.contentType,
 				'Content-Language': language,
 				'Content-Disposition': `attachment; filename="${download.filename}"`,
-				'Access-Control-Allow-Origin': '*',
-				'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-				'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Language',
+				'Cache-Control': 'no-store',
+				'X-Content-Type-Options': 'nosniff',
 			},
 		});
 	} catch (error) {

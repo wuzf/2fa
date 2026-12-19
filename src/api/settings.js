@@ -30,8 +30,16 @@ const SETTINGS_RATE_LIMIT = { ...RATE_LIMIT_PRESETS.sensitive, maxAttempts: 180 
 
 const SETTINGS_VALIDATORS = {
 	jwtExpiryDays: (value) => {
-		const days = Number(value);
-		if (!Number.isFinite(days) || days < 1 || days > 365) {
+		const type = typeof value;
+		if (type !== 'number' && type !== 'string') {
+			return '登录有效期必须是 1~365 之间的整数';
+		}
+		const trimmed = type === 'string' ? value.trim() : value;
+		if (trimmed === '') {
+			return '登录有效期必须在 1~365 天之间';
+		}
+		const days = Number(trimmed);
+		if (!Number.isInteger(days) || days < 1 || days > 365) {
 			return '登录有效期必须在 1~365 天之间';
 		}
 		return null;

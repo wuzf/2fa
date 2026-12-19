@@ -240,7 +240,7 @@ export function validateAppManifest(input) {
 		manifest.preview = preview;
 	}
 	if (input.minHostVersion !== undefined) {
-		invariant(SEMVER.test(input.minHostVersion), 'THEME_INVALID_VERSION');
+		invariant(typeof input.minHostVersion === 'string' && SEMVER.test(input.minHostVersion), 'THEME_INVALID_VERSION');
 		manifest.minHostVersion = input.minHostVersion;
 	}
 	invariant(utf8Size(manifest) <= APP_LIMITS.manifestBytes, 'THEME_MANIFEST_LIMIT');

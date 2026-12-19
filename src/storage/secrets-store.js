@@ -81,13 +81,16 @@ function createSerialQueue() {
 	};
 }
 
-// Background work (remote backup uploads) keeps running while the Durable Object
-// has pending I/O, so the store only has to keep rejections from going unhandled.
-const detachedContext = {
-	waitUntil(promise) {
-		Promise.resolve(promise).catch(() => undefined);
-	},
-};
+function createStoreContext(state) {
+	return {
+		waitUntil(promise) {
+			const settled = Promise.resolve(promise).catch(() => undefined);
+			if (typeof state?.waitUntil === 'function') {
+				state.waitUntil(settled);
+			}
+		},
+	};
+}
 
 export class SecretsStore {
 	constructor(state, env) {
@@ -104,6 +107,7 @@ export class SecretsStore {
 				logger: getLogger(env),
 			}),
 		};
+		this.storeContext = createStoreContext(state);
 		this.enqueue = createSerialQueue();
 		this.enqueueSettingsSave = createSerialQueue();
 		this.lastSettingsSaveAt = null;
@@ -126,7 +130,7 @@ export class SecretsStore {
 		const run = () =>
 			this.enqueue(async () => {
 				try {
-					return await operation.run(forwarded, this.env, detachedContext);
+					return await operation.run(forwarded, this.env, this.storeContext);
 				} catch (error) {
 					getLogger(this.env).error('密钥存储协调服务处理请求失败', { operation: name, errorMessage: error.message }, error);
 					return createErrorResponse('服务器错误', '请求处理失败，请稍后重试', 500, forwarded);

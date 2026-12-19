@@ -396,7 +396,13 @@ export class ThemeStore {
 		}
 		const theme = /^\/api\/themes\/([^/]+)$/.exec(path);
 		if (theme && request.method === 'DELETE') {
-			return json(await this.deletePackage(decodeURIComponent(theme[1])));
+			let themeId;
+			try {
+				themeId = decodeURIComponent(theme[1]);
+			} catch {
+				throw problem('主题标识编码无效', 400, 'THEME_INVALID');
+			}
+			return json(await this.deletePackage(themeId));
 		}
 		return new Response('Not found', { status: 404 });
 	}

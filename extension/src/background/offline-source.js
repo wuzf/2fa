@@ -269,7 +269,7 @@ async function getState(instanceOrigin, signal) {
 	}
 	let state = activeState;
 	if (!state || state.instanceOrigin !== instanceOrigin) {
-		cancelOfflineIconSync();
+		cancelOfflineRequests();
 		state = newState(instanceOrigin);
 		activeState = state;
 		state.ready = serializeStorage(async () => {
@@ -749,7 +749,7 @@ export async function importOfflineSource(instanceOrigin, value, options = {}) {
 	requireOrigin(instanceOrigin);
 	await checkConfiguration(options);
 	// Replacing the state immediately invalidates earlier reads, fetches and generation.
-	cancelOfflineIconSync();
+	cancelOfflineRequests();
 	const state = newState(instanceOrigin);
 	if (activeState?.instanceOrigin === instanceOrigin) {
 		state.revision = activeState.revision;

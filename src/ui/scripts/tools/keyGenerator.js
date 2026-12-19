@@ -53,6 +53,14 @@ export function getKeyGeneratorToolCode() {
     function generateRandomBase32Key(length) {
       const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
       let result = '';
+      if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+        const randomBytes = new Uint8Array(length);
+        crypto.getRandomValues(randomBytes);
+        for (let i = 0; i < length; i++) {
+          result += chars.charAt(randomBytes[i] & 31);
+        }
+        return result;
+      }
       for (let i = 0; i < length; i++) {
         result += chars.charAt(Math.floor(Math.random() * chars.length));
       }

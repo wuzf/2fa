@@ -82,7 +82,7 @@ export async function normalizeCss(css, resolver, { source = 'theme.css', depth 
 				}
 				// Typed attr() can synthesize a URL at runtime; plain text attr() remains useful for content.
 				if (node.name === 'attr') {
-					invariant(!/url/i.test(generate(node)), 'THEME_UNRESOLVED_CSS', location);
+					invariant(!/url/i.test(decodeIdentifier(generate(node))), 'THEME_UNRESOLVED_CSS', location);
 				}
 				functionStack.push(node.name);
 			}
@@ -118,14 +118,21 @@ export async function normalizeCss(css, resolver, { source = 'theme.css', depth 
 		if (conditions[0]?.type === 'Function' && decodeIdentifier(conditions[0].name).toLowerCase() === 'supports') {
 			supports = conditions.shift().children.toArray().map(generate).join('');
 		}
-		if (conditions.length) {
-			normalized = '@media ' + conditions.map(generate).join(' ') + '{' + normalized + '}';
-		}
-		if (supports !== undefined) {
-			normalized = '@supports (' + supports + '){' + normalized + '}';
-		}
-		if (layer !== undefined) {
-			normalized = '@layer ' + layer + '{' + normalized + '}';
+		if (conditions.length || supports !== undefined || layer !== undefined) {
+			const shellPlaceholder = '.theme-import-shell{color:inherit}';
+			let shell = shellPlaceholder;
+			if (conditions.length) {
+				shell = '@media ' + conditions.map(generate).join(' ') + '{' + shell + '}';
+			}
+			if (supports !== undefined) {
+				shell = '@supports (' + supports + '){' + shell + '}';
+			}
+			if (layer !== undefined) {
+				shell = '@layer ' + layer + '{' + shell + '}';
+			}
+			const sanitizedShell = await normalizeCss(shell, resolver, { source, depth, stack });
+			invariant(sanitizedShell.includes(shellPlaceholder), 'THEME_INVALID_CSS', entry.location);
+			normalized = sanitizedShell.replace(shellPlaceholder, () => normalized);
 		}
 		const replacement = parseCss(normalized, 'stylesheet');
 		entry.list.insertList(replacement.children, entry.item);

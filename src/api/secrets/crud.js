@@ -211,8 +211,8 @@ export async function handleUpdateSecret(request, env, ctx) {
 		// 先读取现有记录：校验规则需要知道记录当前保存的周期
 		const existingSecrets = await getAllSecrets(env);
 
-		// 查找要更新的密钥
-		const secretIndex = existingSecrets.findIndex((s) => s.id === secretId);
+		// 查找要更新的密钥（兼容历史数字 ID）
+		const secretIndex = existingSecrets.findIndex((s) => String(s.id) === secretId);
 		if (secretIndex === -1) {
 			throw ErrorFactory.secretNotFound(secretId, {
 				operation: 'updateSecret',
@@ -266,7 +266,7 @@ export async function handleUpdateSecret(request, env, ctx) {
 
 		// 更新密钥对象
 		const updatedSecret = {
-			id: secretId, // 保留原 ID
+			id: existingSecret.id, // 保留原 ID（含历史数字 ID）
 			name: secretData.name,
 			account: secretData.account,
 			secret: secretData.secret,
@@ -346,8 +346,8 @@ export async function handleDeleteSecret(request, env, ctx) {
 		// 获取现有密钥
 		const existingSecrets = await getAllSecrets(env);
 
-		// 查找要删除的密钥
-		const secretIndex = existingSecrets.findIndex((s) => s.id === secretId);
+		// 查找要删除的密钥（兼容历史数字 ID）
+		const secretIndex = existingSecrets.findIndex((s) => String(s.id) === secretId);
 		if (secretIndex === -1) {
 			// Without the deleted object we cannot identify its namespace safely.
 			// Unreferenced sidecars remain inactive, as with generation changes.

@@ -8,7 +8,9 @@ import { getLogger } from './logger.js';
 import { getBackupContentType } from './backup-format.js';
 import {
 	extractOAuthProviderError as extractProviderError,
+	fetchWithTimeout,
 	parseOAuthJsonResponse as parseJsonResponse,
+	runOAuthConfigMutation,
 	saveOAuthConfigsToKv as saveConfigsToKv,
 } from './oauth.js';
 
@@ -62,7 +64,7 @@ export async function refreshOneDriveToken(env, refreshToken) {
 }
 
 export async function fetchOneDriveProfile(accessToken) {
-	const response = await fetch(`${ONEDRIVE_GRAPH_BASE}/me?$select=displayName,mail,userPrincipalName`, {
+	const response = await fetchWithTimeout(`${ONEDRIVE_GRAPH_BASE}/me?$select=displayName,mail,userPrincipalName`, {
 		headers: {
 			Authorization: `Bearer ${accessToken}`,
 		},
@@ -104,45 +106,49 @@ export async function saveOneDriveConfigs(env, configs) {
 }
 
 export async function saveOneDriveSingleConfig(env, config) {
-	const configs = await getOneDriveConfigs(env);
+	return runOAuthConfigMutation(env, ONEDRIVE_CONFIGS_KEY, async () => {
+		const configs = await getOneDriveConfigs(env);
 
-	if (config.id) {
-		const index = configs.findIndex((item) => item.id === config.id);
+		if (config.id) {
+			const index = configs.findIndex((item) => item.id === config.id);
+			if (index === -1) {
+				return { success: false, error: '未找到指定的 OneDrive 目标' };
+			}
+
+			configs[index] = {
+				...configs[index],
+				...config,
+				updatedAt: new Date().toISOString(),
+			};
+		} else {
+			config.id = crypto.randomUUID();
+			config.enabled = config.enabled !== undefined ? config.enabled : false;
+			config.authorized = config.authorized !== undefined ? config.authorized : false;
+			config.folderPath = config.folderPath || getOneDriveDefaultFolderPath();
+			config.createdAt = new Date().toISOString();
+			config.updatedAt = config.createdAt;
+			configs.push(config);
+		}
+
+		const result = await saveConfigsToKv(env, ONEDRIVE_CONFIGS_KEY, configs, 'OneDrive');
+		return { ...result, id: config.id };
+	});
+}
+
+export async function deleteOneDriveSingleConfig(env, id) {
+	return runOAuthConfigMutation(env, ONEDRIVE_CONFIGS_KEY, async () => {
+		const configs = await getOneDriveConfigs(env);
+		const index = configs.findIndex((item) => item.id === id);
+
 		if (index === -1) {
 			return { success: false, error: '未找到指定的 OneDrive 目标' };
 		}
 
-		configs[index] = {
-			...configs[index],
-			...config,
-			updatedAt: new Date().toISOString(),
-		};
-	} else {
-		config.id = crypto.randomUUID();
-		config.enabled = config.enabled !== undefined ? config.enabled : false;
-		config.authorized = config.authorized !== undefined ? config.authorized : false;
-		config.folderPath = config.folderPath || getOneDriveDefaultFolderPath();
-		config.createdAt = new Date().toISOString();
-		config.updatedAt = config.createdAt;
-		configs.push(config);
-	}
-
-	const result = await saveConfigsToKv(env, ONEDRIVE_CONFIGS_KEY, configs, 'OneDrive');
-	return { ...result, id: config.id };
-}
-
-export async function deleteOneDriveSingleConfig(env, id) {
-	const configs = await getOneDriveConfigs(env);
-	const index = configs.findIndex((item) => item.id === id);
-
-	if (index === -1) {
-		return { success: false, error: '未找到指定的 OneDrive 目标' };
-	}
-
-	configs.splice(index, 1);
-	await saveConfigsToKv(env, ONEDRIVE_CONFIGS_KEY, configs, 'OneDrive');
-	await env.SECRETS_KV.delete(`${ONEDRIVE_STATUS_PREFIX}${id}`).catch(() => {});
-	return { success: true };
+		configs.splice(index, 1);
+		await saveConfigsToKv(env, ONEDRIVE_CONFIGS_KEY, configs, 'OneDrive');
+		await env.SECRETS_KV.delete(`${ONEDRIVE_STATUS_PREFIX}${id}`).catch(() => {});
+		return { success: true };
+	});
 }
 
 export async function getOneDriveStatus(env, id) {
@@ -289,7 +295,7 @@ async function uploadOneDriveFile(fileName, fileContent, config, env, options = 
 		const folder = await ensureOneDriveFolder(env, accessToken, config.folderPath || getOneDriveDefaultFolderPath());
 		const uploadUrl = `${ONEDRIVE_GRAPH_BASE}/me/drive/items/${folder.id}:/${encodeURIComponent(fileName)}:/content`;
 
-		const response = await fetch(uploadUrl, {
+		const response = await fetchWithTimeout(uploadUrl, {
 			method: 'PUT',
 			headers: {
 				Authorization: `Bearer ${accessToken}`,
@@ -364,7 +370,7 @@ async function ensureOneDriveAccessToken(env, config) {
 }
 
 async function ensureOneDriveFolder(env, accessToken, folderPath) {
-	const appRootResponse = await fetch(`${ONEDRIVE_GRAPH_BASE}/me/drive/special/approot`, {
+	const appRootResponse = await fetchWithTimeout(`${ONEDRIVE_GRAPH_BASE}/me/drive/special/approot`, {
 		headers: {
 			Authorization: `Bearer ${accessToken}`,
 		},
@@ -384,7 +390,7 @@ async function ensureOneDriveFolder(env, accessToken, folderPath) {
 			continue;
 		}
 
-		const createResponse = await fetch(`${ONEDRIVE_GRAPH_BASE}/me/drive/items/${parentId}/children`, {
+		const createResponse = await fetchWithTimeout(`${ONEDRIVE_GRAPH_BASE}/me/drive/items/${parentId}/children`, {
 			method: 'POST',
 			headers: {
 				Authorization: `Bearer ${accessToken}`,
@@ -415,17 +421,28 @@ async function ensureOneDriveFolder(env, accessToken, folderPath) {
 }
 
 async function findOneDriveChildFolder(accessToken, parentId, folderName) {
-	const response = await fetch(`${ONEDRIVE_GRAPH_BASE}/me/drive/items/${parentId}/children?$select=id,name,folder`, {
-		headers: {
-			Authorization: `Bearer ${accessToken}`,
-		},
-	});
-	const data = await parseJsonResponse(response);
-	if (!response.ok) {
-		throw new Error(extractProviderError(data, `读取 OneDrive 目录失败: ${folderName}`));
+	let nextUrl = `${ONEDRIVE_GRAPH_BASE}/me/drive/items/${parentId}/children?$select=id,name,folder`;
+	const maxPages = 50;
+
+	for (let page = 0; page < maxPages && nextUrl; page += 1) {
+		const response = await fetchWithTimeout(nextUrl, {
+			headers: {
+				Authorization: `Bearer ${accessToken}`,
+			},
+		});
+		const data = await parseJsonResponse(response);
+		if (!response.ok) {
+			throw new Error(extractProviderError(data, `读取 OneDrive 目录失败: ${folderName}`));
+		}
+
+		const found = (data.value || []).find((item) => item.folder && item.name === folderName);
+		if (found) {
+			return found;
+		}
+		nextUrl = typeof data['@odata.nextLink'] === 'string' ? data['@odata.nextLink'] : null;
 	}
 
-	return (data.value || []).find((item) => item.folder && item.name === folderName) || null;
+	return null;
 }
 
 async function exchangeOneDriveToken(env, params) {
@@ -440,7 +457,7 @@ async function exchangeOneDriveToken(env, params) {
 		...params,
 	});
 
-	const response = await fetch(ONEDRIVE_TOKEN_URL, {
+	const response = await fetchWithTimeout(ONEDRIVE_TOKEN_URL, {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/x-www-form-urlencoded',

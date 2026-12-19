@@ -399,7 +399,7 @@ export async function handleGetBackups(request, env, ctx) {
 			limit = 1000;
 		} else {
 			const parsedLimit = Number.parseInt(limitParam, 10);
-			limit = Number.isInteger(parsedLimit) ? Math.min(parsedLimit, 1000) : 50;
+			limit = Number.isInteger(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 1000) : 50;
 		}
 
 		logger.debug('获取备份列表', { limit, loadAll, cursor, includeDetails });

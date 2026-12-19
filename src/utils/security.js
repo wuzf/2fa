@@ -92,11 +92,16 @@ function isOriginAllowed(origin, request) {
 
 	// 额外兼容：localhost 的不同端口
 	// 例如：http://localhost:8787、http://localhost:3000
-	if (host.startsWith('localhost') || host.startsWith('127.0.0.1')) {
-		const originUrl = new URL(origin);
-		const hostWithoutPort = host.split(':')[0];
-		if (originUrl.hostname === hostWithoutPort || originUrl.hostname === 'localhost' || originUrl.hostname === '127.0.0.1') {
-			return true;
+	if (/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(host)) {
+		try {
+			const originUrl = new URL(origin);
+			const hostWithoutPort = host.split(':')[0].toLowerCase();
+			const originHostname = originUrl.hostname.toLowerCase();
+			if (originHostname === hostWithoutPort || originHostname === 'localhost' || originHostname === '127.0.0.1') {
+				return true;
+			}
+		} catch {
+			return false;
 		}
 	}
 

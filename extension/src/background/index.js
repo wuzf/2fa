@@ -160,7 +160,15 @@ async function setAutofillSiteFromMessage(message, checkCurrent, { authorization
 		) {
 			throw new ExtensionError('TARGET_CHANGED');
 		}
-		const tab = await chrome.tabs.get(target.tabId);
+		let tab;
+		try {
+			tab = await chrome.tabs.get(target.tabId);
+		} catch (error) {
+			if (error?.code) {
+				throw error;
+			}
+			throw new ExtensionError('TARGET_CHANGED');
+		}
 		if (tab.incognito || originFromTabUrl(tab.url) !== target.origin || autofillPathFromUrl(tab.url) !== pagePath || tab.pendingUrl) {
 			throw new ExtensionError('TARGET_CHANGED');
 		}

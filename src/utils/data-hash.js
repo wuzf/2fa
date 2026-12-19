@@ -61,7 +61,7 @@ export async function generateDataHash(secrets, env = null) {
 		counter: secret.counter,
 	}));
 
-	hashData.sort((a, b) => (a.id || '').localeCompare(b.id || ''));
+	hashData.sort((a, b) => String(a.id ?? '').localeCompare(String(b.id ?? '')));
 
 	const dataString = JSON.stringify(hashData);
 

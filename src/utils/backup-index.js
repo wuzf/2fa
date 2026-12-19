@@ -291,16 +291,28 @@ async function ensureBackupIndexesInternal(env, options = {}) {
 		return;
 	}
 
-	const existingIndexEntries = await listAllBackupIndexEntries(env);
-	await Promise.all(existingIndexEntries.map((entry) => env.SECRETS_KV.delete(entry.name)));
+	// 强制重建前先清除索引状态，防止中途失败时残留 version=2 导致后续跳过重建
+	if (state) {
+		await env.SECRETS_KV.delete(BACKUP_INDEX_STATE_KEY);
+	}
 
+	const existingIndexEntries = await listAllBackupIndexEntries(env);
 	const backupKeys = await listAllBackupKeys(env);
+	const nextIndexKeys = new Set();
+
 	for (const backupKeyEntry of backupKeys) {
-		await env.SECRETS_KV.put(createBackupIndexKey(backupKeyEntry.name, backupKeyEntry.metadata), '', {
+		const indexKey = createBackupIndexKey(backupKeyEntry.name, backupKeyEntry.metadata);
+		nextIndexKeys.add(indexKey);
+		await env.SECRETS_KV.put(indexKey, '', {
 			metadata: buildBackupIndexMetadata(backupKeyEntry.name, backupKeyEntry.metadata, {
 				size: typeof backupKeyEntry.size === 'number' ? backupKeyEntry.size : undefined,
 			}),
 		});
+	}
+
+	const staleIndexEntries = existingIndexEntries.filter((entry) => !nextIndexKeys.has(entry.name));
+	if (staleIndexEntries.length > 0) {
+		await Promise.all(staleIndexEntries.map((entry) => env.SECRETS_KV.delete(entry.name)));
 	}
 
 	await writeBackupIndexState(env, {

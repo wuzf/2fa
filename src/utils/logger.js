@@ -105,7 +105,6 @@ class Logger {
 				headers: this._sanitizeHeaders(req.headers),
 				cf: req.cf, // Cloudflare 特有信息
 			};
-			delete logEntry.request; // 从顶层移除
 		}
 
 		return { logEntry, icon, levelName };

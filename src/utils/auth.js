@@ -71,13 +71,43 @@ async function getJwtRefreshThresholdDays(env) {
 const PASSWORD_MIN_LENGTH = 8;
 const PBKDF2_ITERATIONS = 100000; // PBKDF2 迭代次数
 
+function timingSafeEqualBytes(a, b) {
+	if (!(a instanceof Uint8Array) || !(b instanceof Uint8Array) || a.length !== b.length) {
+		return false;
+	}
+	if (typeof crypto?.subtle?.timingSafeEqual === 'function') {
+		return crypto.subtle.timingSafeEqual(a, b);
+	}
+	let diff = 0;
+	for (let i = 0; i < a.length; i += 1) {
+		diff |= a[i] ^ b[i];
+	}
+	return diff === 0;
+}
+
+async function parseJsonObjectBody(request) {
+	let body;
+	try {
+		body = await request.json();
+	} catch (error) {
+		if (error?.name === 'SyntaxError') {
+			throw new ValidationError('无效的 JSON 格式');
+		}
+		throw error;
+	}
+	if (!body || typeof body !== 'object' || Array.isArray(body)) {
+		throw new ValidationError('请求体必须是 JSON 对象');
+	}
+	return body;
+}
+
 /**
  * 验证密码强度
  * @param {string} password - 密码
  * @returns {Object} { valid: boolean, message: string }
  */
 export function validatePasswordStrength(password) {
-	if (!password || password.length < PASSWORD_MIN_LENGTH) {
+	if (typeof password !== 'string' || password.length < PASSWORD_MIN_LENGTH) {
 		return {
 			valid: false,
 			message: `密码长度至少为 ${PASSWORD_MIN_LENGTH} 位`,
@@ -158,14 +188,18 @@ export async function hashPassword(password) {
  */
 export async function verifyPassword(password, storedHash, env = null) {
 	try {
+		if (typeof password !== 'string' || typeof storedHash !== 'string') {
+			return false;
+		}
 		// 分离盐值和哈希值
 		const [saltB64, hashB64] = storedHash.split('$');
 		if (!saltB64 || !hashB64) {
 			return false;
 		}
 
-		// 解码盐值
+		// 解码盐值与存储哈希
 		const salt = Uint8Array.from(atob(saltB64), (c) => c.charCodeAt(0));
+		const storedHashBytes = Uint8Array.from(atob(hashB64), (c) => c.charCodeAt(0));
 
 		// 将密码转换为 ArrayBuffer
 		const encoder = new TextEncoder();
@@ -186,11 +220,8 @@ export async function verifyPassword(password, storedHash, env = null) {
 			256,
 		);
 
-		// 将计算的哈希值转换为 Base64
-		const calculatedHashB64 = btoa(String.fromCharCode(...new Uint8Array(hashBuffer)));
-
-		// 比较哈希值
-		return calculatedHashB64 === hashB64;
+		// 常量时间比较原始哈希字节
+		return timingSafeEqualBytes(new Uint8Array(hashBuffer), storedHashBytes);
 	} catch (error) {
 		if (env) {
 			const logger = getLogger(env);
@@ -568,12 +599,12 @@ export async function handleFirstTimeSetup(request, env) {
 			return createRateLimitResponse(rateLimitInfo, request);
 		}
 
-		const { password, confirmPassword, language } = await request.json();
+		const { password, confirmPassword, language } = await parseJsonObjectBody(request);
 
 		// 验证密码
-		if (!password || !confirmPassword) {
+		if (typeof password !== 'string' || typeof confirmPassword !== 'string' || !password || !confirmPassword) {
 			throw new ValidationError('请提供密码和确认密码', {
-				missing: !password ? 'password' : 'confirmPassword',
+				missing: typeof password !== 'string' || !password ? 'password' : 'confirmPassword',
 			});
 		}
 
@@ -721,9 +752,9 @@ export async function handleLogin(request, env) {
 			return createRateLimitResponse(rateLimitInfo, request);
 		}
 
-		const { credential } = await request.json();
+		const { credential } = await parseJsonObjectBody(request);
 
-		if (!credential) {
+		if (typeof credential !== 'string' || !credential) {
 			throw new ValidationError('请提供密码', {
 				missing: 'credential',
 			});

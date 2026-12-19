@@ -1,6 +1,6 @@
 import { MESSAGE } from '../shared/protocol.js';
 import { getSettings, getConnectionStatus } from '../shared/storage.js';
-import { autofillPathFromUrl, originFromTabUrl, targetOriginToPermissionPattern } from '../shared/origin.js';
+import { autofillCoverage, autofillPathFromUrl, originFromTabUrl, targetOriginToPermissionPattern } from '../shared/origin.js';
 import { readAutofillSites } from '../shared/autofill-sites.js';
 import { getConfigurationGeneration } from './generation.js';
 import { invalidateAutomaticFlows } from './automatic-workflow.js';
@@ -39,7 +39,15 @@ async function sourceConfiguration(sender) {
 	}
 	const configuration = { instanceOrigin, configurationGeneration };
 	await validateFlowConfiguration(configuration);
-	const tab = await chrome.tabs.get(sender.tab.id);
+	let tab;
+	try {
+		tab = await chrome.tabs.get(sender.tab.id);
+	} catch (error) {
+		if (error?.code) {
+			throw error;
+		}
+		throw new ExtensionError('TARGET_CHANGED');
+	}
 	if (tab.incognito || tab.discarded || tab.frozen || originFromTabUrl(tab.url) !== instanceOrigin || tab.pendingUrl) {
 		throw new ExtensionError('TARGET_CHANGED');
 	}
@@ -123,15 +131,18 @@ async function broadcastUpdate({ instanceOrigin, revision, clockRevision }) {
 	if (!current() || (await getSettings()).instanceOrigin !== instanceOrigin) {
 		return;
 	}
-	const allowed = new Set(sites.map((site) => JSON.stringify([site.targetOrigin, site.targetPath])));
 	for (const tab of tabs) {
+		const targetOrigin = originFromTabUrl(tab.url);
+		const targetPath = autofillPathFromUrl(tab.url);
 		if (
 			Number.isInteger(tab.id) &&
 			!tab.incognito &&
 			!tab.discarded &&
 			!tab.frozen &&
 			!tab.pendingUrl &&
-			allowed.has(JSON.stringify([originFromTabUrl(tab.url), autofillPathFromUrl(tab.url)]))
+			targetOrigin &&
+			targetPath &&
+			autofillCoverage(sites, instanceOrigin, targetOrigin, targetPath)
 		) {
 			// Receivers acknowledge synchronously and perform their own work later.
 			void chrome.tabs.sendMessage(tab.id, message, { frameId: 0 }).catch(() => {});

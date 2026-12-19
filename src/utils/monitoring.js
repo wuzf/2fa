@@ -48,24 +48,35 @@ class ErrorMonitor {
 	 * 捕获错误
 	 */
 	captureError(error, context = {}, severity = ErrorSeverity.ERROR) {
+		const normalizedError =
+			error instanceof Error
+				? error
+				: error && typeof error === 'object'
+					? {
+							name: typeof error.name === 'string' ? error.name : 'Error',
+							message: typeof error.message === 'string' ? error.message : String(error),
+							stack: typeof error.stack === 'string' ? error.stack : undefined,
+						}
+					: new Error(String(error ?? 'Unknown error'));
+
 		// 记录到日志
 		this.logger.error(
 			'Error captured',
 			{
-				errorName: error.name,
-				errorMessage: error.message,
+				errorName: normalizedError.name,
+				errorMessage: normalizedError.message,
 				severity,
 				...context,
 			},
-			error,
+			normalizedError,
 		);
 
 		return {
 			errorId: this._generateErrorId(),
 			error: {
-				name: error.name,
-				message: error.message,
-				stack: error.stack,
+				name: normalizedError.name,
+				message: normalizedError.message,
+				stack: normalizedError.stack,
 			},
 			context,
 			severity,
@@ -155,7 +166,7 @@ class PerformanceMonitor {
 		const span = {
 			name: spanName,
 			timestamp: Date.now(),
-			duration: duration || Date.now() - trace.startTime,
+			duration: duration ?? Date.now() - trace.startTime,
 		};
 
 		trace.spans.push(span);

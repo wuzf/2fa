@@ -955,7 +955,7 @@ describe('Auth.js Integration Tests', () => {
     });
 
     it('handleFirstTimeSetup 在请求体为 null 时不应误报为 KV 未绑定', async () => {
-      // 发送无 body 的请求，解构会抛 TypeError，但 KV 已绑定，不应误判
+      // 请求体为 null 时应返回 400 参数校验错误，且不应误判为 KV 未绑定
       const request = new Request('https://example.com/api/setup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -963,7 +963,7 @@ describe('Auth.js Integration Tests', () => {
       });
 
       const response = await handleFirstTimeSetup(request, env);
-      expect(response.status).toBe(500);
+      expect(response.status).toBe(400);
 
       const data = await getResponseJson(response);
       // 不应包含 KV 相关的错误提示
@@ -971,14 +971,26 @@ describe('Auth.js Integration Tests', () => {
     });
 
     it('handleFirstTimeSetup 未知错误不应暴露 error.message 细节', async () => {
-      // 用 null body 触发 TypeError 类的未知错误
+      // 模拟底层未知异常，验证对外返回通用错误信息
+      const brokenEnv = {
+        ...env,
+        SECRETS_KV: {
+          ...env.SECRETS_KV,
+          get: async () => {
+            throw new Error('sensitive internal failure detail');
+          }
+        }
+      };
       const request = new Request('https://example.com/api/setup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: 'null'
+        body: JSON.stringify({
+          password: 'ValidPassword123!',
+          confirmPassword: 'ValidPassword123!'
+        })
       });
 
-      const response = await handleFirstTimeSetup(request, env);
+      const response = await handleFirstTimeSetup(request, brokenEnv);
       expect(response.status).toBe(500);
 
       const data = await getResponseJson(response);

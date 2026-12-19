@@ -95,8 +95,10 @@ export async function handleGenerateOTP(secret, request = null, env = null) {
 		if (request) {
 			const url = new URL(request.url);
 			type = (url.searchParams.get('type') || 'TOTP').toUpperCase();
-			digits = parseInt(url.searchParams.get('digits')) || 6;
-			period = parseInt(url.searchParams.get('period')) || 30;
+			const digitsParam = url.searchParams.get('digits');
+			digits = digitsParam === null || digitsParam === '' ? 6 : Number(digitsParam);
+			const periodParam = url.searchParams.get('period');
+			period = periodParam === null || periodParam === '' ? 30 : Number(periodParam);
 			algorithm = url.searchParams.get('algorithm') || 'SHA1';
 			const counterParam = url.searchParams.get('counter');
 			counter = counterParam === null || counterParam === '' ? 0 : Number(counterParam);

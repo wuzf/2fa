@@ -8,7 +8,9 @@ import { getLogger } from './logger.js';
 import { getBackupContentType } from './backup-format.js';
 import {
 	extractOAuthProviderError,
+	fetchWithTimeout,
 	parseOAuthJsonResponse as parseJsonResponse,
+	runOAuthConfigMutation,
 	saveOAuthConfigsToKv as saveConfigsToKv,
 } from './oauth.js';
 
@@ -71,7 +73,7 @@ export async function refreshGoogleDriveToken(env, refreshToken) {
 }
 
 export async function fetchGoogleDriveProfile(accessToken) {
-	const response = await fetch(GOOGLE_USERINFO_URL, {
+	const response = await fetchWithTimeout(GOOGLE_USERINFO_URL, {
 		headers: {
 			Authorization: `Bearer ${accessToken}`,
 		},
@@ -113,45 +115,49 @@ export async function saveGoogleDriveConfigs(env, configs) {
 }
 
 export async function saveGoogleDriveSingleConfig(env, config) {
-	const configs = await getGoogleDriveConfigs(env);
+	return runOAuthConfigMutation(env, GDRIVE_CONFIGS_KEY, async () => {
+		const configs = await getGoogleDriveConfigs(env);
 
-	if (config.id) {
-		const index = configs.findIndex((item) => item.id === config.id);
+		if (config.id) {
+			const index = configs.findIndex((item) => item.id === config.id);
+			if (index === -1) {
+				return { success: false, error: '未找到指定的 Google Drive 目标' };
+			}
+
+			configs[index] = {
+				...configs[index],
+				...config,
+				updatedAt: new Date().toISOString(),
+			};
+		} else {
+			config.id = crypto.randomUUID();
+			config.enabled = config.enabled !== undefined ? config.enabled : false;
+			config.authorized = config.authorized !== undefined ? config.authorized : false;
+			config.folderPath = config.folderPath || getGoogleDriveDefaultFolderPath();
+			config.createdAt = new Date().toISOString();
+			config.updatedAt = config.createdAt;
+			configs.push(config);
+		}
+
+		const result = await saveConfigsToKv(env, GDRIVE_CONFIGS_KEY, configs, 'Google Drive');
+		return { ...result, id: config.id };
+	});
+}
+
+export async function deleteGoogleDriveSingleConfig(env, id) {
+	return runOAuthConfigMutation(env, GDRIVE_CONFIGS_KEY, async () => {
+		const configs = await getGoogleDriveConfigs(env);
+		const index = configs.findIndex((item) => item.id === id);
+
 		if (index === -1) {
 			return { success: false, error: '未找到指定的 Google Drive 目标' };
 		}
 
-		configs[index] = {
-			...configs[index],
-			...config,
-			updatedAt: new Date().toISOString(),
-		};
-	} else {
-		config.id = crypto.randomUUID();
-		config.enabled = config.enabled !== undefined ? config.enabled : false;
-		config.authorized = config.authorized !== undefined ? config.authorized : false;
-		config.folderPath = config.folderPath || getGoogleDriveDefaultFolderPath();
-		config.createdAt = new Date().toISOString();
-		config.updatedAt = config.createdAt;
-		configs.push(config);
-	}
-
-	const result = await saveConfigsToKv(env, GDRIVE_CONFIGS_KEY, configs, 'Google Drive');
-	return { ...result, id: config.id };
-}
-
-export async function deleteGoogleDriveSingleConfig(env, id) {
-	const configs = await getGoogleDriveConfigs(env);
-	const index = configs.findIndex((item) => item.id === id);
-
-	if (index === -1) {
-		return { success: false, error: '未找到指定的 Google Drive 目标' };
-	}
-
-	configs.splice(index, 1);
-	await saveConfigsToKv(env, GDRIVE_CONFIGS_KEY, configs, 'Google Drive');
-	await env.SECRETS_KV.delete(`${GDRIVE_STATUS_PREFIX}${id}`).catch(() => {});
-	return { success: true };
+		configs.splice(index, 1);
+		await saveConfigsToKv(env, GDRIVE_CONFIGS_KEY, configs, 'Google Drive');
+		await env.SECRETS_KV.delete(`${GDRIVE_STATUS_PREFIX}${id}`).catch(() => {});
+		return { success: true };
+	});
 }
 
 export async function getGoogleDriveStatus(env, id) {
@@ -299,7 +305,7 @@ async function uploadGoogleDriveFile(fileName, fileContent, config, env, options
 		const existingFile = await findGoogleDriveFile(accessToken, folderId, fileName);
 
 		if (existingFile) {
-			const updateResponse = await fetch(
+			const updateResponse = await fetchWithTimeout(
 				`${GDRIVE_UPLOAD_URL}/${existingFile.id}?${new URLSearchParams({ uploadType: 'media', fields: 'id,name' }).toString()}`,
 				{
 					method: 'PATCH',
@@ -331,7 +337,7 @@ async function uploadGoogleDriveFile(fileName, fileContent, config, env, options
 				`${fileContent}\r\n` +
 				`--${boundary}--`;
 
-			const createResponse = await fetch(
+			const createResponse = await fetchWithTimeout(
 				`${GDRIVE_UPLOAD_URL}?${new URLSearchParams({ uploadType: 'multipart', fields: 'id,name' }).toString()}`,
 				{
 					method: 'POST',
@@ -420,7 +426,7 @@ async function ensureGoogleDriveFolder(accessToken, folderPath) {
 			continue;
 		}
 
-		const createResponse = await fetch(`${GDRIVE_FILES_URL}?${new URLSearchParams({ fields: 'id,name' }).toString()}`, {
+		const createResponse = await fetchWithTimeout(`${GDRIVE_FILES_URL}?${new URLSearchParams({ fields: 'id,name' }).toString()}`, {
 			method: 'POST',
 			headers: {
 				Authorization: `Bearer ${accessToken}`,
@@ -446,7 +452,7 @@ async function ensureGoogleDriveFolder(accessToken, folderPath) {
 
 async function findGoogleDriveFolder(accessToken, parentId, folderName) {
 	const q = `name = '${escapeDriveQueryValue(folderName)}' and mimeType = '${GOOGLE_DRIVE_FOLDER_MIME}' and '${escapeDriveQueryValue(parentId)}' in parents and trashed = false`;
-	const response = await fetch(
+	const response = await fetchWithTimeout(
 		`${GDRIVE_FILES_URL}?${new URLSearchParams({
 			q,
 			fields: 'files(id,name)',
@@ -469,7 +475,7 @@ async function findGoogleDriveFolder(accessToken, parentId, folderName) {
 
 async function findGoogleDriveFile(accessToken, parentId, fileName) {
 	const q = `name = '${escapeDriveQueryValue(fileName)}' and '${escapeDriveQueryValue(parentId)}' in parents and trashed = false`;
-	const response = await fetch(
+	const response = await fetchWithTimeout(
 		`${GDRIVE_FILES_URL}?${new URLSearchParams({
 			q,
 			fields: 'files(id,name)',
@@ -501,7 +507,7 @@ async function exchangeGoogleDriveToken(env, params) {
 		...params,
 	});
 
-	const response = await fetch(GDRIVE_TOKEN_URL, {
+	const response = await fetchWithTimeout(GDRIVE_TOKEN_URL, {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/x-www-form-urlencoded',

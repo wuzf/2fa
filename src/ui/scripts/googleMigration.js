@@ -39,8 +39,8 @@ export function getGoogleMigrationCode() {
           return;
         }
 
-        // URL 解码然后 Base64 解码
-        const base64Data = decodeURIComponent(dataParam);
+        // URLSearchParams.get 已完成 URL 解码；将未编码的 '+' 被还原出的空格恢复为 '+'
+        const base64Data = dataParam.replace(/ /g, '+');
         const binaryData = atob(base64Data);
         const bytes = new Uint8Array(binaryData.length);
         for (let i = 0; i < binaryData.length; i++) {
@@ -79,26 +79,48 @@ export function getGoogleMigrationCode() {
      */
     function parseGoogleMigrationPayload(bytes) {
       const secrets = [];
-      let pos = 0;
 
-      // 读取 varint
-      function readVarint() {
-        let result = 0;
-        let shift = 0;
-        while (pos < bytes.length) {
-          const byte = bytes[pos++];
-          result |= (byte & 0x7F) << shift;
-          if ((byte & 0x80) === 0) break;
-          shift += 7;
+      // 使用 BigInt 读取无符号 varint（最多 10 字节，避免 32 位位运算溢出与负数长度死循环）
+      function readVarintFrom(buf, state) {
+        let result = 0n;
+        let shift = 0n;
+        for (let i = 0; i < 10; i++) {
+          if (state.pos >= buf.length) {
+            throw new Error('Unexpected end of protobuf varint');
+          }
+          const byte = buf[state.pos++];
+          result |= BigInt(byte & 0x7F) << shift;
+          if ((byte & 0x80) === 0) {
+            return result;
+          }
+          shift += 7n;
         }
-        return result;
+        throw new Error('Protobuf varint exceeds 64-bit limit');
       }
 
-      // 读取指定长度的字节
-      function readBytes(length) {
-        const result = bytes.slice(pos, pos + length);
-        pos += length;
-        return result;
+      function readLengthFrom(buf, state) {
+        const lenBig = readVarintFrom(buf, state);
+        if (lenBig < 0n || lenBig > BigInt(buf.length - state.pos)) {
+          throw new Error('Invalid protobuf field length');
+        }
+        return Number(lenBig);
+      }
+
+      function skipUnknownWireType(buf, state, wireType) {
+        if (wireType === 0) {
+          readVarintFrom(buf, state);
+        } else if (wireType === 1) {
+          if (state.pos + 8 > buf.length) throw new Error('Truncated 64-bit field');
+          state.pos += 8;
+        } else if (wireType === 2) {
+          const length = readLengthFrom(buf, state);
+          state.pos += length;
+        } else if (wireType === 5) {
+          if (state.pos + 4 > buf.length) throw new Error('Truncated 32-bit field');
+          state.pos += 4;
+        } else {
+          throw new Error('Unsupported protobuf wire type: ' + wireType);
+        }
       }
 
       // 解析单个 OTP 参数
@@ -113,23 +135,16 @@ export function getGoogleMigrationCode() {
           counter: 0
         };
 
-        let p = 0;
+        const state = { pos: 0 };
 
-        while (p < data.length) {
-          const tag = data[p++];
-          const fieldNumber = tag >> 3;
-          const wireType = tag & 0x07;
+        while (state.pos < data.length) {
+          const tag = readVarintFrom(data, state);
+          const fieldNumber = Number(tag >> 3n);
+          const wireType = Number(tag & 0x07n);
 
           if (wireType === 0) {
-            // Varint
-            let value = 0;
-            let shift = 0;
-            while (p < data.length) {
-              const byte = data[p++];
-              value |= (byte & 0x7F) << shift;
-              if ((byte & 0x80) === 0) break;
-              shift += 7;
-            }
+            const valueBig = readVarintFrom(data, state);
+            const value = Number(valueBig);
 
             switch (fieldNumber) {
               case 4: // algorithm
@@ -141,27 +156,17 @@ export function getGoogleMigrationCode() {
               case 6: // type
                 otp.type = value === 1 ? 'HOTP' : 'TOTP';
                 break;
-              case 7: // counter
-                otp.counter = value;
+              case 7: // counter (int64)
+                otp.counter = valueBig <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(valueBig) : Number.MAX_SAFE_INTEGER;
                 break;
             }
           } else if (wireType === 2) {
-            // Length-delimited (string/bytes)
-            let length = 0;
-            let shift = 0;
-            while (p < data.length) {
-              const byte = data[p++];
-              length |= (byte & 0x7F) << shift;
-              if ((byte & 0x80) === 0) break;
-              shift += 7;
-            }
-
-            const fieldData = data.slice(p, p + length);
-            p += length;
+            const length = readLengthFrom(data, state);
+            const fieldData = data.slice(state.pos, state.pos + length);
+            state.pos += length;
 
             switch (fieldNumber) {
               case 1: // secret (bytes)
-                // 将字节转换为 Base32
                 otp.secret = bytesToBase32(fieldData);
                 break;
               case 2: // name (string)
@@ -171,6 +176,8 @@ export function getGoogleMigrationCode() {
                 otp.issuer = new TextDecoder().decode(fieldData);
                 break;
             }
+          } else {
+            skipUnknownWireType(data, state, wireType);
           }
         }
 
@@ -178,29 +185,22 @@ export function getGoogleMigrationCode() {
       }
 
       // 解析主 payload
-      while (pos < bytes.length) {
-        const tag = bytes[pos++];
-        const fieldNumber = tag >> 3;
-        const wireType = tag & 0x07;
+      const rootState = { pos: 0 };
+      while (rootState.pos < bytes.length) {
+        const tag = readVarintFrom(bytes, rootState);
+        const fieldNumber = Number(tag >> 3n);
+        const wireType = Number(tag & 0x07n);
 
-        if (wireType === 0) {
-          // Varint - 跳过 version, batch_size 等字段
-          readVarint();
-        } else if (wireType === 2) {
-          // Length-delimited
-          const length = readVarint();
-
-          if (fieldNumber === 1) {
-            // otp_parameters
-            const otpData = readBytes(length);
-            const otp = parseOtpParameters(otpData);
-            if (otp.secret) {
-              secrets.push(otp);
-            }
-          } else {
-            // 跳过其他字段
-            pos += length;
+        if (wireType === 2 && fieldNumber === 1) {
+          const length = readLengthFrom(bytes, rootState);
+          const otpData = bytes.slice(rootState.pos, rootState.pos + length);
+          rootState.pos += length;
+          const otp = parseOtpParameters(otpData);
+          if (otp.secret) {
+            secrets.push(otp);
           }
+        } else {
+          skipUnknownWireType(bytes, rootState, wireType);
         }
       }
 
@@ -266,12 +266,13 @@ export function getGoogleMigrationCode() {
      * 编码 Protobuf Varint
      */
     function encodeVarint(value) {
+      let v = typeof value === 'bigint' ? value : BigInt(Math.max(0, Math.trunc(Number(value) || 0)));
       const bytes = [];
-      while (value > 0x7F) {
-        bytes.push((value & 0x7F) | 0x80);
-        value >>>= 7;
+      while (v > 0x7Fn) {
+        bytes.push(Number((v & 0x7Fn) | 0x80n));
+        v >>= 7n;
       }
-      bytes.push(value & 0x7F);
+      bytes.push(Number(v & 0x7Fn));
       return bytes;
     }
 

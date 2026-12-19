@@ -72,7 +72,15 @@ async function validateIntent(intent, generation) {
 		throw new ExtensionError('PERMISSION_REQUIRED');
 	}
 	const target = intent.expectedTarget;
-	const tab = await chrome.tabs.get(target.tabId);
+	let tab;
+	try {
+		tab = await chrome.tabs.get(target.tabId);
+	} catch (error) {
+		if (error?.code) {
+			throw error;
+		}
+		throw new ExtensionError('TARGET_CHANGED');
+	}
 	if (
 		tab.incognito ||
 		tab.discarded ||

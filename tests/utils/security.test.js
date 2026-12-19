@@ -604,9 +604,8 @@ describe('Security Utils', () => {
         origin: 'not-a-valid-url'
       });
 
-      // 畸形 URL 会导致 new URL() 抛出 TypeError
-      // 这是当前实现的行为（在 localhost 特殊处理时解析 URL）
-      expect(() => getAllowedOrigin(request)).toThrow(TypeError);
+      // 畸形 Origin URL（如 Origin: null 或非法字符串）应安全拒绝而不是抛 TypeError
+      expect(getAllowedOrigin(request)).toBeNull();
     });
 
     it('应该处理端口号', () => {

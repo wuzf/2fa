@@ -1610,8 +1610,9 @@ export function getExportCode() {
         const secretBytes = base32Decode(secret.secret);
 
         // 加密 secret
+        const hmacAlgo = 'Hmac' + algo;
         const tokenIv = crypto.getRandomValues(new Uint8Array(12));
-        const tokenAad = new TextEncoder().encode('HmacSHA1');
+        const tokenAad = new TextEncoder().encode(hmacAlgo);
 
         const encryptedSecretBuffer = await crypto.subtle.encrypt(
           {
@@ -1628,7 +1629,7 @@ export function getExportCode() {
           mCipher: 'AES/GCM/NoPadding',
           mCipherText: toSignedBytes(new Uint8Array(encryptedSecretBuffer)),
           mParameters: toSignedBytes(generateGCMParams(tokenIv)),
-          mToken: 'HmacSHA1'
+          mToken: hmacAlgo
         };
 
         tokensData.push({
@@ -1851,8 +1852,8 @@ export function getExportCode() {
 
       // 二进制转十六进制
       let hex = '';
-      for (let i = 0; i + 4 <= bits.length; i += 4) {
-        hex += parseInt(bits.substr(i, 4), 2).toString(16).toUpperCase();
+      for (let i = 0; i + 8 <= bits.length; i += 8) {
+        hex += parseInt(bits.substr(i, 8), 2).toString(16).toUpperCase().padStart(2, '0');
       }
 
       return hex;

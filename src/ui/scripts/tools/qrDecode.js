@@ -12,7 +12,21 @@ export function getQRDecodeToolCode() {
     let decodeStream = null;
     let decodeInterval = null;
     let isDecodeScanning = false;
+    let decodeCameraSessionId = 0;
     let _decodeCameraError = null;
+
+    function _decodeQRImageData(imageData) {
+      if (typeof jsQR === 'function') {
+        const code = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: 'attemptBoth'
+        });
+        return code ? code.data : null;
+      }
+      if (typeof decodeQRCode === 'function') {
+        return decodeQRCode(imageData);
+      }
+      return null;
+    }
 
     function _newDecodeCameraError(key) {
       const error = new Error(t(key));
@@ -68,12 +82,17 @@ export function getQRDecodeToolCode() {
     }
 
     async function startDecodeCamera() {
+      const sessionId = ++decodeCameraSessionId;
       const video = document.getElementById('decodeScannerVideo');
       const status = document.getElementById('decodeScannerStatus');
       const error = document.getElementById('decodeScannerError');
       const errorMessage = document.getElementById('decodeErrorMessage');
 
       try {
+        if (typeof jsQR === 'undefined' && typeof ensureJsQR === 'function') {
+          try { await ensureJsQR(); } catch (_) {}
+        }
+        if (sessionId !== decodeCameraSessionId) return;
         // 检查浏览器支持 - 增强iPad兼容性
         if (!navigator.mediaDevices) {
           // 尝试 polyfill for older browsers
@@ -185,6 +204,11 @@ export function getQRDecodeToolCode() {
           throw _newDecodeCameraError('toolCameraAccess');
         }
 
+        if (sessionId !== decodeCameraSessionId) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
+
         decodeStream = stream;
         video.srcObject = decodeStream;
 
@@ -207,18 +231,24 @@ export function getQRDecodeToolCode() {
           };
         });
 
+        if (sessionId !== decodeCameraSessionId) {
+          stopDecodeScanner();
+          return;
+        }
+
         status.textContent = '';
         status.style.display = 'none';
         isDecodeScanning = true;
 
         // 开始扫描
         setTimeout(() => {
-          if (isDecodeScanning) {
+          if (isDecodeScanning && sessionId === decodeCameraSessionId) {
             scanForDecodeQRCode();
           }
         }, 500);
 
       } catch (err) {
+        if (sessionId !== decodeCameraSessionId) return;
         _decodeCameraError = err;
         errorMessage.textContent = _decodeCameraErrorText(err);
         error.style.display = 'block';
@@ -227,6 +257,7 @@ export function getQRDecodeToolCode() {
     }
 
     function stopDecodeScanner() {
+      decodeCameraSessionId += 1;
       isDecodeScanning = false;
       if (decodeInterval) {
         clearInterval(decodeInterval);
@@ -264,7 +295,7 @@ export function getQRDecodeToolCode() {
             ctx.drawImage(video, 0, 0, videoWidth, videoHeight);
 
             const imageData = ctx.getImageData(0, 0, videoWidth, videoHeight);
-            const qrCode = decodeQRCode(imageData);
+            const qrCode = _decodeQRImageData(imageData);
 
             if (qrCode) {
               console.log('二维码解析成功:', qrCode);

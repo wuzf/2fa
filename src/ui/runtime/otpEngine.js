@@ -178,11 +178,17 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 			}
 		}
 
-		// 备用TOTP生成函数（纯JavaScript实现）
+		// 备用TOTP生成函数（纯JavaScript实现，仅支持SHA1）
 		generateTOTPFallback(secret, counter, options = {}) {
 			try {
 				const digits = options.digits || 6;
-				const algorithm = options.algorithm || 'SHA1';
+				const algorithm = String(options.algorithm || 'SHA1')
+					.toUpperCase()
+					.replace(/-/g, '');
+				if (algorithm !== 'SHA1') {
+					diagnostics.warn('Fallback TOTP only supports SHA1; refusing to compute mismatched algorithm:', algorithm);
+					return '-'.repeat(digits);
+				}
 
 				// 使用纯JavaScript的HMAC实现
 				const key = this.base32Decode(secret);
@@ -210,8 +216,8 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 			const keyArray = new Uint8Array(blockSize);
 
 			if (keyBytes.length > blockSize) {
-				// 简化处理：直接截断
-				keyArray.set(keyBytes.slice(0, blockSize));
+				// RFC 2104: 超过块长度的密钥必须先做哈希，再右侧补零
+				keyArray.set(this.simpleSHA1(keyBytes));
 			} else {
 				keyArray.set(keyBytes);
 			}

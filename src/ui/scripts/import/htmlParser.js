@@ -53,7 +53,7 @@ export function getHTMLParserCode() {
                 return;
               }
 
-              let issuer = '', account = '', secret = '', algo = 'SHA1', digits = 6, period = 30, type = 'totp';
+              let issuer = '', account = '', secret = '', algo = 'SHA1', digits = 6, period = 30, type = 'totp', counter = 0;
 
               paragraphs.forEach((p, idx) => {
                 const boldText = p.querySelector('b');
@@ -76,6 +76,9 @@ export function getHTMLParserCode() {
                   secret = value;
                 } else if (text.startsWith('Period:')) {
                   period = parseInt(value) || 30;
+                } else if (text.startsWith('Counter:')) {
+                  const parsedCounter = parseInt(value, 10);
+                  counter = Number.isSafeInteger(parsedCounter) && parsedCounter >= 0 ? parsedCounter : 0;
                 }
               });
 
@@ -108,6 +111,9 @@ export function getHTMLParserCode() {
               if (algo !== 'SHA1') params.set('algorithm', algo);
 
               const protocol = type === 'hotp' ? 'hotp' : 'totp';
+              if (protocol === 'hotp') {
+                params.set('counter', String(counter));
+              }
               const otpauthUrl = 'otpauth://' + protocol + '/' + label + '?' + params.toString();
               otpauthUrls.push(otpauthUrl);
 

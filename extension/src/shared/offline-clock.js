@@ -45,6 +45,24 @@ export function offlineClockState(
 	}
 	const clock = parseOfflineClockCache(JSON.stringify(value), wallNow, monotonicEpochNow);
 	if (!clock) {
+		// Across a worker restart the monotonic origin changes, so a large backward
+		// system clock jump (>5 min) is rejected by parseOfflineClockCache. Treat a
+		// structurally valid v2 clock whose estimated server time jumped backwards
+		// as 'changed' rather than silently degrading to local mode.
+		const MIN_TIMESTAMP_MS = Date.UTC(2000, 0, 1);
+		const MAX_TIMESTAMP_MS = Date.UTC(2100, 0, 1);
+		const isValidTimestamp = (ts) => Number.isFinite(ts) && ts >= MIN_TIMESTAMP_MS && ts < MAX_TIMESTAMP_MS;
+		if (
+			Number.isFinite(wallNow) &&
+			value?.version === 2 &&
+			Number.isFinite(value.offsetMs) &&
+			isValidTimestamp(value.syncedAtServerMs) &&
+			isValidTimestamp(value.localWallAtSyncMs) &&
+			isValidTimestamp(value.monotonicEpochAtSyncMs) &&
+			wallNow + value.offsetMs - value.syncedAtServerMs < -5 * 60 * 1000
+		) {
+			return { status: 'changed', offsetMs: 0 };
+		}
 		return { status: 'local', offsetMs: 0 };
 	}
 	if (wallNow + clock.offsetMs - clock.syncedAtServerMs > STALE_AFTER_MS) {

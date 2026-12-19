@@ -158,7 +158,7 @@ export async function overlayHOTPCounterStates(env, secrets) {
 }
 
 export async function saveHOTPCounterState(env, secret, counter, knownEpoch = null) {
-	if (!secret?.id) {
+	if (secret?.id === undefined || secret?.id === null || secret?.id === '') {
 		throw new Error('HOTP计数器sidecar缺少密钥ID');
 	}
 	if (!isSafeCounter(counter)) {

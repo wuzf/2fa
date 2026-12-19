@@ -14,6 +14,54 @@ import { getRequestLanguage, translateServerMessage } from './i18n.js';
 const OAUTH_STATE_PREFIX = 'oauth_state_';
 const OAUTH_STATE_TTL_SECONDS = 10 * 60;
 const OAUTH_STATE_VERSION = 'v1';
+const OAUTH_FETCH_TIMEOUT_MS = 15000;
+const oauthConfigMutationChains = new WeakMap();
+
+/**
+ * Fetch wrapper with AbortController timeout for upstream OAuth/cloud-drive calls.
+ */
+export async function fetchWithTimeout(url, options = {}, timeoutMs = OAUTH_FETCH_TIMEOUT_MS) {
+	const controller = new AbortController();
+	const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+	try {
+		return await fetch(url, {
+			...options,
+			signal: options.signal || controller.signal,
+		});
+	} finally {
+		clearTimeout(timeoutId);
+	}
+}
+
+/**
+ * Serialize read-modify-write config updates per KV namespace + config key
+ * so concurrent OAuth token refreshes do not overwrite each other.
+ */
+export async function runOAuthConfigMutation(env, key, task) {
+	const kv = env?.SECRETS_KV;
+	if (!kv || typeof kv !== 'object') {
+		return task();
+	}
+	let chainsByKey = oauthConfigMutationChains.get(kv);
+	if (!chainsByKey) {
+		chainsByKey = new Map();
+		oauthConfigMutationChains.set(kv, chainsByKey);
+	}
+	const previous = chainsByKey.get(key) || Promise.resolve();
+	const current = previous.then(task, task);
+	const settled = current.then(
+		() => undefined,
+		() => undefined,
+	);
+	chainsByKey.set(key, settled);
+	try {
+		return await current;
+	} finally {
+		if (chainsByKey.get(key) === settled) {
+			chainsByKey.delete(key);
+		}
+	}
+}
 
 /**
  * Create and persist a one-time OAuth state token.

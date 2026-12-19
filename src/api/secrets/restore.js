@@ -14,6 +14,7 @@ import {
 	parseBackupTimeFromKey,
 } from '../../utils/backup-format.js';
 import { createJsonResponse, createErrorResponse, createSuccessResponse } from '../../utils/response.js';
+import { getSecurityHeaders } from '../../utils/security.js';
 import { getRequestLanguage } from '../../utils/i18n.js';
 import { ValidationError, NotFoundError, StorageError, CryptoError, errorToResponse, logError } from '../../utils/errors.js';
 import { LIMITS } from '../../utils/constants.js';
@@ -414,15 +415,16 @@ export async function handleExportBackup(request, env, backupKey) {
 			encrypted: decoded.encrypted,
 		});
 
+		const securityHeaders = getSecurityHeaders(request, { includeCSP: false });
 		return new Response(download.content, {
 			status: 200,
 			headers: {
+				...securityHeaders,
 				'Content-Type': download.contentType,
 				'Content-Language': language,
 				'Content-Disposition': `attachment; filename="${filename}"`,
-				'Access-Control-Allow-Origin': '*',
-				'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-				'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Language',
+				'Cache-Control': 'no-store',
+				'X-Content-Type-Options': 'nosniff',
 			},
 		});
 	} catch (error) {

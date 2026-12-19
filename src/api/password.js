@@ -40,14 +40,36 @@ export async function handleChangePassword(request, env) {
 			return createRateLimitResponse(rateLimitInfo, request);
 		}
 
-		const { currentPassword, newPassword, confirmPassword } = await request.json();
+		let body;
+		try {
+			body = await request.json();
+		} catch (error) {
+			if (error?.name === 'SyntaxError') {
+				throw new ValidationError('无效的 JSON 格式');
+			}
+			throw error;
+		}
+		if (!body || typeof body !== 'object' || Array.isArray(body)) {
+			throw new ValidationError('请求体必须是 JSON 对象');
+		}
+
+		const { currentPassword, newPassword, confirmPassword } = body;
 
 		// 参数验证
-		if (!currentPassword || !newPassword || !confirmPassword) {
+		if (
+			typeof currentPassword !== 'string' ||
+			typeof newPassword !== 'string' ||
+			typeof confirmPassword !== 'string' ||
+			!currentPassword ||
+			!newPassword ||
+			!confirmPassword
+		) {
 			throw new ValidationError('请提供当前密码、新密码和确认密码', {
-				missing: [!currentPassword && 'currentPassword', !newPassword && 'newPassword', !confirmPassword && 'confirmPassword'].filter(
-					Boolean,
-				),
+				missing: [
+					(typeof currentPassword !== 'string' || !currentPassword) && 'currentPassword',
+					(typeof newPassword !== 'string' || !newPassword) && 'newPassword',
+					(typeof confirmPassword !== 'string' || !confirmPassword) && 'confirmPassword',
+				].filter(Boolean),
 			});
 		}
 

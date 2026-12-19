@@ -222,10 +222,13 @@ class BackupManager {
 				this.logger.debug('性能指标记录失败', {}, metricsError);
 			}
 
-			// 异步清理旧备份（不阻塞）
-			this._cleanupOldBackupsAsync().catch((err) => {
+			// 异步清理旧备份（不阻塞；在 Workers 中注册到 ctx.waitUntil 防止被提前取消）
+			const cleanupPromise = this._cleanupOldBackupsAsync().catch((err) => {
 				this.logger.warn('清理旧备份失败（不影响主流程）', {}, err);
 			});
+			if (typeof ctx?.waitUntil === 'function') {
+				ctx.waitUntil(cleanupPromise);
+			}
 
 			return {
 				success: true,
@@ -260,7 +263,7 @@ class BackupManager {
 					reason: nextPendingBackup.reason,
 					immediate: nextPendingBackup.exact === true,
 				});
-				this.executeBackup(nextPendingBackup.secrets, nextPendingBackup.reason, nextPendingBackup.ctx)
+				const compensatingPromise = this.executeBackup(nextPendingBackup.secrets, nextPendingBackup.reason, nextPendingBackup.ctx)
 					.then((result) => {
 						this._resolveCompletionHandles(nextPendingBackup.completionHandles, result);
 					})
@@ -268,6 +271,10 @@ class BackupManager {
 						this._rejectCompletionHandles(nextPendingBackup.completionHandles, err);
 						this.logger.error('补偿备份失败', { reason: nextPendingBackup.reason }, err);
 					});
+				const waitUntilCtx = nextPendingBackup.ctx || ctx;
+				if (typeof waitUntilCtx?.waitUntil === 'function') {
+					waitUntilCtx.waitUntil(compensatingPromise);
+				}
 			}
 		}
 	}
@@ -488,10 +495,25 @@ class BackupManager {
  */
 let backupManager = null;
 
+const backupManagersByKv = new WeakMap();
+
 /**
  * 获取备份管理器实例
+ * 按 SECRETS_KV 绑定复用实例，避免 Workers 每次请求新建 env 包装对象导致并发锁失效
  */
 export function getBackupManager(env) {
+	const kv = env?.SECRETS_KV;
+	if (kv && typeof kv === 'object') {
+		let manager = backupManagersByKv.get(kv);
+		if (!manager) {
+			manager = new BackupManager(env);
+			backupManagersByKv.set(kv, manager);
+		} else {
+			manager.env = env;
+		}
+		backupManager = manager;
+		return manager;
+	}
 	if (!backupManager || backupManager.env !== env) {
 		backupManager = new BackupManager(env);
 	}
@@ -511,7 +533,7 @@ export async function triggerBackup(secrets, env, options = {}) {
  */
 export async function executeImmediateBackup(secrets, env, reason = 'manual') {
 	const manager = getBackupManager(env);
-	return manager.executeBackup(secrets, reason);
+	return manager.triggerBackup(secrets, { immediate: true, reason });
 }
 
 /**

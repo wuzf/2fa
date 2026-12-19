@@ -165,15 +165,19 @@ function validateBinding(binding, type, content) {
 		);
 	}
 	if (binding.type === 'variable') {
-		invariant(/^--(?:theme|2fa)-[a-z][a-z0-9-]{0,64}$/.test(binding.name), 'THEME_INVALID_BINDING');
+		invariant(typeof binding.name === 'string' && /^--(?:theme|2fa)-[a-z][a-z0-9-]{0,64}$/.test(binding.name), 'THEME_INVALID_BINDING');
 	} else if (binding.type === 'attribute') {
 		invariant(
-			/^data-theme-option-[a-z][a-z0-9-]{0,48}$/.test(binding.name) && ['boolean', 'select'].includes(type),
+			typeof binding.name === 'string' &&
+				/^data-theme-option-[a-z][a-z0-9-]{0,48}$/.test(binding.name) &&
+				['boolean', 'select'].includes(type),
 			'THEME_INVALID_BINDING',
 		);
 	} else if (binding.type === 'content') {
 		invariant(
-			Object.hasOwn(content, binding.component) && ['text', 'title', 'src', 'alt'].includes(binding.field),
+			typeof binding.component === 'string' &&
+				Object.hasOwn(content, binding.component) &&
+				['text', 'title', 'src', 'alt'].includes(binding.field),
 			'THEME_INVALID_BINDING',
 		);
 	} else {

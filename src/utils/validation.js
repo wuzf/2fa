@@ -24,11 +24,19 @@ class Schema {
 	 * @returns {Object} { valid: boolean, errors: string[], data: Object }
 	 */
 	validate(data) {
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			return {
+				valid: false,
+				errors: ['请求体必须是 JSON 对象'],
+				data: {},
+			};
+		}
+
 		const errors = [];
 		const validated = {};
 
 		for (const [field, rules] of Object.entries(this.definition)) {
-			const value = data[field];
+			const value = Object.hasOwn(data, field) ? data[field] : undefined;
 
 			// 处理必填字段
 			if (rules.required && (value === undefined || value === null || value === '')) {
@@ -159,7 +167,7 @@ export const addSecretSchema = new Schema({
 		required: true,
 		type: 'string',
 		message: '密钥不能为空',
-		transform: (v) => v.toUpperCase().trim(),
+		transform: (v) => v.toUpperCase().trim().replace(/\s/g, ''),
 		validator: (v) => {
 			const validation = validateBase32(v);
 			if (!validation.valid) {
@@ -441,6 +449,104 @@ export const restoreBackupSchema = new Schema({
 /**
  * WebDAV 配置验证规则
  */
+function isDisallowedRemoteHostname(hostname) {
+	const rawHost = String(hostname || '')
+		.trim()
+		.toLowerCase()
+		.replace(/^\[|\]$/g, '');
+	if (!rawHost) {
+		return true;
+	}
+	// Strip trailing FQDN dots (e.g. "localhost.", "nas.local.") and reject leading/consecutive dots
+	const host = rawHost.replace(/\.+$/, '');
+	if (!host || host.startsWith('.') || host.includes('..')) {
+		return true;
+	}
+	if (
+		host === 'localhost' ||
+		host.endsWith('.localhost') ||
+		host.endsWith('.local') ||
+		host.endsWith('.internal') ||
+		host.endsWith('.localdomain') ||
+		host.endsWith('.lan') ||
+		host.endsWith('.home.arpa')
+	) {
+		return true;
+	}
+	// IPv6 literals: only allow global unicast 2000::/3, excluding documentation (2001:db8::/32) and 6to4 (2002::/16)
+	if (host.includes(':')) {
+		if (!/^[23][0-9a-f]{3}:/.test(host) || host.startsWith('2001:db8:') || host.startsWith('2002:')) {
+			return true;
+		}
+		return false;
+	}
+	// Single-label non-IPv6 hostnames (e.g. "intranet", "metadata", "redis") are always internal
+	if (!host.includes('.')) {
+		return true;
+	}
+	// IPv4 private / loopback / link-local / CGNAT / unspecified / multicast / invalid octets
+	const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+	if (ipv4Match) {
+		const octets = [Number(ipv4Match[1]), Number(ipv4Match[2]), Number(ipv4Match[3]), Number(ipv4Match[4])];
+		if (octets.some((o) => o > 255)) {
+			return true;
+		}
+		const [a, b] = octets;
+		if (
+			a === 0 ||
+			a === 10 ||
+			a === 127 ||
+			(a === 100 && b >= 64 && b <= 127) ||
+			(a === 169 && b === 254) ||
+			(a === 172 && b >= 16 && b <= 31) ||
+			(a === 192 && b === 168) ||
+			a >= 224
+		) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function validateRemoteHttpsUrl(v) {
+	try {
+		const u = new URL(v);
+		if (u.protocol !== 'https:') {
+			return 'URL 必须使用 HTTPS';
+		}
+		if (isDisallowedRemoteHostname(u.hostname)) {
+			return 'URL 不能指向本地或内网地址';
+		}
+		return true;
+	} catch {
+		return 'URL 格式无效';
+	}
+}
+
+function hasControlChar(value) {
+	for (let i = 0; i < value.length; i += 1) {
+		const code = value.charCodeAt(i);
+		if (code <= 0x1f || code === 0x7f) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function hasUnsafePathSegment(pathValue) {
+	const raw = String(pathValue || '');
+	if (hasControlChar(raw) || raw.includes('\\') || raw.includes('?') || raw.includes('#')) {
+		return true;
+	}
+	return raw
+		.trim()
+		.split('/')
+		.some((seg) => {
+			const trimmed = seg.trim();
+			return trimmed === '.' || trimmed === '..';
+		});
+}
+
 export const webdavConfigSchema = new Schema({
 	id: { required: false, type: 'string' },
 	name: {
@@ -459,14 +565,7 @@ export const webdavConfigSchema = new Schema({
 		required: true,
 		type: 'string',
 		message: 'WebDAV URL 不能为空',
-		validator: (v) => {
-			try {
-				const u = new URL(v);
-				return u.protocol === 'https:' || 'URL 必须使用 HTTPS';
-			} catch {
-				return 'URL 格式无效';
-			}
-		},
+		validator: validateRemoteHttpsUrl,
 		transform: (v) => v.replace(/\/+$/, ''),
 	},
 	username: { required: true, type: 'string', message: '用户名不能为空' },
@@ -475,6 +574,12 @@ export const webdavConfigSchema = new Schema({
 		required: false,
 		type: 'string',
 		default: '/',
+		validator: (v) => {
+			if (hasUnsafePathSegment(v)) {
+				return '路径不能包含相对路径段或非法字符';
+			}
+			return true;
+		},
 		transform: (v) => {
 			const p = v.trim().replace(/\/+/g, '/').replace(/\/+$/, '');
 			return p.startsWith('/') ? p || '/' : '/' + p;
@@ -503,17 +608,22 @@ export const s3ConfigSchema = new Schema({
 		required: true,
 		type: 'string',
 		message: 'Endpoint 不能为空',
-		validator: (v) => {
-			try {
-				const u = new URL(v);
-				return u.protocol === 'https:' || 'URL 必须使用 HTTPS';
-			} catch {
-				return 'URL 格式无效';
-			}
-		},
+		validator: validateRemoteHttpsUrl,
 		transform: (v) => v.replace(/\/+$/, ''),
 	},
-	bucket: { required: true, type: 'string', message: 'Bucket 不能为空' },
+	bucket: {
+		required: true,
+		type: 'string',
+		message: 'Bucket 不能为空',
+		transform: (v) => v.trim(),
+		validator: (v) => {
+			const trimmed = v.trim();
+			if (!trimmed || trimmed.includes('/') || hasUnsafePathSegment(trimmed)) {
+				return 'Bucket 名称格式无效';
+			}
+			return true;
+		},
+	},
 	region: { required: false, type: 'string', default: 'auto' },
 	accessKeyId: { required: true, type: 'string', message: 'Access Key ID 不能为空' },
 	secretAccessKey: { required: false, type: 'string', default: '' },
@@ -521,6 +631,12 @@ export const s3ConfigSchema = new Schema({
 		required: false,
 		type: 'string',
 		default: '',
+		validator: (v) => {
+			if (hasUnsafePathSegment(v)) {
+				return '前缀不能包含相对路径段或非法字符';
+			}
+			return true;
+		},
 		transform: (v) => {
 			if (!v || !v.trim()) {
 				return '';
@@ -617,10 +733,10 @@ export function validateBase32(secret) {
 	const byteLength = Math.floor((encodedLength * 5) / 8);
 	const bitLength = byteLength * 8;
 
-	if (cleanSecret.length < 8) {
+	if (encodedLength < 8 || byteLength < 1) {
 		return {
 			valid: false,
-			error: `密钥长度过短（${cleanSecret.length}字符），至少需要8字符以确保基本安全性`,
+			error: `密钥长度过短（${encodedLength}字符），至少需要8字符以确保基本安全性`,
 		};
 	}
 

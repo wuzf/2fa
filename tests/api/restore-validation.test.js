@@ -222,7 +222,25 @@ describe('restore validation of account parameters', () => {
 		const short = { ...VALID_SECRET, id: 'short', name: 'Short', secret: 'A=======' };
 		const blank = { ...VALID_SECRET, id: 'blank', name: 'Blank', secret: '   ' };
 		// One backup with an entry rejected while decoding, one with an entry skipped while it was created.
-		const rejected = await createBackupEntry([VALID_SECRET, short], env, { format: 'json', reason: 'scheduled' });
+		const rejectedTimestamp = new Date().toISOString();
+		const rejected = {
+			backupKey: 'backup_2026-01-01_00-00-00-000_0001.json',
+			backupContent: JSON.stringify({
+				version: 1,
+				timestamp: rejectedTimestamp,
+				reason: 'scheduled',
+				count: 2,
+				secrets: [VALID_SECRET, short],
+			}),
+			metadata: {
+				timestamp: rejectedTimestamp,
+				reason: 'scheduled',
+				format: 'json',
+				count: 2,
+				encrypted: false,
+				skippedInvalidCount: 0,
+			},
+		};
 		const skipped = await createBackupEntry([VALID_SECRET, blank], env, { format: 'csv', reason: 'scheduled', strict: false });
 		for (const entry of [rejected, skipped]) {
 			await env.SECRETS_KV.put(entry.backupKey, entry.backupContent, { metadata: entry.metadata });

@@ -167,8 +167,9 @@ function openDatabase() {
  * @returns {Promise<string>} 操作ID
  */
 async function saveOperation(operation) {
+  let db = null;
   try {
-    const db = await openDatabase();
+    db = await openDatabase();
     const transaction = db.transaction([STORE_NAME], 'readwrite');
     const committed = transactionDone(transaction);
     const store = transaction.objectStore(STORE_NAME);
@@ -192,6 +193,8 @@ async function saveOperation(operation) {
   } catch (error) {
     console.error('[SW] 保存操作到 IndexedDB 失败:', error);
     throw error;
+  } finally {
+    if (db && typeof db.close === 'function') db.close();
   }
 }
 
@@ -200,13 +203,14 @@ async function saveOperation(operation) {
  * @returns {Promise<Array>}
  */
 async function getOfflineOperations() {
+  let db = null;
   try {
-    const db = await openDatabase();
+    db = await openDatabase();
     const transaction = db.transaction([STORE_NAME], 'readonly');
     const store = transaction.objectStore(STORE_NAME);
     const index = store.index('timestamp');
 
-    return new Promise((resolve, reject) => {
+    return await new Promise((resolve, reject) => {
       const request = index.getAll();
       request.onsuccess = () => {
         const operations = request.result;
@@ -218,6 +222,8 @@ async function getOfflineOperations() {
   } catch (error) {
     console.error('[SW] 获取待同步操作失败:', error);
     throw error;
+  } finally {
+    if (db && typeof db.close === 'function') db.close();
   }
 }
 
@@ -227,8 +233,9 @@ async function getOfflineOperations() {
  * @returns {Promise<void>}
  */
 async function deleteOperation(operationId, condition = null) {
+  let db = null;
   try {
-    const db = await openDatabase();
+    db = await openDatabase();
     const transaction = db.transaction([STORE_NAME], 'readwrite');
     const committed = transactionDone(transaction);
     const store = transaction.objectStore(STORE_NAME);
@@ -259,6 +266,8 @@ async function deleteOperation(operationId, condition = null) {
   } catch (error) {
     console.error('[SW] 删除操作失败:', error);
     throw error;
+  } finally {
+    if (db && typeof db.close === 'function') db.close();
   }
 }
 
@@ -269,8 +278,9 @@ async function deleteOperation(operationId, condition = null) {
  * @returns {Promise<void>}
  */
 async function updateOperation(operationId, updates, condition = null) {
+  let db = null;
   try {
-    const db = await openDatabase();
+    db = await openDatabase();
     const transaction = db.transaction([STORE_NAME], 'readwrite');
     const committed = transactionDone(transaction);
     const store = transaction.objectStore(STORE_NAME);
@@ -297,6 +307,8 @@ async function updateOperation(operationId, updates, condition = null) {
   } catch (error) {
     console.error('[SW] 更新操作失败:', error);
     throw error;
+  } finally {
+    if (db && typeof db.close === 'function') db.close();
   }
 }
 
@@ -832,7 +844,17 @@ self.addEventListener('push', event => {
     return;
   }
   
-  const data = event.data.json();
+  let data = {};
+  try {
+    const parsed = event.data.json();
+    data = parsed && typeof parsed === 'object' ? parsed : { body: String(parsed ?? '') };
+  } catch {
+    try {
+      data = { body: event.data.text() };
+    } catch {
+      data = {};
+    }
+  }
   const title = data.title || '2FA';
   const options = {
     body: data.body || offlineText('notification', data.language || self.navigator?.language),
@@ -1485,7 +1507,7 @@ self.addEventListener('message', event => {
   }
 
   if (event.data && event.data.type === 'GET_VERSION') {
-    event.ports[0].postMessage({ version: CACHE_NAME });
+    event.ports?.[0]?.postMessage({ version: CACHE_NAME });
   }
 
   if (event.data && event.data.type === 'SYNC_OPERATIONS') {
