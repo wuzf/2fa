@@ -187,11 +187,12 @@ function readMigrations(text) {
 	};
 	lines.forEach((line, index) => {
 		const inValue = state.depth > 0 || state.string;
+		const inString = Boolean(state.string);
 		const { code, next } = scan(line, state);
 		state = next;
 		if (inValue) {
 			if (entry) {
-				entry.value += code;
+				entry.value += (inString ? '\n' : '') + code;
 			}
 			if (block) {
 				block.end = index + 1;
@@ -389,9 +390,70 @@ function scan(line, { depth, string }) {
 	}
 	// A single-line string cannot continue on the next line.
 	if (string === '"' || string === "'") {
-		string = null;
+		throw new MigrationMergeError(`Unterminated TOML string in migrations. ${GUIDE}`);
 	}
 	return { code, next: { depth, string } };
+}
+
+function readMultilineLiteral(value, start) {
+	let bodyStart = start + 3;
+	if (value.startsWith('\r\n', bodyStart)) {
+		bodyStart += 2;
+	} else if (value[bodyStart] === '\n') {
+		bodyStart += 1;
+	}
+	let index = bodyStart;
+	while (index < value.length) {
+		if (value.startsWith("'''", index)) {
+			let run = 3;
+			while (value[index + run] === "'" && run < 5) {
+				run += 1;
+			}
+			const contentEnd = index + (run - 3);
+			return { text: value.slice(bodyStart, contentEnd), nextIndex: index + run };
+		}
+		index += 1;
+	}
+	throw new MigrationMergeError(`Unterminated TOML multiline literal string in migrations. ${GUIDE}`);
+}
+
+function readMultilineBasic(value, start) {
+	let bodyStart = start + 3;
+	if (value.startsWith('\r\n', bodyStart)) {
+		bodyStart += 2;
+	} else if (value[bodyStart] === '\n') {
+		bodyStart += 1;
+	}
+	let raw = '';
+	let index = bodyStart;
+	while (index < value.length) {
+		const char = value[index];
+		if (char === '\\') {
+			if (index + 1 >= value.length) {
+				throw new MigrationMergeError(`Unterminated TOML multiline string escape in migrations. ${GUIDE}`);
+			}
+			// Line-ending backslash trims following whitespace and newlines.
+			const lineTrim = /^\\[ \t]*\r?\n[ \t\r\n]*/.exec(value.slice(index));
+			if (lineTrim) {
+				index += lineTrim[0].length;
+				continue;
+			}
+			raw += value.slice(index, index + 2);
+			index += 2;
+			continue;
+		}
+		if (value.startsWith('"""', index)) {
+			let run = 3;
+			while (value[index + run] === '"' && run < 5) {
+				run += 1;
+			}
+			raw += '\\"'.repeat(run - 3);
+			return { raw, nextIndex: index + run };
+		}
+		raw += char === '"' ? '\\"' : char;
+		index += 1;
+	}
+	throw new MigrationMergeError(`Unterminated TOML multiline basic string in migrations. ${GUIDE}`);
 }
 
 // A value without whitespace outside strings, literal strings as basic ones and
@@ -400,12 +462,25 @@ function canonical(value) {
 	let result = '';
 	for (let index = 0; index < value.length; index++) {
 		const char = value[index];
-		if (char === '"') {
+		if (value.startsWith('"""', index)) {
+			const { raw, nextIndex } = readMultilineBasic(value, index);
+			// Encode raw basic-string content as a valid JSON string literal.
+			const escaped = raw.replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/\t/g, '\\t');
+			result += `"${escaped}"`;
+			index = nextIndex - 1;
+		} else if (value.startsWith("'''", index)) {
+			const { text, nextIndex } = readMultilineLiteral(value, index);
+			result += JSON.stringify(text);
+			index = nextIndex - 1;
+		} else if (char === '"') {
 			const end = findStringEnd(value, index);
 			result += value.slice(index, end);
 			index = end - 1;
 		} else if (char === "'") {
 			const end = value.indexOf("'", index + 1);
+			if (end === -1) {
+				throw new MigrationMergeError(`Unterminated TOML literal string in migrations. ${GUIDE}`);
+			}
 			result += JSON.stringify(value.slice(index + 1, end));
 			index = end;
 		} else if (!/\s/.test(char)) {
@@ -423,7 +498,7 @@ function findStringEnd(value, start) {
 			return index + 1;
 		}
 	}
-	return value.length;
+	throw new MigrationMergeError(`Unterminated TOML basic string in migrations. ${GUIDE}`);
 }
 
 function parseString(value) {

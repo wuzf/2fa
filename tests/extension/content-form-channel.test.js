@@ -350,3 +350,25 @@ describe('a legend send button turning into a countdown', () => {
 		expect(fillOtpTarget(selected.target, '012345')).toMatchObject({ status: 'filled' });
 	});
 });
+
+describe('unassociated label channel hints', () => {
+	it.each([
+		['a Chinese SMS unassociated label', '<div class="field"><label>短信验证码</label><input name="otp" autocomplete="one-time-code"></div>'],
+		[
+			'an English SMS unassociated label',
+			'<div class="field"><label>SMS verification code</label><input name="otp" autocomplete="one-time-code"></div>',
+		],
+		[
+			'an email code unassociated label',
+			'<div class="field"><label>Email verification code</label><input name="otp" autocomplete="one-time-code"></div>',
+		],
+	])('requires explicit focus for %s', (_name, html) => {
+		renderVisible(html);
+		expectFocusedAmbiguous();
+	});
+
+	it('keeps a single field unique when an unassociated label names the authenticator', () => {
+		renderVisible('<div class="field"><label>Authenticator code</label><input name="otp" autocomplete="one-time-code"></div>');
+		expectUniqueFill();
+	});
+});

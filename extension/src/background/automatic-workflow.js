@@ -74,7 +74,7 @@ async function requireSite(target, instanceOrigin) {
 
 function assertFlow(flow) {
 	assertCurrentGeneration(flow);
-	if (flows.get(keyFor(flow)) !== flow || Date.now() - flow.createdAt > LIMITS.PENDING_TTL_MS) {
+	if (flows.get(keyFor(flow)) !== flow || Date.now() < flow.createdAt || Date.now() - flow.createdAt > LIMITS.PENDING_TTL_MS) {
 		throw new ExtensionError('REQUEST_EXPIRED');
 	}
 	if (

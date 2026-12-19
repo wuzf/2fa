@@ -78,7 +78,7 @@ export async function checkRateLimitSlidingWindow(key, env, options = {}) {
 			});
 
 			// 计算最早的请求何时过期（即何时可以再次请求）
-			const oldestTimestamp = timestamps[0];
+			const oldestTimestamp = Math.min(...timestamps);
 			const resetAt = oldestTimestamp + windowMs;
 
 			return {
@@ -381,7 +381,7 @@ export async function getRateLimitInfo(key, env, optionsOrMaxAttempts = {}) {
  * @returns {Response}
  */
 export function createRateLimitResponse(rateLimitInfo, request = null) {
-	const retryAfter = Math.ceil((rateLimitInfo.resetAt - Date.now()) / 1000);
+	const retryAfter = Math.max(1, Math.ceil((rateLimitInfo.resetAt - Date.now()) / 1000));
 
 	let headers = {
 		'Content-Type': 'application/json',

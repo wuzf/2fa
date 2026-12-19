@@ -329,6 +329,13 @@ export async function copyAccountCodes({ nonce, accounts: rawAccounts, includeNe
 		if (result.error) {
 			return { id: result.id, error: { code: result.error.code, message: result.error.message, messageKey: result.error.messageKey } };
 		}
-		return { id: result.id, ...validateGeneratedCode(result, accounts[index].digits, timing, includeNext) };
+		try {
+			return { id: result.id, ...validateGeneratedCode(result, accounts[index].digits, timing, includeNext) };
+		} catch (error) {
+			if (error?.code === 'CODE_EXPIRED') {
+				return { id: result.id, error: { code: error.code, message: error.message, messageKey: error.messageKey } };
+			}
+			throw error;
+		}
 	});
 }

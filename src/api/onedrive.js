@@ -252,6 +252,14 @@ export async function handleStartOneDriveOAuth(request, env) {
 }
 
 export async function handleOneDriveOAuthCallback(request, env) {
+	if (env?.SECRETS_KV && request) {
+		const clientIP = getClientIdentifier(request);
+		const rateLimitInfo = await checkRateLimit(scopedRateLimitKey('onedrive-oauth-callback', clientIP), env, RATE_LIMIT_PRESETS.sensitive);
+		if (!rateLimitInfo.allowed) {
+			return createRateLimitResponse(rateLimitInfo, request);
+		}
+	}
+
 	const renderResult = async (payload) =>
 		createOAuthPopupResponse(request, payload, isAppearanceSafeMode(request) ? null : await getPublicAppearance(env));
 	const logger = getLogger(env);

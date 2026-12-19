@@ -514,6 +514,9 @@ function validateRemoteHttpsUrl(v) {
 		if (u.protocol !== 'https:') {
 			return 'URL 必须使用 HTTPS';
 		}
+		if (u.username || u.password || u.search || u.hash) {
+			return 'URL 格式无效';
+		}
 		if (isDisallowedRemoteHostname(u.hostname)) {
 			return 'URL 不能指向本地或内网地址';
 		}
@@ -555,6 +558,9 @@ export const webdavConfigSchema = new Schema({
 		message: '目标名称不能为空',
 		transform: (v) => v.trim(),
 		validator: (v) => {
+			if (!v.trim()) {
+				return '目标名称不能为空';
+			}
 			if (v.trim().length > 30) {
 				return `目标名称过长，最多支持30个字符（当前：${v.trim().length}）`;
 			}
@@ -598,6 +604,9 @@ export const s3ConfigSchema = new Schema({
 		message: '目标名称不能为空',
 		transform: (v) => v.trim(),
 		validator: (v) => {
+			if (!v.trim()) {
+				return '目标名称不能为空';
+			}
 			if (v.trim().length > 30) {
 				return `目标名称过长，最多支持30个字符（当前：${v.trim().length}）`;
 			}
@@ -658,6 +667,9 @@ export const cloudDriveConfigSchema = new Schema({
 		message: '目标名称不能为空',
 		transform: (v) => v.trim(),
 		validator: (v) => {
+			if (!v.trim()) {
+				return '目标名称不能为空';
+			}
 			if (v.trim().length > 30) {
 				return `目标名称过长，最多支持30个字符（当前：${v.trim().length}）`;
 			}

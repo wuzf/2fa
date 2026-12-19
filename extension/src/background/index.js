@@ -10,6 +10,7 @@ import {
 } from './autofill-authorization.js';
 import {
 	normalizeInstanceOrigin,
+	normalizeTargetOrigin,
 	originToPermissionPattern,
 	targetOriginToPermissionPattern,
 	autofillPathFromUrl,
@@ -135,9 +136,13 @@ async function saveInstanceFromMessage(message) {
 // made on one page, pagePath, which is also the page the popup checks.
 // beforeActivate runs once the grant is saved, before automatic fills start.
 async function setAutofillSiteFromMessage(message, checkCurrent, { authorization = false, beforeActivate } = {}) {
+	let instanceOrigin;
+	let targetOrigin;
 	let targetPath;
 	let pagePath;
 	try {
+		instanceOrigin = normalizeInstanceOrigin(message.instanceOrigin);
+		targetOrigin = normalizeTargetOrigin(message.targetOrigin);
 		targetPath = normalizeAutofillScope(message.targetPath);
 		pagePath =
 			targetPath !== AUTOFILL_SITE_SCOPE ? targetPath : message.enabled === true ? normalizeAutofillPath(message.pagePath) : undefined;
@@ -153,7 +158,7 @@ async function setAutofillSiteFromMessage(message, checkCurrent, { authorization
 	if (message.enabled && message.expectedTarget) {
 		const target = message.expectedTarget;
 		if (
-			target.origin !== message.targetOrigin ||
+			target.origin !== targetOrigin ||
 			target.targetPath !== pagePath ||
 			!Number.isInteger(target.tabId) ||
 			typeof target.documentId !== 'string'
@@ -177,37 +182,37 @@ async function setAutofillSiteFromMessage(message, checkCurrent, { authorization
 			throw new ExtensionError('TARGET_CHANGED');
 		}
 	}
-	const previousSites = await readAutofillSites(message.instanceOrigin);
+	const previousSites = await readAutofillSites(instanceOrigin);
 	await checkCurrent?.();
-	const sites = await setAutofillSite(message.instanceOrigin, message.targetOrigin, targetPath, message.enabled, { pagePath });
+	const sites = await setAutofillSite(instanceOrigin, targetOrigin, targetPath, message.enabled, { pagePath });
 	// A popup fill that asked for this grant in the same click still owns its
 	// flow. Grants never widen what a flow can do: automatic fills check them again.
 	if (!authorization) {
 		await clearPendingFlow();
 	}
 	if (!message.enabled) {
-		const pattern = targetOriginToPermissionPattern(message.targetOrigin);
-		if (!(await isPermissionPatternInUse(pattern, message.instanceOrigin))) {
+		const pattern = targetOriginToPermissionPattern(targetOrigin);
+		if (!(await isPermissionPatternInUse(pattern, instanceOrigin))) {
 			// Browser-managed grants may not be removable. The saved site policy is
 			// already off, and runners must still be stopped even in that case.
 			await chrome.permissions.remove({ origins: [pattern] }).catch(() => false);
 		}
 	}
-	await beforeActivate?.();
+	await beforeActivate?.({ instanceOrigin, targetOrigin });
 	try {
 		await checkCurrent?.();
 		await reconcileScripts();
 	} catch {
-		const grantsOf = (list) => JSON.stringify(list.filter((site) => site.targetOrigin === message.targetOrigin));
+		const grantsOf = (list) => JSON.stringify(list.filter((site) => site.targetOrigin === targetOrigin));
 		if (message.enabled && grantsOf(previousSites) !== grantsOf(sites)) {
 			// Put back the origin's previous grants, including page grants a
 			// site-wide grant replaced.
-			await restoreAutofillSites(message.instanceOrigin, message.targetOrigin, previousSites);
+			await restoreAutofillSites(instanceOrigin, targetOrigin, previousSites);
 			await reconcileScripts().catch(() => {});
 		}
 		throw new ExtensionError('AUTO_UNAVAILABLE');
 	}
-	return { instanceOrigin: message.instanceOrigin, sites };
+	return { instanceOrigin, sites };
 }
 
 // The popup can ask for a grant while filling an account the user wants filled
@@ -216,11 +221,11 @@ async function setAutofillSiteFromMessage(message, checkCurrent, { authorization
 // automatic fill of an open page looks for its account.
 function enableAutofillFromAuthorization(message, checkCurrent) {
 	const beforeActivate = message.rememberAccountId
-		? () =>
+		? ({ instanceOrigin, targetOrigin }) =>
 				// Filling saves the same binding; a failure here must not undo the grant.
 				rememberAccountBinding({
-					instanceOrigin: message.instanceOrigin,
-					targetOrigin: message.targetOrigin,
+					instanceOrigin,
+					targetOrigin,
 					accountId: message.rememberAccountId,
 					accountEmail: message.rememberAccountEmail,
 				}).catch(() => {})

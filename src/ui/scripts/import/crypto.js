@@ -217,12 +217,49 @@ export function getFreeOTPDecryptCode() {
       };
 
       try {
-        const tokenMetaRegex = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-token[^{]*({[^}]+})/gi;
+        function extractBalancedJsonObject(text, startIndex) {
+          if (startIndex < 0 || text[startIndex] !== '{') return null;
+          let depth = 0;
+          let inString = false;
+          let escape = false;
+          for (let i = startIndex; i < text.length; i++) {
+            const char = text[i];
+            if (escape) {
+              escape = false;
+              continue;
+            }
+            if (char === '\\') {
+              escape = true;
+              continue;
+            }
+            if (char === '"') {
+              inString = !inString;
+            }
+            if (!inString) {
+              if (char === '{') depth++;
+              if (char === '}') {
+                depth--;
+                if (depth === 0) {
+                  return text.slice(startIndex, i + 1);
+                }
+              }
+            }
+          }
+          return null;
+        }
+
+        const tokenMetaRegex = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-token/gi;
         let match;
         while ((match = tokenMetaRegex.exec(content)) !== null) {
           const uuid = match[1];
+          const braceStart = content.indexOf('{', match.index + match[0].length);
+          if (braceStart === -1 || braceStart - (match.index + match[0].length) > 100) {
+            continue;
+          }
+          const jsonStr = extractBalancedJsonObject(content, braceStart);
+          if (!jsonStr) continue;
           try {
-            const meta = JSON.parse(match[2]);
+            const meta = JSON.parse(jsonStr);
             result.tokenMeta[uuid] = meta;
           } catch (error) {
             // 解析失败时静默跳过该条目

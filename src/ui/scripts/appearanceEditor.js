@@ -973,6 +973,10 @@ function appearanceEditorClient(createAppearanceDraft, themeGuideUrl) {
 				}
 			} else if (name === 'delete') {
 				const id = target.dataset.package;
+				if (state.appPreviewPackage === id) {
+					stopAppPreview();
+				}
+				await state.appPreview?.flushRevocations?.();
 				await api('/api/themes/' + encodeURIComponent(id), { method: 'DELETE' });
 				state.library = state.library.filter((theme) => theme.packageId !== id);
 				const selected = state.draft?.packageId === id;

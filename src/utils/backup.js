@@ -103,6 +103,11 @@ class BackupManager {
 			return null;
 		}
 
+		if (!secrets || secrets.length === 0) {
+			this.logger.info('📭 无密钥需要备份');
+			return null;
+		}
+
 		// 检查是否正在备份：暂存最新快照，待当前备份完成后自动执行
 		if (this.backupInProgress) {
 			this.logger.debug('⏳ 备份已在进行中，已暂存最新数据等待执行');
@@ -122,15 +127,14 @@ class BackupManager {
 	 * 执行备份
 	 */
 	async executeBackup(secrets, reason = 'manual', ctx) {
-		if (!secrets || secrets.length === 0) {
-			this.logger.info('📭 无密钥需要备份');
-			return null;
-		}
-
 		this.backupInProgress = true;
 		const startTime = Date.now();
 
 		try {
+			if (!secrets || secrets.length === 0) {
+				this.logger.info('📭 无密钥需要备份');
+				return null;
+			}
 			this.logger.info('🔄 开始执行备份', {
 				reason,
 				secretCount: secrets.length,

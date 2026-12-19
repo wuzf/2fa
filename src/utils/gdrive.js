@@ -385,6 +385,8 @@ async function uploadGoogleDriveFile(fileName, fileContent, config, env, options
 	}
 }
 
+const inflightGoogleTokenRefreshes = new Map();
+
 async function ensureGoogleDriveAccessToken(env, config) {
 	const expiresAt = Date.parse(config.accessTokenExpiresAt || '');
 	if (config.accessToken && Number.isFinite(expiresAt) && expiresAt - Date.now() > ACCESS_TOKEN_REFRESH_BUFFER_MS) {
@@ -399,20 +401,50 @@ async function ensureGoogleDriveAccessToken(env, config) {
 		throw new Error('Google Drive refresh token 不存在，请重新授权');
 	}
 
-	const refreshed = await refreshGoogleDriveToken(env, config.refreshToken);
-	await saveGoogleDriveSingleConfig(env, {
-		id: config.id,
-		authorized: true,
-		accessToken: refreshed.accessToken,
-		accessTokenExpiresAt: refreshed.accessTokenExpiresAt,
-		refreshToken: refreshed.refreshToken || config.refreshToken,
-	});
+	const cacheKey = config.id || config.refreshToken;
+	const existingRefresh = inflightGoogleTokenRefreshes.get(cacheKey);
+	if (existingRefresh) {
+		return existingRefresh;
+	}
 
-	return {
-		accessToken: refreshed.accessToken,
-		refreshToken: refreshed.refreshToken || config.refreshToken,
-		accessTokenExpiresAt: refreshed.accessTokenExpiresAt,
-	};
+	const refreshPromise = (async () => {
+		// Re-read latest config in case another concurrent refresh just completed.
+		const latestConfigs = await getGoogleDriveConfigs(env);
+		const latest = latestConfigs.find((item) => item.id === config.id) || config;
+		const latestExpiresAt = Date.parse(latest.accessTokenExpiresAt || '');
+		if (latest.accessToken && Number.isFinite(latestExpiresAt) && latestExpiresAt - Date.now() > ACCESS_TOKEN_REFRESH_BUFFER_MS) {
+			return {
+				accessToken: latest.accessToken,
+				refreshToken: latest.refreshToken,
+				accessTokenExpiresAt: latest.accessTokenExpiresAt,
+			};
+		}
+
+		const refreshToken = latest.refreshToken || config.refreshToken;
+		const refreshed = await refreshGoogleDriveToken(env, refreshToken);
+		await saveGoogleDriveSingleConfig(env, {
+			id: config.id,
+			authorized: true,
+			accessToken: refreshed.accessToken,
+			accessTokenExpiresAt: refreshed.accessTokenExpiresAt,
+			refreshToken: refreshed.refreshToken || refreshToken,
+		});
+
+		return {
+			accessToken: refreshed.accessToken,
+			refreshToken: refreshed.refreshToken || refreshToken,
+			accessTokenExpiresAt: refreshed.accessTokenExpiresAt,
+		};
+	})();
+
+	inflightGoogleTokenRefreshes.set(cacheKey, refreshPromise);
+	try {
+		return await refreshPromise;
+	} finally {
+		if (inflightGoogleTokenRefreshes.get(cacheKey) === refreshPromise) {
+			inflightGoogleTokenRefreshes.delete(cacheKey);
+		}
+	}
 }
 
 async function ensureGoogleDriveFolder(accessToken, folderPath) {
@@ -444,6 +476,9 @@ async function ensureGoogleDriveFolder(accessToken, folderPath) {
 			throw new Error(extractProviderError(createData, `创建 Google Drive 目录失败: ${segment}`));
 		}
 
+		if (typeof createData?.id !== 'string' || !createData.id) {
+			throw new Error(`创建 Google Drive 目录失败: ${segment}`);
+		}
 		parentId = createData.id;
 	}
 
@@ -524,7 +559,11 @@ async function exchangeGoogleDriveToken(env, params) {
 }
 
 function normalizeGoogleTokenData(data) {
-	const expiresIn = Number(data.expires_in || 0);
+	if (typeof data?.access_token !== 'string' || !data.access_token.trim()) {
+		throw new Error('Google Drive token 交换失败');
+	}
+	const parsedExpiresIn = Number(data.expires_in);
+	const expiresIn = Number.isFinite(parsedExpiresIn) && parsedExpiresIn > 0 ? parsedExpiresIn : 0;
 	const expiresAt = new Date(Date.now() + Math.max(0, expiresIn - 60) * 1000).toISOString();
 
 	return {
@@ -560,7 +599,8 @@ function extractProviderError(data, fallbackMessage) {
 
 function translateGoogleDriveError(data) {
 	const errorObject = typeof data.error === 'object' && data.error ? data.error : null;
-	const message = String(errorObject?.message || data.message || '');
+	const errorString = typeof data.error === 'string' ? data.error : '';
+	const message = [errorString, errorObject?.message, data.error_description, data.message].filter(Boolean).join(': ');
 	const status = String(errorObject?.status || data.status || '').toUpperCase();
 	const errorList = Array.isArray(errorObject?.errors) ? errorObject.errors : [];
 	const details = Array.isArray(errorObject?.details) ? errorObject.details : [];

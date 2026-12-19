@@ -304,7 +304,9 @@ export function createSourceController({
 			return clockRefreshPending;
 		},
 		matchesRendered(nextFlow) {
-			return (nextFlow.sourceRevision ?? null) === renderedSourceRevision && nextFlow.sourceClockRevision === renderedClockRevision;
+			return (
+				(nextFlow.sourceRevision ?? null) === renderedSourceRevision && (nextFlow.sourceClockRevision ?? null) === renderedClockRevision
+			);
 		},
 		acceptFlow(nextFlow) {
 			renderedSourceRevision = nextFlow.sourceRevision ?? null;

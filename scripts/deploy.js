@@ -95,9 +95,8 @@ try {
 	console.log('');
 
 	const runtime = await buildRuntime({ rootDir: projectRoot });
-	const runtimePath = join(projectRoot, '.wrangler', `runtime-deploy-${process.pid}`, 'worker.js');
-	writeRuntime(runtimePath, runtime.code);
-	modifiedConfig = useBuiltRuntime(modifiedConfig, `.wrangler/runtime-deploy-${process.pid}/worker.js`);
+	const runtimeDir = join(projectRoot, '.wrangler', `runtime-deploy-${process.pid}`);
+	const runtimePath = join(runtimeDir, 'worker.js');
 	console.log(`   内容构建: ${runtime.buildId}`);
 	console.log('🚀 Step 3: 部署到 Cloudflare Workers...');
 	console.log(`   命令: npx wrangler deploy --config ${basename(deployConfigPath)} ${envArg}`.trim());
@@ -106,6 +105,8 @@ try {
 
 	try {
 		// 写入放在 try 内：写入失败留下的半截文件同样会在 finally 中删除
+		writeRuntime(runtimePath, runtime.code);
+		modifiedConfig = useBuiltRuntime(modifiedConfig, `.wrangler/runtime-deploy-${process.pid}/worker.js`);
 		writeFileSync(deployConfigPath, modifiedConfig, 'utf-8');
 		execFileSync(process.execPath, [wranglerCli, 'deploy', '--config', deployConfigPath, ...(envName ? ['--env', envName] : [])], {
 			stdio: 'inherit',
@@ -131,6 +132,7 @@ try {
 	} finally {
 		console.log('🧹 Step 4: 删除临时部署配置...');
 		rmSync(deployConfigPath, { force: true });
+		rmSync(runtimeDir, { recursive: true, force: true });
 		console.log('   ✅ 已删除，wrangler.toml 未被修改');
 		console.log('');
 	}

@@ -117,7 +117,13 @@ export async function claimPendingFlow(nonce) {
 	let flow;
 	try {
 		flow = await updatePendingFlow((current) => {
-			if (!current || current.claimed || current.nonce !== nonce || Date.now() - current.createdAt > LIMITS.PENDING_TTL_MS) {
+			if (
+				!current ||
+				current.claimed ||
+				current.nonce !== nonce ||
+				Date.now() < current.createdAt ||
+				Date.now() - current.createdAt > LIMITS.PENDING_TTL_MS
+			) {
 				throw new ExtensionError('REQUEST_EXPIRED');
 			}
 			return { ...current, claimed: true };
@@ -133,7 +139,13 @@ export async function claimPendingFlow(nonce) {
 export async function consumeClaim(flow) {
 	await validateFlowConfiguration(flow);
 	await updatePendingFlow((current) => {
-		if (!current || current.nonce !== flow.nonce || !current.claimed || Date.now() - current.createdAt > LIMITS.PENDING_TTL_MS) {
+		if (
+			!current ||
+			current.nonce !== flow.nonce ||
+			!current.claimed ||
+			Date.now() < current.createdAt ||
+			Date.now() - current.createdAt > LIMITS.PENDING_TTL_MS
+		) {
 			throw new ExtensionError('REQUEST_EXPIRED');
 		}
 		return null;

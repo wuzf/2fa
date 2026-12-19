@@ -139,11 +139,22 @@ describe('Security Utils', () => {
       expect(result).toBeNull();
     });
 
-    it('同 Host 的 HTTP 协议应该被允许（本地开发支持）', () => {
+    it('HTTPS 请求应拒绝同 Host 的明文 HTTP Origin（防止跨协议降级）', () => {
       const request = createMockRequest({
         host: 'example.com',
-        origin: 'http://example.com'  // HTTP 也被允许
+        origin: 'http://example.com'
       });
+
+      const result = getAllowedOrigin(request);
+      expect(result).toBeNull();
+    });
+
+    it('HTTP 请求应允许同 Host 的 HTTP Origin', () => {
+      const request = createMockRequest({
+        host: 'example.com',
+        origin: 'http://example.com'
+      });
+      request.url = 'http://example.com/api/test';
 
       const result = getAllowedOrigin(request);
       expect(result).toBe('http://example.com');
@@ -626,6 +637,18 @@ describe('Security Utils', () => {
 
       const result = getAllowedOrigin(request);
       expect(result).toBe('http://[::1]:8787');
+
+      const crossPort = createMockRequest({
+        host: '[::1]:8787',
+        origin: 'http://[::1]:3000'
+      });
+      expect(getAllowedOrigin(crossPort)).toBe('http://[::1]:3000');
+
+      const localhostToIpv6 = createMockRequest({
+        host: 'localhost:8787',
+        origin: 'http://[::1]:3000'
+      });
+      expect(getAllowedOrigin(localhostToIpv6)).toBe('http://[::1]:3000');
     });
 
     it('mergeSecurityHeaders 应该处理 null existingHeaders', () => {

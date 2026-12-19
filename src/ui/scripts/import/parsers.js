@@ -113,7 +113,7 @@ export function getCSVParserCode() {
             const type = typeIndex >= 0 && String(fields[typeIndex]).toUpperCase() === 'HOTP' ? 'hotp' : 'totp';
             const digits = digitsIndex >= 0 ? parseInt(fields[digitsIndex]) || 6 : 6;
             const period = periodIndex >= 0 ? parseInt(fields[periodIndex]) || 30 : 30;
-            const algo = algoIndex >= 0 ? fields[algoIndex] : 'SHA1';
+            const algo = (algoIndex >= 0 && fields[algoIndex]) ? fields[algoIndex] : 'SHA1';
             const counter = counterIndex >= 0 ? Number(fields[counterIndex]) || 0 : 0;
 
             // 验证必要数据

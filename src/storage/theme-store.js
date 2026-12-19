@@ -1006,7 +1006,7 @@ export class ThemeStore {
 		if (pkg.appearance) {
 			throw problem('主题文件不能包含外观设置', 400, 'THEME_INVALID');
 		}
-		if (getBuiltinTheme(pkg.packageId)) {
+		if (getBuiltinTheme(pkg.packageId) || (!isApp(pkg) && getBuiltinTheme(pkg.manifest.id))) {
 			throw problem('导入主题不能覆盖内置主题');
 		}
 		await this.collectSuperseded();
@@ -1219,6 +1219,11 @@ export class ThemeStore {
 		if (!record) {
 			throw problem('主题不存在', 404, 'THEME_NOT_FOUND');
 		}
+		if (record.status !== 'ready') {
+			await this.storage.delete(PACKAGE + id);
+			await this.schedule();
+			return { deleted: id };
+		}
 		const pkg = await this.readDocument(record.document);
 		const deletingLatest = (await this.latestPackages()).get(profileKey(pkg))?.key === PACKAGE + id;
 		for (const key of [profileKey(pkg), pkg.manifest.id]) {
@@ -1241,6 +1246,27 @@ export class ThemeStore {
 			await tx.put(STATE_KEY, state);
 			await this.schedule(tx);
 		});
+		const protectedHashes = await this.referencedBlobs();
+		for (const hash of new Set([record.document, ...(record.resources || [])].filter(Boolean))) {
+			if (protectedHashes.has(hash)) {
+				continue;
+			}
+			const meta = await this.storage.get(META + hash);
+			if (!meta) {
+				continue;
+			}
+			const expired = { ...meta, public: false, expiresAt: 0, nextAttemptAt: 0 };
+			await this.storage.put(META + hash, expired);
+			if (this.readers.size === 0) {
+				try {
+					await this.removeBlob(expired);
+				} catch {
+					await this.schedule();
+				}
+			} else {
+				await this.schedule();
+			}
+		}
 		return { deleted: id };
 	}
 

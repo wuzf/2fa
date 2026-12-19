@@ -132,9 +132,31 @@ export function createConsistentKV({ kv, storage, storeId, isOwnedKey, logger })
 			: null;
 	}
 
-	async function readOwned(key) {
+	const keyQueues = new Map();
+
+	function withKeyLock(key, task) {
+		const previous = keyQueues.get(key) || Promise.resolve();
+		const run = previous.then(task, task);
+		const settled = run.then(
+			() => undefined,
+			() => undefined,
+		);
+		keyQueues.set(key, settled);
+		settled.then(() => {
+			if (keyQueues.get(key) === settled) {
+				keyQueues.delete(key);
+			}
+		});
+		return run;
+	}
+
+	async function readOwnedUnlocked(key) {
 		const [current, state] = await Promise.all([kv.getWithMetadata(key, 'text'), loadState(key)]);
 		return reconcile(key, current, state);
+	}
+
+	async function readOwned(key) {
+		return withKeyLock(key, () => readOwnedUnlocked(key));
 	}
 
 	// One bulk KV read per KV_BULK_READ_SIZE keys: a Worker invocation may make
@@ -143,12 +165,22 @@ export function createConsistentKV({ kv, storage, storeId, isOwnedKey, logger })
 		const values = new Map();
 		for (let index = 0; index < keys.length; index += KV_BULK_READ_SIZE) {
 			const batch = keys.slice(index, index + KV_BULK_READ_SIZE);
-			const [current, states] = await Promise.all([kv.getWithMetadata(batch, 'text'), Promise.all(batch.map(loadState))]);
+			const states = await Promise.all(batch.map((key) => withKeyLock(key, () => loadState(key))));
+			const current = await kv.getWithMetadata(batch, 'text');
 			if (!(current instanceof Map)) {
 				throw new Error('KV 批量读取结果格式无效');
 			}
 			for (const [position, key] of batch.entries()) {
-				values.set(key, await reconcile(key, current.get(key), states[position]));
+				values.set(
+					key,
+					await withKeyLock(key, async () => {
+						const latestState = await loadState(key);
+						if (latestState && latestState.revision > (states[position]?.revision ?? 0)) {
+							return latestState.value;
+						}
+						return reconcile(key, current.get(key), latestState ?? states[position]);
+					}),
+				);
 			}
 		}
 		return values;
@@ -192,25 +224,27 @@ export function createConsistentKV({ kv, storage, storeId, isOwnedKey, logger })
 	}
 
 	async function writeOwned(key, value, options) {
-		if (value !== null && typeof value !== 'string') {
-			throw new TypeError('受保护的存储键只能写入文本');
-		}
-		let state = await loadState(key);
-		if (!state) {
-			// Record what KV holds now, so a later stale read of it is recognised.
-			await readOwned(key);
-			state = await loadState(key);
-		}
-		const revision = (state?.revision ?? 0) + 1;
-		if (value === null) {
-			await kv.delete(key);
-		} else {
-			await kv.put(key, value, {
-				...(options || {}),
-				metadata: { ...(options?.metadata || {}), storeId, storeRevision: revision },
-			});
-		}
-		await saveState(key, { revision, value, foreign: state?.foreign ?? [] }, state);
+		return withKeyLock(key, async () => {
+			if (value !== null && typeof value !== 'string') {
+				throw new TypeError('受保护的存储键只能写入文本');
+			}
+			let state = await loadState(key);
+			if (!state) {
+				// Record what KV holds now, so a later stale read of it is recognised.
+				await readOwnedUnlocked(key);
+				state = await loadState(key);
+			}
+			const revision = (state?.revision ?? 0) + 1;
+			if (value === null) {
+				await kv.delete(key);
+			} else {
+				await kv.put(key, value, {
+					...(options || {}),
+					metadata: { ...(options?.metadata || {}), storeId, storeRevision: revision },
+				});
+			}
+			await saveState(key, { revision, value, foreign: state?.foreign ?? [] }, state);
+		});
 	}
 
 	return {

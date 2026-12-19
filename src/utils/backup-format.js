@@ -80,7 +80,7 @@ export function generateBackupKey(format = DEFAULT_EXPORT_FORMAT, options = {}) 
 	const includeUtcMarker = options.includeUtcMarker === true;
 	const dateStr = now.toISOString().split('T')[0];
 	const timeStr = now.toISOString().split('T')[1].replace(/:/g, '-').replace('.', '-').replace('Z', '');
-	const rand = Math.random().toString(36).slice(2, 6);
+	const rand = Math.random().toString(36).slice(2, 6).padEnd(4, '0');
 	const extension = sanitizeBackupFormat(format);
 
 	return `backup_${dateStr}_${timeStr}${includeUtcMarker ? '-UTC' : ''}-${rand}.${extension}`;
@@ -365,6 +365,7 @@ export async function decodeBackupEntry(backupContent, env, options = {}) {
 		if (Array.isArray(decrypted?.secrets)) {
 			const timestamp = decrypted.timestamp || metadata.created || parseBackupTimeFromKey(backupKey);
 			const { secrets, entryNumbers, rejectedSecrets } = decodeBackupSecretList(decrypted.secrets, timestamp);
+			const storedSkippedInvalidCount = sanitizeSkippedInvalidCount(metadata.skippedInvalidCount ?? decrypted.skippedInvalidCount);
 
 			return finalizeDecodedBackup(
 				excludeNonRestorableSecrets({
@@ -379,7 +380,7 @@ export async function decodeBackupEntry(backupContent, env, options = {}) {
 					content: JSON.stringify(decrypted, null, 2),
 					skippedInvalidCount: rejectedSecrets.length,
 				}),
-				{ storedSkippedInvalidCount: sanitizeSkippedInvalidCount(metadata.skippedInvalidCount) },
+				{ storedSkippedInvalidCount },
 			);
 		}
 
@@ -1182,11 +1183,18 @@ function decodeHtmlEntities(value) {
 }
 
 function extractEmbeddedJsonFromHtml(content) {
-	const scriptMatch = String(content).match(
-		new RegExp(`<script[^>]*id=["']${HTML_BACKUP_JSON_ID}["'][^>]*type=["']application/json["'][^>]*>([\\s\\S]*?)<\\/script>`, 'i'),
-	);
+	const scriptRegex = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+	const idRegex = new RegExp(`\\bid\\s*=\\s*["']${HTML_BACKUP_JSON_ID}["']`, 'i');
+	const typeRegex = /\btype\s*=\s*["']application\/json["']/i;
+	let match;
+	while ((match = scriptRegex.exec(String(content))) !== null) {
+		const attrs = match[1] || '';
+		if (idRegex.test(attrs) && typeRegex.test(attrs)) {
+			return decodeHtmlEntities(match[2].trim());
+		}
+	}
 
-	return scriptMatch ? decodeHtmlEntities(scriptMatch[1].trim()) : '';
+	return '';
 }
 
 function extractOTPAuthUrlsFromHtml(content) {

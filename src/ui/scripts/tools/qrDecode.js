@@ -232,7 +232,10 @@ export function getQRDecodeToolCode() {
         });
 
         if (sessionId !== decodeCameraSessionId) {
-          stopDecodeScanner();
+          stream.getTracks().forEach(track => track.stop());
+          if (decodeStream === stream) {
+            decodeStream = null;
+          }
           return;
         }
 
@@ -274,6 +277,9 @@ export function getQRDecodeToolCode() {
       startDecodeCamera();
     }
 
+    let decodeScanCanvas = null;
+    let decodeScanCtx = null;
+
     function scanForDecodeQRCode() {
       if (!isDecodeScanning) return;
 
@@ -282,19 +288,21 @@ export function getQRDecodeToolCode() {
 
       if (video.readyState === video.HAVE_ENOUGH_DATA) {
         try {
-          const canvas = document.createElement('canvas');
-          const ctx = canvas.getContext('2d');
+          if (!decodeScanCanvas) {
+            decodeScanCanvas = document.createElement('canvas');
+            decodeScanCtx = decodeScanCanvas.getContext('2d');
+          }
 
           const videoWidth = video.videoWidth;
           const videoHeight = video.videoHeight;
 
           if (videoWidth > 0 && videoHeight > 0) {
-            canvas.width = videoWidth;
-            canvas.height = videoHeight;
+            decodeScanCanvas.width = videoWidth;
+            decodeScanCanvas.height = videoHeight;
 
-            ctx.drawImage(video, 0, 0, videoWidth, videoHeight);
+            decodeScanCtx.drawImage(video, 0, 0, videoWidth, videoHeight);
 
-            const imageData = ctx.getImageData(0, 0, videoWidth, videoHeight);
+            const imageData = decodeScanCtx.getImageData(0, 0, videoWidth, videoHeight);
             const qrCode = _decodeQRImageData(imageData);
 
             if (qrCode) {
@@ -333,38 +341,7 @@ export function getQRDecodeToolCode() {
       input.onchange = function(event) {
         const file = event.target.files[0];
         if (!file) return;
-
-        const reader = new FileReader();
-        reader.onload = function(e) {
-          const img = new Image();
-          img.onload = async function() {
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-
-            canvas.width = img.width;
-            canvas.height = img.height;
-            ctx.drawImage(img, 0, 0);
-
-            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-            if (typeof jsQR === 'undefined') {
-              try { await ensureJsQR(); } catch (_) {}
-            }
-            if (typeof jsQR !== 'undefined') {
-              const code = jsQR(imageData.data, imageData.width, imageData.height);
-
-              if (code) {
-                processDecodeResult(code.data);
-              } else {
-                showCenterToast('❌', t('toolQrNotFound'));
-              }
-            } else {
-              showCenterToast('❌', t('toolQrLibraryMissing'));
-            }
-          };
-          img.src = e.target.result;
-        };
-        reader.readAsDataURL(file);
+        processImageBlobForDecode(file);
       };
       input.click();
     }

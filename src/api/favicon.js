@@ -6,6 +6,44 @@
 
 import { createErrorResponse } from '../utils/response.js';
 import { getLogger } from '../utils/logger.js';
+import { checkRateLimit, createRateLimitResponse, getClientIdentifier, scopedRateLimitKey } from '../utils/rateLimit.js';
+
+const MAX_FAVICON_BYTES = 512 * 1024;
+const FAVICON_RATE_LIMIT = { maxAttempts: 120, windowSeconds: 60 };
+
+async function readBoundedFaviconBody(response) {
+	const contentLength = Number(response.headers.get('content-length'));
+	if (Number.isFinite(contentLength) && contentLength > MAX_FAVICON_BYTES) {
+		await response.body?.cancel?.().catch(() => {});
+		return null;
+	}
+	if (!response.body || typeof response.body.getReader !== 'function') {
+		const buf = await response.arrayBuffer();
+		return buf.byteLength <= MAX_FAVICON_BYTES ? buf : null;
+	}
+	const reader = response.body.getReader();
+	const chunks = [];
+	let total = 0;
+	while (true) {
+		const { done, value } = await reader.read();
+		if (done) {
+			break;
+		}
+		total += value.byteLength;
+		if (total > MAX_FAVICON_BYTES) {
+			await reader.cancel().catch(() => {});
+			return null;
+		}
+		chunks.push(value);
+	}
+	const merged = new Uint8Array(total);
+	let offset = 0;
+	for (const chunk of chunks) {
+		merged.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return merged.buffer;
+}
 
 /**
  * Favicon API 上游源配置
@@ -81,6 +119,14 @@ export async function handleFaviconProxy(request, env, domain) {
 		return createErrorResponse('无效域名', '请提供有效的域名', 400, request);
 	}
 
+	if (env?.SECRETS_KV && request) {
+		const clientIP = getClientIdentifier(request);
+		const rateLimitInfo = await checkRateLimit(scopedRateLimitKey('favicon', clientIP), env, FAVICON_RATE_LIMIT);
+		if (!rateLimitInfo.allowed) {
+			return createRateLimitResponse(rateLimitInfo, request);
+		}
+	}
+
 	// 尝试从多个源获取 favicon
 	let lastError = null;
 
@@ -103,34 +149,38 @@ export async function handleFaviconProxy(request, env, domain) {
 					},
 				});
 
-				clearTimeout(timeoutId);
-
 				// 检查响应状态与安全光栅图片 MIME（拒绝 SVG 以防同源 XSS）
 				const safeContentType = response.ok ? getSafeImageContentType(response.headers.get('content-type')) : null;
 				if (safeContentType) {
-					logger.info(`成功从 ${source.name} 获取 favicon`, { domain });
+					const faviconBody = await readBoundedFaviconBody(response);
+					if (faviconBody) {
+						logger.info(`成功从 ${source.name} 获取 favicon`, { domain });
 
-					// 克隆响应并添加缓存头与安全头
-					return new Response(response.body, {
-						status: response.status,
-						statusText: response.statusText,
-						headers: {
-							'Content-Type': safeContentType,
-							'Cache-Control': 'public, max-age=86400', // 缓存24小时
-							'Content-Security-Policy': "default-src 'none'; sandbox",
-							'X-Content-Type-Options': 'nosniff',
-							'X-Favicon-Source': source.name,
-							'Access-Control-Allow-Origin': '*',
-						},
-					});
+						// 克隆响应并添加缓存头与安全头
+						return new Response(faviconBody, {
+							status: response.status,
+							statusText: response.statusText,
+							headers: {
+								'Content-Type': safeContentType,
+								'Cache-Control': 'public, max-age=86400', // 缓存24小时
+								'Content-Security-Policy': "default-src 'none'; sandbox",
+								'X-Content-Type-Options': 'nosniff',
+								'X-Favicon-Source': source.name,
+								'Access-Control-Allow-Origin': '*',
+							},
+						});
+					}
+					lastError = new Error(`${source.name} 返回的图标超过大小限制`);
+					logger.warn(`${source.name} 图标超过大小限制`, { domain });
+					continue;
 				}
+
+				await response.body?.cancel?.().catch(() => {});
 
 				// 非图片响应或错误状态，尝试下一个源
 				lastError = new Error(`${source.name} 返回非成功状态: ${response.status}`);
 				logger.warn(`${source.name} 获取失败`, { domain, status: response.status });
 			} catch (fetchError) {
-				clearTimeout(timeoutId);
-
 				if (fetchError.name === 'AbortError') {
 					lastError = new Error(`${source.name} 请求超时`);
 					logger.warn(`${source.name} 请求超时`, { domain, timeout: source.timeout });
@@ -138,6 +188,8 @@ export async function handleFaviconProxy(request, env, domain) {
 					lastError = fetchError;
 					logger.warn(`${source.name} 请求失败`, { domain, error: fetchError.message });
 				}
+			} finally {
+				clearTimeout(timeoutId);
 			}
 		} catch (error) {
 			lastError = error;

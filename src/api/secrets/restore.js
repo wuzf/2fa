@@ -14,6 +14,13 @@ import {
 	parseBackupTimeFromKey,
 } from '../../utils/backup-format.js';
 import { createJsonResponse, createErrorResponse, createSuccessResponse } from '../../utils/response.js';
+import {
+	checkRateLimit,
+	createRateLimitResponse,
+	getClientIdentifier,
+	RATE_LIMIT_PRESETS,
+	scopedRateLimitKey,
+} from '../../utils/rateLimit.js';
 import { getSecurityHeaders } from '../../utils/security.js';
 import { getRequestLanguage } from '../../utils/i18n.js';
 import { ValidationError, NotFoundError, StorageError, CryptoError, errorToResponse, logError } from '../../utils/errors.js';
@@ -363,6 +370,14 @@ export async function handleExportBackup(request, env, backupKey) {
 	const logger = getLogger(env);
 
 	try {
+		if (env?.SECRETS_KV && request) {
+			const clientIP = getClientIdentifier(request);
+			const rateLimitInfo = await checkRateLimit(scopedRateLimitKey('backup-export', clientIP), env, RATE_LIMIT_PRESETS.sensitive);
+			if (!rateLimitInfo.allowed) {
+				return createRateLimitResponse(rateLimitInfo, request);
+			}
+		}
+
 		logger.info('📤 开始导出备份', { backupKey });
 
 		const url = new URL(request.url);
@@ -475,6 +490,13 @@ export async function handleRestoreBackup(request, env, ctx) {
 		}
 
 		const { backupKey, backupContent, metadata, preview: isPreview, source } = restoreSource;
+		if (!isPreview && env?.SECRETS_KV && request) {
+			const clientIP = getClientIdentifier(request);
+			const rateLimitInfo = await checkRateLimit(scopedRateLimitKey('backup-restore', clientIP), env, RATE_LIMIT_PRESETS.sensitive);
+			if (!rateLimitInfo.allowed) {
+				return createRateLimitResponse(rateLimitInfo, request);
+			}
+		}
 		// The entry checks are the same for KV backups and uploaded files: broken entries are
 		// skipped and make the backup partial, they never fail the decoding.
 		const decoded = await decodeBackupEntry(backupContent, env, {

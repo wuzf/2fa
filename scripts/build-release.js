@@ -75,7 +75,9 @@ async function buildRelease() {
 		console.log(`   压缩模式: ${shouldMinify ? '已启用' : '未启用'}`);
 
 		// 生成元数据文件
-		const metadataPath = outputPath.replace('.js', '.metadata.json');
+		const metadataPath = /\.c?m?js$/i.test(outputPath)
+			? outputPath.replace(/\.c?m?js$/i, '.metadata.json')
+			: `${outputPath}.metadata.json`;
 		const metadata = {
 			name: packageJson.name,
 			version: version,

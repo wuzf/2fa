@@ -52,28 +52,34 @@ export async function importWebOfflineCache(expectedOrigin) {
 	if (!tab) {
 		throw new ExtensionError('SOURCE_TAB_MISSING');
 	}
-	const [read] = await chrome.scripting.executeScript({
-		target: { tabId: tab.id, frameIds: [0] },
-		func: (origin) => {
-			if (globalThis.location.origin !== origin) {
-				return null;
-			}
-			const cache = localStorage.getItem('2fa-secrets-cache');
-			const clock = localStorage.getItem('2fa-clock-sync-v1');
-			return cache && cache.length <= 8 * 1024 * 1024 && (!clock || clock.length <= 16384) ? { cache, clock } : null;
-		},
-		args: [configuration.instanceOrigin],
-	});
+	let read;
+	try {
+		[read] = await chrome.scripting.executeScript({
+			target: { tabId: tab.id, frameIds: [0] },
+			func: (origin) => {
+				if (globalThis.location.origin !== origin) {
+					return null;
+				}
+				const cache = localStorage.getItem('2fa-secrets-cache');
+				const clock = localStorage.getItem('2fa-clock-sync-v1');
+				return cache && cache.length <= 4 * 1024 * 1024 && (!clock || clock.length <= 16384) ? { cache, clock } : null;
+			},
+			args: [configuration.instanceOrigin],
+		});
+	} catch {
+		throw new ExtensionError('SOURCE_TAB_MISSING');
+	}
 	const snapshot = parseOfflineSecretsCache(read?.result?.cache);
 	if (!snapshot || !read.documentId) {
 		throw new ExtensionError('OFFLINE_CACHE_MISSING');
 	}
 	try {
-		snapshot.clock = JSON.parse(read.result.clock || 'null');
+		const parsedClock = JSON.parse(read.result.clock || 'null');
+		snapshot.clock = parsedClock && typeof parsedClock === 'object' && !Array.isArray(parsedClock) ? parsedClock : null;
 	} catch {
 		snapshot.clock = null;
 	}
-	if (snapshot.clock && typeof snapshot.clock === 'object') {
+	if (snapshot.clock) {
 		// A webpage anchor comes from another execution context. Never let it claim
 		// this worker's monotonic origin; it stays unverified until an online sync.
 		delete snapshot.clock.monotonicOriginMs;
@@ -81,21 +87,31 @@ export async function importWebOfflineCache(expectedOrigin) {
 	let serviceIcons = {};
 	const iconDomains = collectServiceDomains(snapshot.data);
 	if (iconDomains.length) {
-		const [icons] = await chrome.scripting.executeScript({
-			target: { tabId: tab.id, documentIds: [read.documentId] },
-			func: readWebServiceIcons,
-			args: [configuration.instanceOrigin, iconDomains],
-		});
+		let icons;
+		try {
+			[icons] = await chrome.scripting.executeScript({
+				target: { tabId: tab.id, documentIds: [read.documentId] },
+				func: readWebServiceIcons,
+				args: [configuration.instanceOrigin, iconDomains],
+			});
+		} catch {
+			throw new ExtensionError('ACCOUNT_CHANGED');
+		}
 		if (icons?.documentId !== read.documentId) {
 			throw new ExtensionError('ACCOUNT_CHANGED');
 		}
 		serviceIcons = icons.result;
 	}
-	const [current] = await chrome.scripting.executeScript({
-		target: { tabId: tab.id, documentIds: [read.documentId] },
-		func: (origin, cache) => globalThis.location.origin === origin && localStorage.getItem('2fa-secrets-cache') === cache,
-		args: [configuration.instanceOrigin, read.result.cache],
-	});
+	let current;
+	try {
+		[current] = await chrome.scripting.executeScript({
+			target: { tabId: tab.id, documentIds: [read.documentId] },
+			func: (origin, cache) => globalThis.location.origin === origin && localStorage.getItem('2fa-secrets-cache') === cache,
+			args: [configuration.instanceOrigin, read.result.cache],
+		});
+	} catch {
+		throw new ExtensionError('ACCOUNT_CHANGED');
+	}
 	if (current?.documentId !== read.documentId || current.result !== true || !(await getSourceTab(tab.id, configuration.instanceOrigin))) {
 		throw new ExtensionError('ACCOUNT_CHANGED');
 	}

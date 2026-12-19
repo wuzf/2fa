@@ -252,6 +252,14 @@ export async function handleStartGoogleDriveOAuth(request, env) {
 }
 
 export async function handleGoogleDriveOAuthCallback(request, env) {
+	if (env?.SECRETS_KV && request) {
+		const clientIP = getClientIdentifier(request);
+		const rateLimitInfo = await checkRateLimit(scopedRateLimitKey('gdrive-oauth-callback', clientIP), env, RATE_LIMIT_PRESETS.sensitive);
+		if (!rateLimitInfo.allowed) {
+			return createRateLimitResponse(rateLimitInfo, request);
+		}
+	}
+
 	const renderResult = async (payload) =>
 		createOAuthPopupResponse(request, payload, isAppearanceSafeMode(request) ? null : await getPublicAppearance(env));
 	const logger = getLogger(env);

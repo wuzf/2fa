@@ -339,6 +339,8 @@ async function uploadOneDriveFile(fileName, fileContent, config, env, options = 
 	}
 }
 
+const inflightOneDriveTokenRefreshes = new Map();
+
 async function ensureOneDriveAccessToken(env, config) {
 	const expiresAt = Date.parse(config.accessTokenExpiresAt || '');
 	if (config.accessToken && Number.isFinite(expiresAt) && expiresAt - Date.now() > ACCESS_TOKEN_REFRESH_BUFFER_MS) {
@@ -353,20 +355,49 @@ async function ensureOneDriveAccessToken(env, config) {
 		throw new Error('OneDrive refresh token 不存在，请重新授权');
 	}
 
-	const refreshed = await refreshOneDriveToken(env, config.refreshToken);
-	await saveOneDriveSingleConfig(env, {
-		id: config.id,
-		authorized: true,
-		accessToken: refreshed.accessToken,
-		accessTokenExpiresAt: refreshed.accessTokenExpiresAt,
-		refreshToken: refreshed.refreshToken || config.refreshToken,
-	});
+	const cacheKey = config.id || config.refreshToken;
+	const existingRefresh = inflightOneDriveTokenRefreshes.get(cacheKey);
+	if (existingRefresh) {
+		return existingRefresh;
+	}
 
-	return {
-		accessToken: refreshed.accessToken,
-		refreshToken: refreshed.refreshToken || config.refreshToken,
-		accessTokenExpiresAt: refreshed.accessTokenExpiresAt,
-	};
+	const refreshPromise = (async () => {
+		const latestConfigs = await getOneDriveConfigs(env);
+		const latest = latestConfigs.find((item) => item.id === config.id) || config;
+		const latestExpiresAt = Date.parse(latest.accessTokenExpiresAt || '');
+		if (latest.accessToken && Number.isFinite(latestExpiresAt) && latestExpiresAt - Date.now() > ACCESS_TOKEN_REFRESH_BUFFER_MS) {
+			return {
+				accessToken: latest.accessToken,
+				refreshToken: latest.refreshToken,
+				accessTokenExpiresAt: latest.accessTokenExpiresAt,
+			};
+		}
+
+		const refreshToken = latest.refreshToken || config.refreshToken;
+		const refreshed = await refreshOneDriveToken(env, refreshToken);
+		await saveOneDriveSingleConfig(env, {
+			id: config.id,
+			authorized: true,
+			accessToken: refreshed.accessToken,
+			accessTokenExpiresAt: refreshed.accessTokenExpiresAt,
+			refreshToken: refreshed.refreshToken || refreshToken,
+		});
+
+		return {
+			accessToken: refreshed.accessToken,
+			refreshToken: refreshed.refreshToken || refreshToken,
+			accessTokenExpiresAt: refreshed.accessTokenExpiresAt,
+		};
+	})();
+
+	inflightOneDriveTokenRefreshes.set(cacheKey, refreshPromise);
+	try {
+		return await refreshPromise;
+	} finally {
+		if (inflightOneDriveTokenRefreshes.get(cacheKey) === refreshPromise) {
+			inflightOneDriveTokenRefreshes.delete(cacheKey);
+		}
+	}
 }
 
 async function ensureOneDriveFolder(env, accessToken, folderPath) {
@@ -378,6 +409,10 @@ async function ensureOneDriveFolder(env, accessToken, folderPath) {
 	const appRootData = await parseJsonResponse(appRootResponse);
 	if (!appRootResponse.ok) {
 		throw new Error(extractProviderError(appRootData, '获取 OneDrive 应用目录失败'));
+	}
+
+	if (typeof appRootData?.id !== 'string' || !appRootData.id) {
+		throw new Error('获取 OneDrive 应用目录失败');
 	}
 
 	let parentId = appRootData.id;
@@ -414,6 +449,9 @@ async function ensureOneDriveFolder(env, accessToken, folderPath) {
 			throw new Error(extractProviderError(createData, `创建 OneDrive 目录失败: ${segment}`));
 		}
 
+		if (typeof createData?.id !== 'string' || !createData.id) {
+			throw new Error(`创建 OneDrive 目录失败: ${segment}`);
+		}
 		parentId = createData.id;
 	}
 
@@ -474,7 +512,11 @@ async function exchangeOneDriveToken(env, params) {
 }
 
 function normalizeOneDriveTokenData(data) {
-	const expiresIn = Number(data.expires_in || 0);
+	if (typeof data?.access_token !== 'string' || !data.access_token.trim()) {
+		throw new Error('OneDrive token 交换失败');
+	}
+	const parsedExpiresIn = Number(data.expires_in);
+	const expiresIn = Number.isFinite(parsedExpiresIn) && parsedExpiresIn > 0 ? parsedExpiresIn : 0;
 	const expiresAt = new Date(Date.now() + Math.max(0, expiresIn - 60) * 1000).toISOString();
 
 	return {

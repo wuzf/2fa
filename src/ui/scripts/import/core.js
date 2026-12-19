@@ -208,19 +208,25 @@ export function getPreviewImportCode() {
               return;
             }
 
-            const pathParts = decodeURIComponent(url.pathname.substring(1)).split(':');
+            const decodeLabelPart = value => {
+              try { return decodeURIComponent(value); } catch { return value; }
+            };
+            const rawPath = url.pathname.substring(1);
+            const rawPathParts = rawPath.includes(':')
+              ? rawPath.split(':').map(decodeLabelPart)
+              : decodeLabelPart(rawPath).split(':');
             serviceName = issuer;
             account = '';
 
-            if (pathParts.length >= 2) {
-              serviceName = pathParts[0] || issuer;
-              account = pathParts.slice(1).join(':');
-            } else if (pathParts.length === 1) {
+            if (rawPathParts.length >= 2) {
+              serviceName = rawPathParts[0] || issuer;
+              account = rawPathParts.slice(1).join(':');
+            } else if (rawPathParts.length === 1) {
               if (issuer) {
                 serviceName = issuer;
-                account = pathParts[0];
+                account = rawPathParts[0];
               } else {
-                serviceName = pathParts[0];
+                serviceName = rawPathParts[0];
               }
             }
           }
@@ -626,6 +632,11 @@ export function getExecuteImportCode() {
 
           // 所有非 2xx 响应和网络异常走同一处错误出口，
           // 由 catch 统一附加 partial 进度元数据，避免在多处重复组装同样的 meta
+          if (response.status === 401 || response.status === 403) {
+            if (typeof handleUnauthorized === 'function') {
+              handleUnauthorized();
+            }
+          }
           let errorMessage;
           if (response.status === 429) {
             errorMessage = t('transferRateLimited');

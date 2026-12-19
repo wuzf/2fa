@@ -222,6 +222,7 @@ export function createAccountStore(options = {}) {
 		generations = new Map();
 		hidden = immutable({ count: 0, records: [] });
 		operations.clear();
+		writes.clear();
 		emit(settings.reason || 'session', [], removedIds);
 		return invalidatedGeneration;
 	}

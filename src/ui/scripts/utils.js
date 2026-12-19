@@ -502,7 +502,7 @@ export function getUtilsCode() {
       if (!str || typeof str !== 'string') return false;
 
       // 移除空格和转换为大写
-      const cleaned = str.replace(/\s/g, '').toUpperCase();
+      const cleaned = str.replace(/\\s/g, '').toUpperCase();
 
       // Base32字符集：A-Z, 2-7
       const base32Regex = /^[A-Z2-7]+=*$/;

@@ -839,7 +839,13 @@ export async function readOfflineStatus(instanceOrigin) {
 		return publicStatus(null);
 	}
 	try {
-		const snapshot = withActiveClock(copySnapshot(stored.snapshot), instanceOrigin);
+		let snapshot = withActiveClock(copySnapshot(stored.snapshot), instanceOrigin);
+		if (snapshot.clock && offlineClockState(snapshot.clock).status === 'unverified') {
+			const adopted = adoptVerifiedClock(snapshot.clock, await readClockVerification(), instanceOrigin, Date.now());
+			if (adopted) {
+				snapshot = { ...snapshot, clock: adopted };
+			}
+		}
 		const accounts = await listOfflineAccounts(snapshot, { withDiagnostics: false });
 		return publicStatus(snapshot, accounts.length);
 	} catch {

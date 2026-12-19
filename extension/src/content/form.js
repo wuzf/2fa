@@ -161,7 +161,7 @@ const CODE_REQUEST_BUTTON_SIGNAL =
 const BUTTON_ELEMENTS = 'button,[role="button"],input[type="submit" i],input[type="button" i]';
 const ACTION_ELEMENTS = 'a,button,[role="button"],[role="link"],input[type="submit" i],input[type="button" i]';
 const NON_CONTEXT_ELEMENTS = `${ACTION_ELEMENTS},script,style,noscript,template,svg,nav,footer,aside,details:not([open]),[role="tab"],[role="navigation"]`;
-const NON_HINT_ELEMENTS = `label,${NON_CONTEXT_ELEMENTS}`;
+const NON_HINT_ELEMENTS = NON_CONTEXT_ELEMENTS;
 const HINT_BOUNDARY = 'form,fieldset,[role="group"],[role="dialog"]';
 // A challenge card: an ancestor with its own heading, or a section landmark.
 const CARD_HEADINGS = 'h1,h2,h3,[role="heading"]';
@@ -1245,6 +1245,9 @@ function readChallengeHints(
 			}
 			if (isOtherField(node, input)) {
 				otherField = true;
+				return;
+			}
+			if (node.tagName === 'LABEL' && node.control) {
 				return;
 			}
 			if (node.matches(NON_HINT_ELEMENTS)) {

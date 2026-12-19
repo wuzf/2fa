@@ -15,6 +15,25 @@ import { createJsonResponse, createErrorResponse } from '../../utils/response.js
 import { getLogger } from '../../utils/logger.js';
 import { isAppearanceSafeMode } from '../../ui/publicAppearance.js';
 
+function createPublicOtpJsonResponse(payload, request) {
+	const response = createJsonResponse(payload, 200, request, {
+		'Cache-Control': 'no-store',
+		'Access-Control-Allow-Origin': '*',
+	});
+	response.headers.delete('Access-Control-Allow-Credentials');
+	return response;
+}
+
+function createPublicOtpErrorResponse(title, message, status, request) {
+	const response = createErrorResponse(title, message, status, request);
+	const wantsJson = request ? new URL(request.url).searchParams.get('format') === 'json' : false;
+	if (wantsJson) {
+		response.headers.set('Access-Control-Allow-Origin', '*');
+		response.headers.delete('Access-Control-Allow-Credentials');
+	}
+	return response;
+}
+
 /**
  * 处理生成OTP（支持高级参数）
  *
@@ -74,7 +93,7 @@ export async function handleGenerateOTP(secret, request = null, env = null) {
 
 	const validation = validateBase32(secret);
 	if (!validation.valid) {
-		return createErrorResponse(
+		return createPublicOtpErrorResponse(
 			'密钥格式错误',
 			`密钥"${secret}"不是有效的Base32格式。Base32密钥应只包含字母A-Z和数字2-7，且长度至少8位`,
 			400,
@@ -108,7 +127,7 @@ export async function handleGenerateOTP(secret, request = null, env = null) {
 			// 验证OTP参数
 			const otpValidation = validateOTPParams({ type, digits, period, algorithm, counter });
 			if (!otpValidation.valid) {
-				return createErrorResponse('OTP参数验证失败', otpValidation.error, 400, request);
+				return createPublicOtpErrorResponse('OTP参数验证失败', otpValidation.error, 400, request);
 			}
 		}
 
@@ -118,7 +137,7 @@ export async function handleGenerateOTP(secret, request = null, env = null) {
 
 		// 默认 JSON 保持单验证码结构；HOTP 只读取请求指定的计数器。
 		if (format === 'json' && (!preview || type === 'HOTP')) {
-			return createJsonResponse({ token: otp }, 200, request, { 'Cache-Control': 'no-store' });
+			return createPublicOtpJsonResponse({ token: otp }, request);
 		}
 
 		// 三个验证码固定使用同一时间基准，避免生成过程中跨周期导致错配。
@@ -128,9 +147,7 @@ export async function handleGenerateOTP(secret, request = null, env = null) {
 		const validUntil = type === 'TOTP' ? (Math.floor(loadTime / period) + 1) * period * 1000 : null;
 		const serverTime = Date.now();
 		if (format === 'json') {
-			return createJsonResponse({ token: otp, nextToken, followingToken, period, validUntil, serverTime }, 200, request, {
-				'Cache-Control': 'no-store',
-			});
+			return createPublicOtpJsonResponse({ token: otp, nextToken, followingToken, period, validUntil, serverTime }, request);
 		}
 
 		const remainingTime = type === 'TOTP' ? Math.max(0, (validUntil - serverTime) / 1000) : 0;

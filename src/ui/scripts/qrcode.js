@@ -16,6 +16,7 @@ export function getQRCodeCode() {
     let continuousScanCount = 0;
     let currentScannerErrorRenderer = null;
     let currentModalQRErrorRenderer = null;
+    let scanCameraSessionId = 0;
 
     // 切换连续扫描模式
     function toggleContinuousScan() {
@@ -232,6 +233,7 @@ export function getQRCodeCode() {
 
     // 启动二维码扫描器
     async function startQRScanner() {
+      const sessionId = ++scanCameraSessionId;
       const video = document.getElementById('scannerVideo');
       const status = document.getElementById('scannerStatus');
       const error = document.getElementById('scannerError');
@@ -355,6 +357,11 @@ export function getQRCodeCode() {
           throw new Error(t('transferCameraAccess'));
         }
 
+        if (sessionId !== scanCameraSessionId) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
+
         scanStream = stream;
         video.srcObject = scanStream;
 
@@ -380,6 +387,14 @@ export function getQRCodeCode() {
           };
         });
 
+        if (sessionId !== scanCameraSessionId) {
+          stream.getTracks().forEach(track => track.stop());
+          if (scanStream === stream) {
+            scanStream = null;
+          }
+          return;
+        }
+
         status.textContent = '';
         status.removeAttribute('data-i18n');
         status.style.display = 'none';
@@ -394,13 +409,14 @@ export function getQRCodeCode() {
 
         // 延迟开始扫描，确保视频稳定
         setTimeout(() => {
-          if (isScanning) {
+          if (isScanning && sessionId === scanCameraSessionId) {
             console.log('开始二维码扫描循环');
             scanForQRCode();
           }
         }, 500);
 
       } catch (err) {
+        if (sessionId !== scanCameraSessionId) return;
         console.error('启动摄像头失败:', err);
         console.error('错误详情:', {
           name: err.name,
@@ -452,6 +468,7 @@ export function getQRCodeCode() {
 
     // 停止二维码扫描器
     function stopQRScanner() {
+      scanCameraSessionId += 1;
       isScanning = false;
       if (scanInterval) {
         clearInterval(scanInterval);
@@ -570,18 +587,21 @@ export function getQRCodeCode() {
 
         // 解析 OTP Auth URL
         const url = new URL(qrCodeData);
-        const pathParts = url.pathname.substring(1).split(':');
         const params = new URLSearchParams(url.search);
 
         // 对URL编码的部分进行解码。A literal % in an already decoded value stays as is.
         const decodeLabel = value => {
           try { return decodeURIComponent(value); } catch { return value; }
         };
+        const rawPath = url.pathname.substring(1);
+        const pathParts = rawPath.includes(':')
+          ? rawPath.split(':').map(decodeLabel)
+          : decodeLabel(rawPath).split(':');
         // The server trims names and rejects blank ones, so a blank issuer
         // falls back to the label prefix and then to the account.
         const issuer = decodeLabel(params.get('issuer') || '').trim() ||
-          (pathParts.length > 1 ? decodeLabel(pathParts[0]).trim() : '');
-        const account = decodeLabel(pathParts.length > 1 ? pathParts[1] : pathParts[0]);
+          (pathParts.length > 1 ? pathParts[0].trim() : '');
+        const account = pathParts.length > 1 ? pathParts.slice(1).join(':') : pathParts[0];
         const secret = params.get('secret');
 
         // 解析类型和高级参数
@@ -610,10 +630,11 @@ export function getQRCodeCode() {
 
     // 直接保存扫描到的密钥（不显示编辑界面）
     async function directSaveFromQR(issuer, account, secret, options = {}) {
+      const cleanedSecret = String(secret || '').replace(/[\\s\\-+]/g, '').toUpperCase();
       const newSecret = {
         name: String(issuer || '').trim() || String(account || '').trim() || t('transferUnnamed'),
         account: account || '',
-        secret: secret.toUpperCase(),
+        secret: cleanedSecret,
         type: options.type || 'TOTP',
         digits: options.digits || 6,
         period: options.period || 30,
@@ -621,73 +642,99 @@ export function getQRCodeCode() {
         counter: options.counter || 0
       };
 
-      try {
-        showCenterToast('⏳', t('saving'));
+      const sessionGeneration = typeof getSecretSessionGeneration === 'function' ? getSecretSessionGeneration() : null;
+      const runSave = async () => {
+        if (sessionGeneration !== null && typeof isSecretSessionCurrent === 'function' && !isSecretSessionCurrent(sessionGeneration)) {
+          return;
+        }
+        try {
+          showCenterToast('⏳', t('saving'));
 
-        const response = await authenticatedFetch('/api/secrets', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(newSecret)
-        });
+          const response = await authenticatedFetch('/api/secrets', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(newSecret)
+          });
 
-        if (response.ok) {
-          const result = await response.json();
-          if (result && result.queued && result.offline) {
-            // 离线时只进入本机队列，联网后才真正添加
-            showCenterToast('📥', t('coreQueued'));
-          } else {
-            console.log('密钥保存成功:', result);
-            showCenterToast('✅', t('transferKeyAdded') + newSecret.name);
+          if (sessionGeneration !== null && typeof isSecretSessionCurrent === 'function' && !isSecretSessionCurrent(sessionGeneration)) {
+            return;
           }
-          // 刷新密钥列表
-          loadSecrets();
 
-          // 连续扫描模式处理
-          if (continuousScanMode) {
-            // 更新计数
-            updateScanCount();
-            // 继续扫描（延迟一下让用户看到提示）
-            setTimeout(() => {
-              if (isScanning && continuousScanMode) {
-                console.log('连续扫描模式：继续扫描下一个二维码');
-                scanForQRCode();
-              }
-            }, 800);
-          } else {
-            // 非连续模式，关闭扫描器
+          if (response.status === 401 || response.status === 403) {
             hideQRScanner();
-          }
-        } else {
-          const errorText = await response.text();
-          console.error('保存密钥失败:', response.status, errorText);
-          // 解析错误信息，只显示简短提示
-          let errorMsg = t('transferSaveFailed');
-          try {
-            const errorJson = JSON.parse(errorText);
-            if (response.status === 409) {
-              errorMsg = t('transferDuplicate', { name: newSecret.name });
-            } else {
-              errorMsg = errorJson.error || errorJson.message || errorText;
+            if (typeof handleUnauthorized === 'function') {
+              handleUnauthorized(sessionGeneration);
             }
-          } catch (e) {
-            errorMsg = errorText;
+            return;
           }
-          showCenterToast('❌', errorMsg);
-          // 失败时也继续扫描（如果是连续模式）
+
+          if (response.ok) {
+            const result = await response.json();
+            if (sessionGeneration !== null && typeof isSecretSessionCurrent === 'function' && !isSecretSessionCurrent(sessionGeneration)) {
+              return;
+            }
+            if (result && result.queued && result.offline) {
+              // 离线时只进入本机队列，联网后才真正添加
+              showCenterToast('📥', t('coreQueued'));
+            } else {
+              console.log('密钥保存成功:', result);
+              showCenterToast('✅', t('transferKeyAdded') + newSecret.name);
+            }
+            // 刷新密钥列表
+            loadSecrets();
+
+            // 连续扫描模式处理
+            if (continuousScanMode) {
+              // 更新计数
+              updateScanCount();
+              // 继续扫描（延迟一下让用户看到提示）
+              setTimeout(() => {
+                if (isScanning && continuousScanMode) {
+                  console.log('连续扫描模式：继续扫描下一个二维码');
+                  scanForQRCode();
+                }
+              }, 800);
+            } else {
+              // 非连续模式，关闭扫描器
+              hideQRScanner();
+            }
+          } else {
+            const errorText = await response.text();
+            console.error('保存密钥失败:', response.status, errorText);
+            // 解析错误信息，只显示简短提示
+            let errorMsg = t('transferSaveFailed');
+            try {
+              const errorJson = JSON.parse(errorText);
+              if (response.status === 409) {
+                errorMsg = t('transferDuplicate', { name: newSecret.name });
+              } else {
+                errorMsg = errorJson.error || errorJson.message || errorText;
+              }
+            } catch (e) {
+              errorMsg = errorText;
+            }
+            showCenterToast('❌', errorMsg);
+            // 失败时也继续扫描（如果是连续模式）
+            if (continuousScanMode && isScanning) {
+              setTimeout(() => scanForQRCode(), 1000);
+            }
+          }
+        } catch (error) {
+          console.error('保存密钥出错:', error);
+          showCenterToast('❌', t('transferSaveError') + localizeQRCodeMessage(error.message));
+          // 出错时也继续扫描（如果是连续模式）
           if (continuousScanMode && isScanning) {
             setTimeout(() => scanForQRCode(), 1000);
           }
         }
-      } catch (error) {
-        console.error('保存密钥出错:', error);
-        showCenterToast('❌', t('transferSaveError') + localizeQRCodeMessage(error.message));
-        // 出错时也继续扫描（如果是连续模式）
-        if (continuousScanMode && isScanning) {
-          setTimeout(() => scanForQRCode(), 1000);
-        }
+      };
+
+      if (typeof queueSecretWrite === 'function') {
+        return queueSecretWrite(runSave);
       }
+      return runSave();
     }
 
     // ========== 通用：从 <img> 解码二维码（双通道分辨率回退）==========

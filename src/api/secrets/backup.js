@@ -360,23 +360,68 @@ async function listBackupEntriesFromLegacyKvCursor(env, options = {}) {
 	};
 }
 
+const BACKUP_BULK_GET_SIZE = 100;
+
+async function readBackupKeysBulk(env, keys) {
+	const results = new Map();
+	let bulkSupported = true;
+	for (let offset = 0; offset < keys.length; offset += BACKUP_BULK_GET_SIZE) {
+		const batch = keys.slice(offset, offset + BACKUP_BULK_GET_SIZE);
+		if (bulkSupported && batch.length > 1) {
+			try {
+				const bulkResult = await env.SECRETS_KV.get(batch, 'text');
+				if (bulkResult instanceof Map) {
+					for (const key of batch) {
+						results.set(key, bulkResult.get(key) ?? null);
+					}
+					continue;
+				}
+				bulkSupported = false;
+			} catch {
+				bulkSupported = false;
+			}
+		}
+		const singleResults = await Promise.all(batch.map((key) => env.SECRETS_KV.get(key, 'text')));
+		batch.forEach((key, index) => {
+			results.set(key, singleResults[index] ?? null);
+		});
+	}
+	return results;
+}
+
 async function findMissingIndexedBackupKeys(env, indexEntries = [], options = {}) {
 	const maxChecks =
 		Number.isInteger(options.maxChecks) && options.maxChecks > 0 ? Math.min(indexEntries.length, options.maxChecks) : indexEntries.length;
 	const entriesToCheck = indexEntries.slice(0, maxChecks);
-	const existenceChecks = await Promise.all(
-		entriesToCheck.map(async (indexEntry) => {
-			const backupKey = indexEntry.metadata?.backupKey || getBackupKeyFromIndexKey(indexEntry.name);
-			if (!isValidBackupKey(backupKey)) {
-				return backupKey || indexEntry.name;
+	const missingKeys = [];
+	const validKeys = [];
+
+	for (const indexEntry of entriesToCheck) {
+		const backupKey = indexEntry.metadata?.backupKey || getBackupKeyFromIndexKey(indexEntry.name);
+		if (!isValidBackupKey(backupKey)) {
+			missingKeys.push(backupKey || indexEntry.name);
+		} else {
+			validKeys.push(backupKey);
+		}
+	}
+
+	const fetchedContents = options.collectContents ? new Map() : null;
+	if (validKeys.length > 0) {
+		const values = await readBackupKeysBulk(env, validKeys);
+		for (const backupKey of validKeys) {
+			const content = values.get(backupKey);
+			if (!content) {
+				missingKeys.push(backupKey);
+			} else if (fetchedContents) {
+				fetchedContents.set(backupKey, content);
 			}
+		}
+	}
 
-			const backupContent = await env.SECRETS_KV.get(backupKey, 'text');
-			return backupContent ? null : backupKey;
-		}),
-	);
-
-	return existenceChecks.filter(Boolean);
+	if (options.collectContents) {
+		return { missingKeys, fetchedContents };
+	}
+	return missingKeys;
 }
 
 /**
@@ -418,6 +463,7 @@ export async function handleGetBackups(request, env, ctx) {
 		let hasMore;
 		let nextCursor;
 		let usedKeyListing = false;
+		let prefetchedBackupContents = null;
 
 		const scheduleIndexRebuild = () => {
 			if (ctx?.waitUntil) {
@@ -440,7 +486,12 @@ export async function handleGetBackups(request, env, ctx) {
 				backupIndexEntries = await listAllBackupIndexEntries(env);
 				hasMore = false;
 				nextCursor = null;
-				const missingIndexedBackupKeys = backupIndexEntries.length > 0 ? await findMissingIndexedBackupKeys(env, backupIndexEntries) : [];
+				const existenceResult =
+					backupIndexEntries.length > 0
+						? await findMissingIndexedBackupKeys(env, backupIndexEntries, { collectContents: includeDetails })
+						: { missingKeys: [], fetchedContents: null };
+				const missingIndexedBackupKeys = Array.isArray(existenceResult) ? existenceResult : existenceResult.missingKeys;
+				prefetchedBackupContents = Array.isArray(existenceResult) ? null : existenceResult.fetchedContents;
 
 				if ((stateCount !== null && backupIndexEntries.length !== stateCount) || missingIndexedBackupKeys.length > 0) {
 					const keyListing = listBackupEntriesFromLoadedKeys(
@@ -483,7 +534,12 @@ export async function handleGetBackups(request, env, ctx) {
 					(expectedPageSize !== null && backupIndexEntries.length < expectedPageSize) ||
 					(expectedPageSize === null && backupIndexEntries.length === 0 && stateCount !== 0);
 				const indexLooksOverflowed = remainingCountFromState !== null && backupIndexEntries.length > remainingCountFromState;
-				const missingIndexedBackupKeys = backupIndexEntries.length > 0 ? await findMissingIndexedBackupKeys(env, backupIndexEntries) : [];
+				const existenceResult =
+					backupIndexEntries.length > 0
+						? await findMissingIndexedBackupKeys(env, backupIndexEntries, { collectContents: includeDetails })
+						: { missingKeys: [], fetchedContents: null };
+				const missingIndexedBackupKeys = Array.isArray(existenceResult) ? existenceResult : existenceResult.missingKeys;
+				prefetchedBackupContents = Array.isArray(existenceResult) ? null : existenceResult.fetchedContents;
 				const indexContainsMissingBackups = missingIndexedBackupKeys.length > 0;
 				const indexPageDisagreesWithState = indexLooksIncomplete || indexLooksOverflowed || indexContainsMissingBackups;
 
@@ -551,7 +607,9 @@ export async function handleGetBackups(request, env, ctx) {
 
 						let backupContent = null;
 						if (metadataCount === null || metadataEncrypted === null || !hasStoredSkippedInvalidCount) {
-							backupContent = await env.SECRETS_KV.get(backupKey, 'text');
+							backupContent = prefetchedBackupContents?.has(backupKey)
+								? prefetchedBackupContents.get(backupKey)
+								: await env.SECRETS_KV.get(backupKey, 'text');
 							encrypted = metadataEncrypted ?? Boolean(backupContent && backupContent.startsWith('v1:'));
 							size = backupContent?.length || size || 0;
 						}

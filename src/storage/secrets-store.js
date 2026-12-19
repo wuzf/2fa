@@ -40,6 +40,7 @@ export const SECRETS_STORE_OPERATION_HEADER = 'X-2FA-Store-Operation';
 const SECRETS_STORE_NAME = 'secrets';
 const INTERNAL_URL = 'https://secrets-store.internal/';
 const SETTINGS_SAVE_INTERVAL = 1100;
+const MAX_STORE_BODY_BYTES = 25 * 1024 * 1024;
 
 /** Keys whose reads must see every earlier write: secrets, HOTP counters and settings. */
 export function isSecretsStoreKey(key) {
@@ -66,6 +67,15 @@ const OPERATIONS = {
 	'secrets.snapshot': { readOnly: true, run: async (_request, env) => Response.json(await getAllSecrets(env)) },
 	'counters.cleanup': {
 		run: async (_request, env) => Response.json({ deleted: await deleteInactiveHOTPCounterStates(env, await getAllSecrets(env)) }),
+	},
+	'settings.initLanguage': {
+		run: async (request, env) => {
+			const { language } = await request.json();
+			const settings = await getSettings(env, { omitUnsetLanguage: true });
+			settings.language = language;
+			await env.SECRETS_KV.put(KV_SETTINGS_KEY, JSON.stringify(settings));
+			return Response.json({ success: true });
+		},
 	},
 };
 
@@ -125,8 +135,13 @@ export class SecretsStore {
 		}
 		const headers = new Headers(request.headers);
 		headers.delete(SECRETS_STORE_OPERATION_HEADER);
-		const body = request.method === 'GET' || request.method === 'HEAD' ? null : await request.arrayBuffer();
-		const forwarded = new Request(request.url, { method: request.method, headers, body });
+		const body = request.method === 'GET' || request.method === 'HEAD' ? null : request.body;
+		const forwarded = new Request(request.url, {
+			method: request.method,
+			headers,
+			body,
+			...(body ? { duplex: 'half' } : {}),
+		});
 		const run = () =>
 			this.enqueue(async () => {
 				try {
@@ -182,6 +197,52 @@ function getStoreStub(env) {
 	return namespace.get(namespace.idFromName(SECRETS_STORE_NAME));
 }
 
+async function readBoundedStoreBody(request) {
+	if (request.method === 'GET' || request.method === 'HEAD') {
+		return { body: null, tooLarge: false };
+	}
+	const contentLengthHeader = request.headers?.get?.('content-length');
+	if (contentLengthHeader !== null && contentLengthHeader !== undefined) {
+		const declared = Number(contentLengthHeader);
+		if (Number.isFinite(declared) && declared > MAX_STORE_BODY_BYTES) {
+			return { body: null, tooLarge: true };
+		}
+	}
+	if (request.body && typeof request.body.getReader === 'function') {
+		const reader = request.body.getReader();
+		const chunks = [];
+		let totalBytes = 0;
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) {
+				break;
+			}
+			totalBytes += value.byteLength;
+			if (totalBytes > MAX_STORE_BODY_BYTES) {
+				try {
+					await reader.cancel();
+				} catch {
+					// ignore cancel failure
+				}
+				return { body: null, tooLarge: true };
+			}
+			chunks.push(value);
+		}
+		const merged = new Uint8Array(totalBytes);
+		let offset = 0;
+		for (const chunk of chunks) {
+			merged.set(chunk, offset);
+			offset += chunk.byteLength;
+		}
+		return { body: merged.buffer, tooLarge: false };
+	}
+	const buffer = await request.arrayBuffer();
+	if (buffer.byteLength > MAX_STORE_BODY_BYTES) {
+		return { body: null, tooLarge: true };
+	}
+	return { body: buffer, tooLarge: false };
+}
+
 /**
  * Run a secrets operation for a request that has already passed authentication.
  *
@@ -200,7 +261,10 @@ export async function runSecretsOperation(name, request, env, ctx) {
 		return runLocally(operation, request, env, ctx);
 	}
 
-	const body = request.method === 'GET' || request.method === 'HEAD' ? null : await request.arrayBuffer();
+	const { body, tooLarge } = await readBoundedStoreBody(request);
+	if (tooLarge) {
+		return createErrorResponse('恢复请求过大', '备份文件过大', 413, request);
+	}
 	const createRequest = (extraHeaders = {}) => {
 		const headers = new Headers(request.headers);
 		headers.delete(THEME_OPERATION_HEADER);
@@ -240,6 +304,29 @@ export async function readSettingsSnapshot(env) {
 		return getSettings(env);
 	}
 	return fetchInternal(env, 'settings.get');
+}
+
+/** Persist the language chosen during first-time setup through the store when bound. */
+export async function saveSetupLanguageSettings(env, language) {
+	if (!env.SECRETS_STORE) {
+		const settings = await getSettings(env, { omitUnsetLanguage: true });
+		settings.language = language;
+		await env.SECRETS_KV.put(KV_SETTINGS_KEY, JSON.stringify(settings));
+		return;
+	}
+	const response = await getStoreStub(env).fetch(
+		new Request(INTERNAL_URL, {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				[SECRETS_STORE_OPERATION_HEADER]: 'settings.initLanguage',
+			},
+			body: JSON.stringify({ language }),
+		}),
+	);
+	if (!response.ok) {
+		throw new Error(`HTTP ${response.status}`);
+	}
 }
 
 /**

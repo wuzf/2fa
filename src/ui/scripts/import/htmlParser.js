@@ -160,6 +160,8 @@ export function getHTMLParserCode() {
                 label = encodeURIComponent(issuer) + ':' + encodeURIComponent(account);
               } else if (issuer) {
                 label = encodeURIComponent(issuer);
+              } else if (account) {
+                label = encodeURIComponent(account);
               } else {
                 label = 'Unknown';
               }

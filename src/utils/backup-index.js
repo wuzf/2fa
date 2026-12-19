@@ -293,7 +293,9 @@ async function ensureBackupIndexesInternal(env, options = {}) {
 
 	// 强制重建前先清除索引状态，防止中途失败时残留 version=2 导致后续跳过重建
 	if (state) {
-		await env.SECRETS_KV.delete(BACKUP_INDEX_STATE_KEY);
+		await runBackupIndexStateMutation(env, async () => {
+			await env.SECRETS_KV.delete(BACKUP_INDEX_STATE_KEY);
+		});
 	}
 
 	const existingIndexEntries = await listAllBackupIndexEntries(env);
@@ -315,10 +317,12 @@ async function ensureBackupIndexesInternal(env, options = {}) {
 		await Promise.all(staleIndexEntries.map((entry) => env.SECRETS_KV.delete(entry.name)));
 	}
 
-	await writeBackupIndexState(env, {
-		version: BACKUP_INDEX_VERSION,
-		indexedAt: new Date().toISOString(),
-		count: backupKeys.length,
+	await runBackupIndexStateMutation(env, async () => {
+		await writeBackupIndexState(env, {
+			version: BACKUP_INDEX_VERSION,
+			indexedAt: new Date().toISOString(),
+			count: backupKeys.length,
+		});
 	});
 }
 

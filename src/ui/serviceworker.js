@@ -892,7 +892,7 @@ self.addEventListener('sync', event => {
   if (event.tag === 'sync-operations') {
     event.waitUntil(syncPendingOperations().then(result => {
       // Background Sync 以 Promise 拒绝判断是否需要稍后重试。
-      if (result && result.deferredCount > 0) {
+      if (!result || result.deferredCount > 0 || result.retryableCount > 0) {
         throw new Error('网络不可用，离线操作等待重试');
       }
     }));
@@ -1021,6 +1021,7 @@ async function replayPendingOperations() {
     let successCount = 0;
     let failCount = 0;
     let deferredCount = 0;
+    let retryableCount = 0;
     let authRequired = false;
 
     for (const operation of operations) {
@@ -1117,6 +1118,7 @@ async function replayPendingOperations() {
               failureMessage
             });
             failCount++;
+            retryableCount++;
             console.warn('[SW] 操作同步失败，将重试:', operation.id, \`(\${newRetryCount}/5)\`);
           }
         }
@@ -1146,6 +1148,7 @@ async function replayPendingOperations() {
             lastError: error.message
           });
           failCount++;
+          retryableCount++;
         }
       }
     }
@@ -1158,6 +1161,7 @@ async function replayPendingOperations() {
       successCount,
       failCount,
       deferredCount,
+      retryableCount,
       authRequired,
       totalCount: operations.length
     };

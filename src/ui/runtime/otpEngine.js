@@ -62,17 +62,26 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 		// 检查缓存
 		getCachedResult(cacheKey) {
 			const cached = this.cache.get(cacheKey);
-			if (cached && cacheNow() - cached.timestamp < this.cacheTimeout) {
-				return cached.value;
+			if (cached) {
+				if (cacheNow() - cached.timestamp < this.cacheTimeout) {
+					return cached.value;
+				}
+				this.cache.delete(cacheKey);
 			}
 			return null;
 		}
 
 		// 设置缓存
 		setCachedResult(cacheKey, value) {
+			const now = cacheNow();
+			for (const [key, entry] of this.cache) {
+				if (now - entry.timestamp >= this.cacheTimeout) {
+					this.cache.delete(key);
+				}
+			}
 			this.cache.set(cacheKey, {
 				value,
-				timestamp: cacheNow(),
+				timestamp: now,
 			});
 		}
 
@@ -734,6 +743,9 @@ export function createOtpEngine({ accounts, clock, calculator, timers = {}, diag
 				cancel(request, 'account-changed');
 			}
 		}
+		if (changes.length > 0 || accounts.getState().blocked) {
+			calculator.clearCache();
+		}
 		notify(changes, change.reason || 'accounts-changed');
 		if (!demandedIds().length) {
 			if (timer !== null) {
@@ -881,6 +893,7 @@ export function createOtpEngine({ accounts, clock, calculator, timers = {}, diag
 		requests.clear();
 		committed.clear();
 		retries.clear();
+		calculator.clearCache();
 		listeners.clear();
 	}
 	return Object.freeze({

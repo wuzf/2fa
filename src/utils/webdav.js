@@ -371,7 +371,7 @@ export async function testWebDAVConnection(config) {
 	const path = config.path || '/';
 	const cleanPath = path === '/' ? '' : path.replace(/\/+$/, '');
 	const encodedPath = _encodePathSegments(cleanPath);
-	const targetUrl = encodedPath ? `${baseUrl}/${encodedPath}` : `${baseUrl}/`;
+	const targetUrl = encodedPath ? `${baseUrl}/${encodedPath}/` : `${baseUrl}/`;
 	const authHeader = 'Basic ' + _encodeBasicAuth(config.username, config.password);
 
 	const methods = [
@@ -591,7 +591,7 @@ async function _ensureDirectory(baseUrl, path, authHeader, logger, signal) {
 		try {
 			const response = await fetch(dirUrl, {
 				method: 'MKCOL',
-				redirect: 'error',
+				redirect: 'manual',
 				headers: { Authorization: authHeader, 'User-Agent': WEBDAV_USER_AGENT },
 				signal,
 			});

@@ -969,6 +969,22 @@ export function getGoogleMigrationCode() {
             continue;
           }
 
+          if (response.status === 401 || response.status === 403) {
+            if (typeof handleUnauthorized === 'function') {
+              handleUnauthorized();
+            }
+            throw createGoogleMigrationImportError(t('transferBatchFailed', { index: (chunkIndex + 1), count: chunks.length, error: await readGoogleMigrationImportErrorMessage(response) }), {
+              partialSuccessCount: successCount,
+              partialFailCount: failCount,
+              partialQueuedCount: queuedCount,
+              processedItems: successCount + failCount + queuedCount,
+              results: results.slice(),
+              chunkIndex: chunkIndex + 1,
+              chunkCount: chunks.length,
+              authExpired: true
+            });
+          }
+
           if (response.status === 429) {
             throw createGoogleMigrationImportError(t('transferRateLimited'), {
               partialSuccessCount: successCount,
@@ -1160,7 +1176,7 @@ export function getGoogleMigrationCode() {
           } else {
             showCenterToast('❌', t('transferMigrationInterrupted', { remaining: remainingSecrets.length, error: error.message }));
           }
-          if (canContinue) showGoogleMigrationPreview(remainingSecrets);
+          if (canContinue && !error?.authExpired) showGoogleMigrationPreview(remainingSecrets);
         } else if (aggregateSuccess > 0 || aggregateFail > 0) {
           // 没有剩余可续传、但本轮或之前已有实际处理结果：汇总展示，清空续传状态
           if (ownsPendingState()) {
@@ -1180,7 +1196,7 @@ export function getGoogleMigrationCode() {
           // 首轮未产生任何结果就失败：重新打开预览，让用户整批重试
           // （showGoogleMigrationPreview 会把 selectedSecrets 写回 window.pendingMigrationSecrets）
           showCenterToast('❌', t('transferImportFailed') + error.message);
-          if (ownsPendingState()) showGoogleMigrationPreview(selectedSecrets);
+          if (ownsPendingState() && !error?.authExpired) showGoogleMigrationPreview(selectedSecrets);
         }
       } finally {
         googleMigrationImportInProgress = false;
