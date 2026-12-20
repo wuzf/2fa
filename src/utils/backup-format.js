@@ -1297,10 +1297,18 @@ function getSecretStructureErrors(secret) {
 function getOtpParameterErrors(secret) {
 	const errors = [];
 	const type = secret.type;
-	if (type !== 'TOTP' && type !== 'HOTP') {
-		errors.push('不支持的OTP类型，仅支持TOTP或HOTP');
+	const isSteam = type === 'STEAM';
+	if (type !== 'TOTP' && type !== 'HOTP' && !isSteam) {
+		errors.push('不支持的OTP类型，仅支持TOTP、HOTP或STEAM');
 	}
-	if (secret.digits !== 6 && secret.digits !== 8) {
+	if (isSteam) {
+		if (secret.digits !== 5) {
+			errors.push('Steam 验证码固定为5位字符');
+		}
+		if (secret.algorithm !== 'SHA1') {
+			errors.push('Steam 验证码固定使用SHA1算法');
+		}
+	} else if (secret.digits !== 6 && secret.digits !== 8) {
 		errors.push('验证码位数仅支持6位或8位');
 	}
 	if (!['SHA1', 'SHA256', 'SHA512'].includes(secret.algorithm)) {

@@ -417,6 +417,7 @@ function getHTMLBody(appearance = null) {
                 <select id="secretType" onchange="updateAdvancedOptionsForType()">
                   <option value="TOTP" selected data-i18n="secretTypeTotp">TOTP (时间基准)</option>
                   <option value="HOTP" data-i18n="secretTypeHotp">HOTP (计数器基准)</option>
+                  <option value="STEAM" data-i18n="secretTypeSteam">Steam Guard (5位字符)</option>
                 </select>
               </div>
               
@@ -479,7 +480,7 @@ function getHTMLBody(appearance = null) {
       </div>
 
       <!-- 隐藏的文件输入 -->
-      <input type="file" id="importFileInput" accept=".txt,.csv,.json,.html,.htm,.2fas,.xml,.authpro,.encrypt" style="display: none;" onchange="handleImportFile(event)">
+      <input type="file" id="importFileInput" accept=".txt,.csv,.json,.html,.htm,.2fas,.xml,.authpro,.encrypt,.mafile,.mafiles,.mpo" style="display: none;" onchange="handleImportFile(event)">
 
       <!-- 智能输入区：文本框支持粘贴和拖拽 -->
       <div class="smart-import-zone" id="smartImportZone">

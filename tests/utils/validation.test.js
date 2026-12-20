@@ -348,6 +348,32 @@ describe('Validation Utils', () => {
       });
       expect(result.valid).toBe(true);
     });
+
+    it('应该接受固定为5位、30秒、SHA1 的 Steam 参数', () => {
+      const result = validateOTPParams({ type: 'STEAM', digits: 5, period: 30, algorithm: 'SHA1' });
+      expect(result.valid).toBe(true);
+    });
+
+    it('应该拒绝不符合 Steam 固定参数的配置', () => {
+      expect(validateOTPParams({ type: 'STEAM', digits: 6, period: 30 }).error).toContain('固定为5位');
+      expect(validateOTPParams({ type: 'STEAM', digits: 5, period: 60 }).error).toContain('固定为30秒');
+      expect(validateOTPParams({ type: 'STEAM', digits: 5, period: 30, algorithm: 'SHA256' }).error).toContain('SHA1');
+    });
+  });
+
+  describe('addSecretSchema STEAM', () => {
+    it('应该将省略的位数默认成5位', () => {
+      const result = addSecretSchema.validate({ name: 'Steam', secret: 'JBSWY3DPEHPK3PXP', type: 'STEAM' });
+      expect(result.valid).toBe(true);
+      expect(result.data.type).toBe('STEAM');
+      expect(result.data.digits).toBe(5);
+    });
+
+    it('应该拒绝位数不是5的 Steam 记录', () => {
+      const result = addSecretSchema.validate({ name: 'Steam', secret: 'JBSWY3DPEHPK3PXP', type: 'STEAM', digits: 6 });
+      expect(result.valid).toBe(false);
+      expect(result.errors.join()).toContain('固定为5位');
+    });
   });
 
   describe('required service names at API write boundaries', () => {

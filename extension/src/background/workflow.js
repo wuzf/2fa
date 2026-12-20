@@ -329,6 +329,6 @@ export async function copyAccountCodes({ nonce, accounts: rawAccounts, includeNe
 		if (result.error) {
 			return { id: result.id, error: { code: result.error.code, message: result.error.message, messageKey: result.error.messageKey } };
 		}
-		return { id: result.id, ...validateGeneratedCode(result, accounts[index].digits, timing, includeNext) };
+		return { id: result.id, ...validateGeneratedCode(result, accounts[index], timing, includeNext) };
 	});
 }

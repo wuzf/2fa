@@ -10,7 +10,7 @@ const REVIEWED = [
 	['id', 'TOTP periods must be 30, 60, or 120 seconds', 'Periode TOTP harus 30, 60, atau 120 detik'],
 	['tr', 'TOTP periods must be 30, 60, or 120 seconds', 'TOTP süresi 30, 60 veya 120 saniye olmalıdır'],
 	['th', 'TOTP periods must be 30, 60, or 120 seconds', 'ระยะเวลาของ TOTP ต้องเป็น 30, 60 หรือ 120 วินาที'],
-	['ja', 'Unsupported OTP type. Use TOTP or HOTP.', 'サポートされていない OTP タイプです。TOTP または HOTP を使用してください。'],
+	['ja', 'Unsupported OTP type. Use TOTP, HOTP, or STEAM.', 'サポートされていない OTP タイプです。TOTP、HOTP、または STEAM を使用してください。'],
 ];
 
 describe('reviewed validation message translations', () => {

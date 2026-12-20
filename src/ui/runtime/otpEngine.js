@@ -1,5 +1,19 @@
 /** The existing OTP algorithm, shared by browser and no-DOM hosts. */
 export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = () => Date.now(), diagnostics = console }) {
+	const STEAM_ALPHABET = '23456789BCDFGHJKMNPQRTVWXY';
+	const STEAM_DIGITS = 5;
+
+	// Steam Guard 使用 RFC 4226 动态截断结果，再映射到 5 位字符表
+	function encodeSteamCode(binary) {
+		let value = binary;
+		let code = '';
+		for (let i = 0; i < STEAM_DIGITS; i++) {
+			code += STEAM_ALPHABET[value % STEAM_ALPHABET.length];
+			value = Math.floor(value / STEAM_ALPHABET.length);
+		}
+		return code;
+	}
+
 	class OTPCalculator {
 		constructor() {
 			this.cache = new Map(); // 缓存计算结果
@@ -82,9 +96,11 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 
 		// 计算当前OTP
 		async calculateCurrentOTP(secret) {
+			const isSteam = String(secret.type || 'TOTP').toUpperCase() === 'STEAM';
 			const options = {
-				digits: secret.digits || 6,
-				algorithm: secret.algorithm || 'SHA1',
+				digits: isSteam ? STEAM_DIGITS : secret.digits || 6,
+				algorithm: isSteam ? 'SHA1' : secret.algorithm || 'SHA1',
+				type: isSteam ? 'STEAM' : String(secret.type || 'TOTP').toUpperCase(),
 			};
 
 			try {
@@ -107,9 +123,11 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 
 		// 计算下一个OTP
 		async calculateNextOTP(secret) {
+			const isSteam = String(secret.type || 'TOTP').toUpperCase() === 'STEAM';
 			const options = {
-				digits: secret.digits || 6,
-				algorithm: secret.algorithm || 'SHA1',
+				digits: isSteam ? STEAM_DIGITS : secret.digits || 6,
+				algorithm: isSteam ? 'SHA1' : secret.algorithm || 'SHA1',
+				type: isSteam ? 'STEAM' : String(secret.type || 'TOTP').toUpperCase(),
 			};
 
 			try {
@@ -164,6 +182,9 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 							((hmac[offset + 1] & 0xff) << 16) |
 							((hmac[offset + 2] & 0xff) << 8) |
 							(hmac[offset + 3] & 0xff);
+						if (String(options.type || '').toUpperCase() === 'STEAM') {
+							return encodeSteamCode(binary);
+						}
 						const modulus = Math.pow(10, options.digits || 6);
 						const otp = binary % modulus;
 						return otp.toString().padStart(options.digits || 6, '0');
@@ -193,6 +214,9 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 				const offset = hmac[hmac.length - 1] & 0x0f;
 				const binary =
 					((hmac[offset] & 0x7f) << 24) | ((hmac[offset + 1] & 0xff) << 16) | ((hmac[offset + 2] & 0xff) << 8) | (hmac[offset + 3] & 0xff);
+				if (String(options.type || '').toUpperCase() === 'STEAM') {
+					return encodeSteamCode(binary);
+				}
 				const modulus = Math.pow(10, digits);
 				const otp = binary % modulus;
 				return otp.toString().padStart(digits, '0');
@@ -396,7 +420,12 @@ export function createOtpEngine({ accounts, clock, calculator, timers = {}, diag
 	const generation = () => clock.getGeneration();
 	const monotonicNow = () => clock.monotonicNow();
 	const windowFor = (period) => Math.floor(clock.now() / (period * 1000));
-	const isToken = (value, digits) => typeof value === 'string' && value.length === digits && /^[0-9]+$/.test(value);
+	const isToken = (value, digits, kind) => {
+		if (typeof value !== 'string' || value.length !== digits) {
+			return false;
+		}
+		return String(kind || '').toUpperCase() === 'STEAM' ? /^[2-9BCDFGHJKMNPQRTVWXY]+$/.test(value) : /^[0-9]+$/.test(value);
+	};
 	function contextFor(id) {
 		const source = accounts.getRecord(id);
 		if (!source || disposed) {
@@ -550,7 +579,7 @@ export function createOtpEngine({ accounts, clock, calculator, timers = {}, diag
 		}
 		const beforeEntry = committed.get(key(id));
 		const before = beforeEntry?.record || null;
-		if (!isToken(candidate.current, context.digits) || !isToken(candidate.next, context.digits)) {
+		if (!isToken(candidate.current, context.digits, context.kind) || !isToken(candidate.next, context.digits, context.kind)) {
 			committed.delete(key(id));
 			changes.push({ id, before, after: null, digits: context.digits, error: 'calculation-failed' });
 			return result('failed', id, 'calculation-failed');

@@ -1885,5 +1885,16 @@
 	"Remove catalog": "Hapus katalog",
 	"From {repository}": "Dari {repository}",
 	"{repository} is unavailable. Try again later.": "{repository} tidak tersedia. Coba lagi nanti.",
-	"Enter a public GitHub repository as owner/name.": "Masukkan repositori GitHub publik dengan format pemilik/nama."
+	"Enter a public GitHub repository as owner/name.": "Masukkan repositori GitHub publik dengan format pemilik/nama.",
+	"Steam Guard (5 characters)": "Steam Guard (5 karakter)",
+	"Steam Guard codes always use 5 characters, a 30-second period, and SHA1.": "Kode Steam Guard selalu menggunakan 5 karakter, periode 30 detik, dan SHA1.",
+	"Unsupported OTP type. Use TOTP, HOTP, or STEAM.": "Jenis OTP tidak didukung. Gunakan TOTP, HOTP, atau STEAM.",
+	"Steam Guard codes always have 5 characters": "Kode Steam Guard selalu terdiri dari 5 karakter",
+	"Steam Guard codes always refresh every 30 seconds": "Kode Steam Guard selalu diperbarui setiap 30 detik",
+	"Steam Guard codes always use SHA1": "Kode Steam Guard selalu menggunakan SHA1",
+	"Unsupported OTP type \"{0}\". Choose TOTP (time-based), HOTP (counter-based), or STEAM (Steam Guard).": "Jenis OTP \"{0}\" tidak didukung. Pilih TOTP (berbasis waktu), HOTP (berbasis penghitung), atau STEAM (Steam Guard).",
+	"Encrypted Watt Toolkit token backup detected. Enter the password set when exporting.": "Cadangan token Watt Toolkit terenkripsi terdeteksi. Masukkan kata sandi yang ditetapkan saat mengekspor.",
+	"This .mpo uses local-only or unprotected export and cannot be read here. Re-export it in Watt Toolkit with password protection enabled.": "File .mpo ini diekspor dengan perlindungan lokal atau tanpa kata sandi dan tidak dapat dibaca di sini. Ekspor ulang di Watt Toolkit dengan perlindungan kata sandi.",
+	"No account name · 5-character Steam Guard": "Tanpa nama akun · Steam Guard 5 karakter",
+	"Steam Guard codes can be viewed and copied but are not autofilled yet": "Kode Steam Guard dapat dilihat dan disalin, tetapi belum diisi otomatis"
 }

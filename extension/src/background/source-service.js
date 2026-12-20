@@ -137,13 +137,16 @@ export function validateAutomaticSource(flow) {
 	}
 }
 
-export function validateGeneratedCode(data, digits, { startedWallTime, receivedAt, elapsedMs }, includeNext) {
+export function validateGeneratedCode(data, account, { startedWallTime, receivedAt, elapsedMs }, includeNext) {
+	const digits = account.digits;
+	// Steam Guard codes use a reduced alphanumeric alphabet instead of digits.
+	const codePattern = account.type === 'STEAM' ? /^[2-9BCDFGHJKMNPQRTVWXY]+$/ : /^\d+$/;
 	if (
 		!isPlainObject(data) ||
 		typeof data.code !== 'string' ||
 		data.digits !== digits ||
 		data.code.length !== digits ||
-		!/^\d+$/.test(data.code) ||
+		!codePattern.test(data.code) ||
 		![30, 60, 120].includes(data.period) ||
 		!Number.isFinite(data.remainingMs) ||
 		data.remainingMs > data.period * 1000 ||
@@ -158,7 +161,7 @@ export function validateGeneratedCode(data, digits, { startedWallTime, receivedA
 		elapsedMs < 0 ||
 		Math.abs(receivedAt - startedWallTime - elapsedMs) > 2000 ||
 		(includeNext
-			? typeof data.nextCode !== 'string' || data.nextCode.length !== digits || !/^\d+$/.test(data.nextCode)
+			? typeof data.nextCode !== 'string' || data.nextCode.length !== digits || !codePattern.test(data.nextCode)
 			: Object.hasOwn(data, 'nextCode'))
 	) {
 		throw new ExtensionError('INVALID_RESPONSE');
@@ -203,7 +206,7 @@ export async function generateForAccount(flow, account, includeNext = false, onG
 	const receivedAt = Date.now();
 	return validateGeneratedCode(
 		generated,
-		account.digits,
+		account,
 		{ startedWallTime, receivedAt, elapsedMs: performance.now() - startedAt },
 		includeNext,
 	);

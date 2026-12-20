@@ -730,7 +730,7 @@ describe('restore validation of account parameters', () => {
 		['the MD5 algorithm', { algorithm: 'MD5' }],
 		['a fractional TOTP period', { period: 30.5 }],
 		['a non-numeric TOTP period', { period: 'abc' }],
-		['an unsupported OTP type', { type: 'STEAM' }],
+		['an unsupported OTP type', { type: 'UNKNOWN' }],
 		['a negative HOTP counter', { type: 'HOTP', counter: -1 }],
 		['an unsafe HOTP counter', { type: 'HOTP', counter: Number.MAX_SAFE_INTEGER + 1 }],
 	])('keeps a JSON entry with %s unchanged and lists it as unsupported instead of skipping it', (_label, override) => {
@@ -760,7 +760,7 @@ describe('restore validation of account parameters', () => {
 		expect(decoded.skippedInvalidCount).toBe(0);
 		expect(decoded.unsupportedSecrets).toEqual([
 			{ entry: 2, name: 'Several', errors: ['验证码位数仅支持6位或8位', '哈希算法仅支持SHA1、SHA256或SHA512', 'TOTP周期必须是正整数'] },
-			{ entry: 3, name: 'Steam', errors: ['不支持的OTP类型，仅支持TOTP或HOTP'] },
+			{ entry: 3, name: 'Steam', errors: ['Steam 验证码固定为5位字符'] },
 			{ entry: 4, name: 'Negative counter', errors: ['HOTP计数器必须是非负安全整数'] },
 		]);
 	});

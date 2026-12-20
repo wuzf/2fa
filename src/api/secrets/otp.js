@@ -21,8 +21,8 @@ import { isAppearanceSafeMode } from '../../ui/publicAppearance.js';
  * 公开 API，无需认证，允许跨域访问
  *
  * 支持的查询参数:
- * - type: TOTP|HOTP (默认 TOTP)
- * - digits: 6|8 (默认 6)
+ * - type: TOTP|HOTP|STEAM (默认 TOTP)
+ * - digits: 6|8 (STEAM 固定 5，默认 6)
  * - period: 30|60|120 (默认 30，仅 TOTP)
  * - algorithm: SHA1|SHA256|SHA512 (默认 SHA1)
  * - counter: 非负整数 (默认 0，仅 HOTP)
@@ -59,7 +59,7 @@ export async function handleGenerateOTP(secret, request = null, env = null) {
 
 		// 非浏览器（curl / API 调用）保留原有 400 + 文本说明
 		return new Response(
-			`Missing secret parameter!\n\nUsage: ${origin}/otp/YOUR_SECRET_KEY\nExample: ${origin}/otp/JBSWY3DPEHPK3PXP\n\nAPI Mode: ${origin}/otp/YOUR_SECRET_KEY?format=json\n\nAdvanced Options:\n- ?type=TOTP|HOTP\n- ?digits=6|8\n- ?period=30|60\n- ?algorithm=SHA1|SHA256|SHA512\n- ?counter=0 (for HOTP)`,
+			`Missing secret parameter!\n\nUsage: ${origin}/otp/YOUR_SECRET_KEY\nExample: ${origin}/otp/JBSWY3DPEHPK3PXP\n\nAPI Mode: ${origin}/otp/YOUR_SECRET_KEY?format=json\n\nAdvanced Options:\n- ?type=TOTP|HOTP|STEAM\n- ?digits=6|8 (STEAM fixed at 5)\n- ?period=30|60\n- ?algorithm=SHA1|SHA256|SHA512\n- ?counter=0 (for HOTP)`,
 			{
 				status: 400,
 				headers: {
@@ -95,7 +95,8 @@ export async function handleGenerateOTP(secret, request = null, env = null) {
 		if (request) {
 			const url = new URL(request.url);
 			type = (url.searchParams.get('type') || 'TOTP').toUpperCase();
-			digits = parseInt(url.searchParams.get('digits')) || 6;
+			// Steam Guard 固定 5 位，未显式指定时使用该默认值
+			digits = parseInt(url.searchParams.get('digits')) || (type === 'STEAM' ? 5 : 6);
 			period = parseInt(url.searchParams.get('period')) || 30;
 			algorithm = url.searchParams.get('algorithm') || 'SHA1';
 			const counterParam = url.searchParams.get('counter');

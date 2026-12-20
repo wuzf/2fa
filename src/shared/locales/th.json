@@ -1885,5 +1885,16 @@
 	"Remove catalog": "นำแคตตาล็อกออก",
 	"From {repository}": "จาก {repository}",
 	"{repository} is unavailable. Try again later.": "{repository} ไม่พร้อมใช้งาน โปรดลองอีกครั้งภายหลัง",
-	"Enter a public GitHub repository as owner/name.": "ป้อนที่เก็บ GitHub สาธารณะในรูปแบบ เจ้าของ/ชื่อ"
+	"Enter a public GitHub repository as owner/name.": "ป้อนที่เก็บ GitHub สาธารณะในรูปแบบ เจ้าของ/ชื่อ",
+	"Steam Guard (5 characters)": "Steam Guard (5 ตัวอักษร)",
+	"Steam Guard codes always use 5 characters, a 30-second period, and SHA1.": "รหัส Steam Guard ใช้ 5 ตัวอักษร คาบ 30 วินาที และ SHA1 เสมอ",
+	"Unsupported OTP type. Use TOTP, HOTP, or STEAM.": "ไม่รองรับประเภท OTP ใช้ TOTP, HOTP หรือ STEAM",
+	"Steam Guard codes always have 5 characters": "รหัส Steam Guard มี 5 ตัวอักษรเสมอ",
+	"Steam Guard codes always refresh every 30 seconds": "รหัส Steam Guard จะรีเฟรชทุก 30 วินาทีเสมอ",
+	"Steam Guard codes always use SHA1": "รหัส Steam Guard ใช้ SHA1 เสมอ",
+	"Unsupported OTP type \"{0}\". Choose TOTP (time-based), HOTP (counter-based), or STEAM (Steam Guard).": "ไม่รองรับประเภท OTP \"{0}\" โปรดเลือก TOTP (ตามเวลา), HOTP (ตามตัวนับ) หรือ STEAM (Steam Guard)",
+	"Encrypted Watt Toolkit token backup detected. Enter the password set when exporting.": "ตรวจพบข้อมูลสำรองโทเค็น Watt Toolkit ที่เข้ารหัส โปรดป้อนรหัสผ่านที่ตั้งไว้ตอนส่งออก",
+	"This .mpo uses local-only or unprotected export and cannot be read here. Re-export it in Watt Toolkit with password protection enabled.": "ไฟล์ .mpo นี้ส่งออกด้วยการป้องกันในเครื่องหรือไม่มีรหัสผ่าน และไม่สามารถอ่านได้ที่นี่ โปรดส่งออกใหม่ใน Watt Toolkit โดยเปิดการป้องกันด้วยรหัสผ่าน",
+	"No account name · 5-character Steam Guard": "ไม่มีชื่อบัญชี · Steam Guard 5 ตัวอักษร",
+	"Steam Guard codes can be viewed and copied but are not autofilled yet": "สามารถดูและคัดลอกรหัส Steam Guard ได้ แต่ยังไม่รองรับการกรอกอัตโนมัติ"
 }

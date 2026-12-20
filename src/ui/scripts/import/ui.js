@@ -153,7 +153,7 @@ export function getImportUICode() {
 
       // 检查文件类型
       // 支持 .html.txt (Ente Auth 导出格式)
-      const validExtensions = ['.txt', '.csv', '.json', '.html', '.htm', '.2fas', '.xml', '.html.txt', '.authpro', '.encrypt'];
+      const validExtensions = ['.txt', '.csv', '.json', '.html', '.htm', '.2fas', '.xml', '.html.txt', '.authpro', '.encrypt', '.mpo'];
       const fileName = file.name.toLowerCase();
       const isValidType = validExtensions.some(ext => fileName.endsWith(ext));
 
@@ -164,6 +164,18 @@ export function getImportUICode() {
 
       // 更新文件信息徽章
       updateFileInfo(file);
+
+      if (fileName.endsWith('.mpo')) {
+        const mpoReader = new FileReader();
+        mpoReader.onload = function(e) {
+          previewMpoBackup(new Uint8Array(e.target.result));
+        };
+        mpoReader.onerror = function() {
+          showCenterToast('❌', t('transferReadFileFailed'));
+        };
+        mpoReader.readAsArrayBuffer(file);
+        return;
+      }
 
       const reader = new FileReader();
       reader.onload = function(e) {

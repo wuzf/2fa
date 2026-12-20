@@ -92,7 +92,7 @@ describe('independent server localization review', () => {
 			'服务名称不能为空',
 			'字段 "account" 类型错误，期望 string',
 			'缺少有效密钥',
-			'不支持的OTP类型，仅支持TOTP或HOTP',
+			'不支持的OTP类型，仅支持TOTP、HOTP或STEAM',
 			'验证码位数仅支持6位或8位',
 			'哈希算法仅支持SHA1、SHA256或SHA512',
 			'TOTP周期必须是正整数',

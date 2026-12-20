@@ -1885,5 +1885,16 @@
 	"Remove catalog": "Xóa danh mục",
 	"From {repository}": "Từ {repository}",
 	"{repository} is unavailable. Try again later.": "{repository} hiện không khả dụng. Hãy thử lại sau.",
-	"Enter a public GitHub repository as owner/name.": "Nhập kho GitHub công khai theo định dạng chủ sở hữu/tên."
+	"Enter a public GitHub repository as owner/name.": "Nhập kho GitHub công khai theo định dạng chủ sở hữu/tên.",
+	"Steam Guard (5 characters)": "Steam Guard (5 ký tự)",
+	"Steam Guard codes always use 5 characters, a 30-second period, and SHA1.": "Mã Steam Guard luôn dùng 5 ký tự, chu kỳ 30 giây và SHA1.",
+	"Unsupported OTP type. Use TOTP, HOTP, or STEAM.": "Loại OTP không được hỗ trợ. Sử dụng TOTP, HOTP hoặc STEAM.",
+	"Steam Guard codes always have 5 characters": "Mã Steam Guard luôn có 5 ký tự",
+	"Steam Guard codes always refresh every 30 seconds": "Mã Steam Guard luôn được làm mới mỗi 30 giây",
+	"Steam Guard codes always use SHA1": "Mã Steam Guard luôn sử dụng SHA1",
+	"Unsupported OTP type \"{0}\". Choose TOTP (time-based), HOTP (counter-based), or STEAM (Steam Guard).": "Không hỗ trợ loại OTP \"{0}\". Hãy chọn TOTP (dựa trên thời gian), HOTP (dựa trên bộ đếm) hoặc STEAM (Steam Guard).",
+	"Encrypted Watt Toolkit token backup detected. Enter the password set when exporting.": "Đã phát hiện bản sao lưu token Watt Toolkit được mã hóa. Nhập mật khẩu đã đặt khi xuất.",
+	"This .mpo uses local-only or unprotected export and cannot be read here. Re-export it in Watt Toolkit with password protection enabled.": "Tệp .mpo này được xuất với bảo vệ cục bộ hoặc không có mật khẩu và không thể đọc tại đây. Hãy xuất lại trong Watt Toolkit với bảo vệ bằng mật khẩu.",
+	"No account name · 5-character Steam Guard": "Không có tên tài khoản · Steam Guard 5 ký tự",
+	"Steam Guard codes can be viewed and copied but are not autofilled yet": "Mã Steam Guard có thể xem và sao chép nhưng chưa được tự động điền"
 }

@@ -87,4 +87,24 @@ describe('extension TOTP', () => {
 			expect(actual).toBe(await generateOTP(secret, 1234567890, options));
 		},
 	);
+
+	it('generates Steam Guard codes that match the vault generator', async () => {
+		const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+		for (const timestamp of timestamps) {
+			const actual = await generateTotp(secret, timestamp * 1000, { type: 'STEAM', digits: 5, period: 30, algorithm: 'SHA1' });
+			expect(actual).toMatch(/^[2-9BCDFGHJKMNPQRTVWXY]{5}$/);
+			expect(actual).toBe(await generateOTP(secret, timestamp, { type: 'STEAM', digits: 5, period: 30, algorithm: 'SHA1' }));
+		}
+	});
+
+	it.each([
+		['wrong digits', { type: 'STEAM', digits: 6 }],
+		['wrong period', { type: 'STEAM', period: 60 }],
+		['wrong algorithm', { type: 'STEAM', algorithm: 'SHA256' }],
+	])('rejects Steam option with %s', async (_description, options) => {
+		await expect(generateTotp('JBSWY3DPEHPK3PXP', 0, options)).rejects.toMatchObject({
+			name: 'TotpError',
+			code: 'UNSUPPORTED_PARAMETERS',
+		});
+	});
 });

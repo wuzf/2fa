@@ -391,7 +391,9 @@ export function createAccountCommands(ports) {
 			url = 'otpauth://' + (type === 'HOTP' ? 'hotp' : 'totp') + '/' + label + '?' + params;
 		} else {
 			url = new URL('/otp/' + encodeURIComponent(record.secret.toUpperCase()), ports.origin());
-			if (type === 'HOTP') {
+			if (type === 'STEAM') {
+				url.searchParams.set('type', 'STEAM');
+			} else if (type === 'HOTP') {
 				url.searchParams.set('type', 'HOTP');
 				url.searchParams.set('counter', String(record.counter ?? 0));
 			} else if ((Number(record.period) || 30) !== 30) {

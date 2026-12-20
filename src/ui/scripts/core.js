@@ -247,7 +247,8 @@ export function getCoreCode() {
       const type = String(item.type || 'TOTP').toUpperCase();
       const period = Number(item.period || 30);
       const algorithm = String(item.algorithm || 'SHA1').toUpperCase().replace('-', '');
-      const usable = ['TOTP', 'HOTP'].includes(type) && [6, 8].includes(Number(item.digits || 6)) &&
+      const digitsOk = type === 'STEAM' ? Number(item.digits) === 5 : [6, 8].includes(Number(item.digits || 6));
+      const usable = ['TOTP', 'HOTP', 'STEAM'].includes(type) && digitsOk &&
         ['SHA1', 'SHA256', 'SHA512'].includes(algorithm) &&
         (type === 'HOTP' ? Number.isSafeInteger(item.counter ?? 0) && (item.counter ?? 0) >= 0 :
           Number.isSafeInteger(period) && period > 0);
@@ -858,8 +859,15 @@ export function getCoreCode() {
       const compactSecret = secret.replace(/\\s/g, '');
       if (!/^[A-Z2-7]+=*$/.test(compactSecret)) return { message: t('coreSecretInvalid'), field: 'secretKey' };
       if (compactSecret.length < 8) return { message: t('coreSecretTooShort', { 0: compactSecret.length }), field: 'secretKey' };
-      if (!['TOTP', 'HOTP'].includes(String(type).toUpperCase())) return { message: t('coreTypeInvalid'), field: 'secretType' };
-      if (![6, 8].includes(digits)) return { message: t('coreDigitsInvalid'), field: 'secretDigits' };
+      if (!['TOTP', 'HOTP', 'STEAM'].includes(String(type).toUpperCase())) return { message: t('coreTypeInvalid'), field: 'secretType' };
+      const isSteam = String(type).toUpperCase() === 'STEAM';
+      if (isSteam) {
+        if (digits !== 5) return { message: t('coreSteamDigitsFixed'), field: 'secretDigits' };
+        if (period !== 30) return { message: t('coreSteamPeriodFixed'), field: 'secretPeriod' };
+        if (String(algorithm).toUpperCase() !== 'SHA1') return { message: t('coreSteamAlgorithmFixed'), field: 'secretAlgorithm' };
+      } else if (![6, 8].includes(digits)) {
+        return { message: t('coreDigitsInvalid'), field: 'secretDigits' };
+      }
       if (![30, 60, 120].includes(period) && !keepsStoredPeriod({ type, period }, stored)) {
         return { message: t('corePeriodInvalid'), field: 'secretPeriod' };
       }
@@ -932,15 +940,22 @@ export function getCoreCode() {
         const value = document.getElementById(fieldId).value;
         return value === '' ? fallback : Number(value);
       };
-      const digits = numberField('secretDigits', 6);
+      let digits = numberField('secretDigits', 6);
       let period = numberField('secretPeriod', 30);
       const stored = editingId ? secretDialogStoredParams : null;
-      const algorithm = document.getElementById('secretAlgorithm').value || 'SHA1';
+      let algorithm = document.getElementById('secretAlgorithm').value || 'SHA1';
       const counterValue = document.getElementById('secretCounter').value;
       const enteredCounter = counterValue === '' ? 0 : Number(counterValue);
       // TOTP ignores the hidden counter field; never let it reject the save.
       const counter = type.toUpperCase() === 'HOTP' || (Number.isSafeInteger(enteredCounter) && enteredCounter >= 0)
         ? enteredCounter : 0;
+
+      // Steam Guard 的位数、周期和算法固定，表单里隐藏的旧值不能参与提交
+      if (type.toUpperCase() === 'STEAM') {
+        digits = 5;
+        period = 30;
+        algorithm = 'SHA1';
+      }
 
       // HOTP does not use the period. An unlisted value left in the hidden field
       // after switching an account to HOTP falls back to the default.

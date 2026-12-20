@@ -39,6 +39,7 @@ _Self-hosted TOTP/HOTP authenticator for Cloudflare Workers · [English](docs/en
 ## 主要特性
 
 - **添加账号**　扫描二维码、粘贴截图或拖入图片，生成 TOTP 和 HOTP 验证码。
+- **Steam Guard**　支持 Steam 令牌（5 位字符、30 秒周期、SHA1），可直接添加，也可从 Watt Toolkit（Steam++）导出的 `.mpo`（含密码保护与旧版无密码）或 `.mafile` 文件批量导入。
 - **迁移账号**　从 Google Authenticator、Aegis、2FAS、Bitwarden 等批量导入，支持 TXT、JSON、CSV、HTML 和 Google 迁移二维码导出。
 - **备份与恢复**　可将自动备份同步到 WebDAV、S3、OneDrive 或 Google Drive。配置 `ENCRYPTION_KEY` 后，新建备份使用 AES-256-GCM 加密。
 
@@ -48,7 +49,7 @@ _Self-hosted TOTP/HOTP authenticator for Cloudflare Workers · [English](docs/en
 
 安装「2FA 验证助手」：**[Chrome 应用商店](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge 商店](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox 附加组件商店](https://addons.mozilla.org/zh-CN/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**。
 
-请使用对应浏览器打开安装链接。安装后，在扩展设置中填写自己的 2FA 实例地址，并在同一浏览器中登录实例，即可查看、复制和填充 TOTP 验证码；自动填充按网站授权，可在首次填充时一并开启。扩展需配合已部署的本项目使用，界面支持上述 15 种语言。Firefox 桌面版与 Android 版均要求 153 及以上版本，并使用普通标签页；不支持桌面容器标签页和两端的隐私标签页。Firefox 附加组件商店自 1.2.0 版起支持 Android，尚未完成 Firefox Android 实机验证。Firefox Android 不提供扩展快捷键。Edge Android 已有用户实测可用。
+请使用对应浏览器打开安装链接。安装后，在扩展设置中填写自己的 2FA 实例地址，并在同一浏览器中登录实例，即可查看、复制和填充 TOTP 验证码；自动填充按网站授权，可在首次填充时一并开启。Steam 账户会显示在「全部账户」中，可查看与复制 5 位 Steam Guard 验证码。扩展需配合已部署的本项目使用，界面支持上述 15 种语言。Firefox 桌面版与 Android 版均要求 153 及以上版本，并使用普通标签页；不支持桌面容器标签页和两端的隐私标签页。Firefox 附加组件商店自 1.2.0 版起支持 Android，尚未完成 Firefox Android 实机验证。Firefox Android 不提供扩展快捷键。Edge Android 已有用户实测可用。
 
 [安装与使用指南](docs/BROWSER_EXTENSION.md) · [Chrome / Edge 隐私政策](extension/PRIVACY.md) · [Firefox 隐私政策](extension/PRIVACY_FIREFOX.md)
 
@@ -143,7 +144,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 - **选择图片** — 上传二维码截图，自动识别
 - **粘贴截图** — Ctrl+V 粘贴剪贴板中的二维码截图（适合无摄像头的 PC 用户）
 - **拖拽图片** — 直接将二维码图片拖入弹窗，自动识别
-- **手动添加** — 输入服务名称和 Base32 密钥（可展开高级设置调整位数/周期/算法）
+- **手动添加** — 输入服务名称和 Base32 密钥（可展开高级设置选择 TOTP / HOTP / Steam Guard 类型，调整位数/周期/算法）
 
 ### 日常使用
 
@@ -170,6 +171,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 | LastPass Authenticator | JSON 导出文件                           |
 | andOTP                 | JSON 导出文件                           |
 | Ente Auth              | 导出文件                                |
+| Watt Toolkit（Steam++） | `.mpo`（密码保护或旧版无密码）、`.mafile` |
 
 ### 批量导出
 
@@ -230,7 +232,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 ### Chrome / Edge / Firefox 验证码辅助填充
 
-在目标网站点击扩展选择账户，或按 `Ctrl+Shift+U` 填入已绑定账户的当前 TOTP。为网站授权后，可在该网站自动检测验证码框并填充；多个账户匹配时显示选择面板。支持单框和 6/8 格输入，不主动提交表单。
+在目标网站点击扩展选择账户，或按 `Ctrl+Shift+U` 填入已绑定账户的当前 TOTP。为网站授权后，可在该网站自动检测验证码框并填充；多个账户匹配时显示选择面板。支持单框和 6/8 格输入，不主动提交表单。Steam Guard 为 5 位字符，当前仅在扩展中查看和复制，不参与自动填充。
 
 扩展使用网页登录会话，支持明确启用离线缓存，均无需保持主网页打开。网页登录模式在后台临时读取密钥，离线模式则在本机保留独立密钥缓存，断网后仍可取码。种子不传给弹窗或目标网站，离线缓存没有额外密码加密。支持开放 Shadow DOM 与同源 iframe；暂不支持 HOTP、跨域 iframe、关闭的 Shadow DOM 或隐私模式。
 

@@ -1885,5 +1885,16 @@
 	"Remove catalog": "Kataloğu kaldır",
 	"From {repository}": "Kaynak: {repository}",
 	"{repository} is unavailable. Try again later.": "{repository} kullanılamıyor. Daha sonra tekrar deneyin.",
-	"Enter a public GitHub repository as owner/name.": "Herkese açık bir GitHub deposunu sahip/ad biçiminde girin."
+	"Enter a public GitHub repository as owner/name.": "Herkese açık bir GitHub deposunu sahip/ad biçiminde girin.",
+	"Steam Guard (5 characters)": "Steam Guard (5 karakter)",
+	"Steam Guard codes always use 5 characters, a 30-second period, and SHA1.": "Steam Guard kodları her zaman 5 karakter, 30 saniyelik dönem ve SHA1 kullanır.",
+	"Unsupported OTP type. Use TOTP, HOTP, or STEAM.": "Desteklenmeyen OTP türü. TOTP, HOTP veya STEAM kullanın.",
+	"Steam Guard codes always have 5 characters": "Steam Guard kodları her zaman 5 karakterdir",
+	"Steam Guard codes always refresh every 30 seconds": "Steam Guard kodları her zaman 30 saniyede bir yenilenir",
+	"Steam Guard codes always use SHA1": "Steam Guard kodları her zaman SHA1 kullanır",
+	"Unsupported OTP type \"{0}\". Choose TOTP (time-based), HOTP (counter-based), or STEAM (Steam Guard).": "Desteklenmeyen OTP türü \"{0}\". TOTP (zamana dayalı), HOTP (sayaca dayalı) veya STEAM (Steam Guard) seçeneğini seçin.",
+	"Encrypted Watt Toolkit token backup detected. Enter the password set when exporting.": "Şifrelenmiş Watt Toolkit belirteç yedeği algılandı. Dışa aktarırken belirlediğiniz parolayı girin.",
+	"This .mpo uses local-only or unprotected export and cannot be read here. Re-export it in Watt Toolkit with password protection enabled.": "Bu .mpo yerel korumayla veya parolasız dışa aktarılmış ve burada okunamıyor. Watt Toolkit’te parola korumasını açarak yeniden dışa aktarın.",
+	"No account name · 5-character Steam Guard": "Hesap adı yok · 5 karakterli Steam Guard",
+	"Steam Guard codes can be viewed and copied but are not autofilled yet": "Steam Guard kodları görüntülenip kopyalanabilir ancak henüz otomatik doldurulmuyor"
 }

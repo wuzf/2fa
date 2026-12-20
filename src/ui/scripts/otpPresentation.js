@@ -115,13 +115,12 @@ export function getOTPPresentationCode() {
       return !('isConnected' in element) || element.isConnected;
     }
 
-    function isValidOTPAnimationToken(token, digits) {
+    function isValidOTPAnimationToken(token, digits, kind = 'TOTP') {
       const expectedLength = Number(digits) || 6;
-      return !!(
-        typeof token === 'string' &&
-        token.length === expectedLength &&
-        /^[0-9]+$/.test(token)
-      );
+      if (typeof token !== 'string' || token.length !== expectedLength) return false;
+      return String(kind).toUpperCase() === 'STEAM'
+        ? /^[2-9BCDFGHJKMNPQRTVWXY]+$/.test(token)
+        : /^[0-9]+$/.test(token);
     }
 
     function isOTPAnimationDocumentVisible() {
@@ -610,9 +609,9 @@ export function getOTPPresentationCode() {
       const promotion = animate && !isHOTP && previous &&
         previous.window === record.window - 1 && previous.period === record.period &&
         previous.nextToken === previousNextToken && previousNextToken === record.current &&
-        isValidOTPAnimationToken(previousNextToken, record.digits) &&
-        isValidOTPAnimationToken(record.current, record.digits) &&
-        isValidOTPAnimationToken(record.next, record.digits);
+        isValidOTPAnimationToken(previousNextToken, record.digits, record.kind) &&
+        isValidOTPAnimationToken(record.current, record.digits, record.kind) &&
+        isValidOTPAnimationToken(record.next, record.digits, record.kind);
       if (!preserves) {
         clearOTPAnimationTimer(otpElement);
         clearOTPAnimationTimer(nextOtpElement);

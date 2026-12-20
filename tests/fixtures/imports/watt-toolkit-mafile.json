@@ -1,0 +1,13 @@
+{
+	"shared_secret": "K5T3ZQJZQZQZQZQZQZQZQZQZQZQ=",
+	"serial_number": "1234567890123456789",
+	"revocation_code": "R12345",
+	"uri": "otpauth://totp/Steam:steamuser?secret=K5T3ZQJZQZQZQZQZQZQZQZQZQZQ%3D&issuer=Steam",
+	"account_name": "steamuser",
+	"token_gid": "abcdef0123456789abcdef0123456789",
+	"identity_secret": "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo=",
+	"secret_1": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=",
+	"status": 1,
+	"device_id": "android:12345678-1234-1234-1234-123456789012",
+	"fully_enrolled": true
+}

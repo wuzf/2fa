@@ -1885,5 +1885,16 @@
 	"Remove catalog": "Remover catálogo",
 	"From {repository}": "De {repository}",
 	"{repository} is unavailable. Try again later.": "{repository} não está disponível. Tente novamente mais tarde.",
-	"Enter a public GitHub repository as owner/name.": "Digite um repositório público do GitHub no formato proprietário/nome."
+	"Enter a public GitHub repository as owner/name.": "Digite um repositório público do GitHub no formato proprietário/nome.",
+	"Steam Guard (5 characters)": "Steam Guard (5 caracteres)",
+	"Steam Guard codes always use 5 characters, a 30-second period, and SHA1.": "Os códigos do Steam Guard sempre usam 5 caracteres, período de 30 segundos e SHA1.",
+	"Unsupported OTP type. Use TOTP, HOTP, or STEAM.": "Tipo de OTP não suportado. Use TOTP, HOTP ou STEAM.",
+	"Steam Guard codes always have 5 characters": "Os códigos do Steam Guard sempre têm 5 caracteres",
+	"Steam Guard codes always refresh every 30 seconds": "Os códigos do Steam Guard sempre são atualizados a cada 30 segundos",
+	"Steam Guard codes always use SHA1": "Os códigos do Steam Guard sempre usam SHA1",
+	"Unsupported OTP type \"{0}\". Choose TOTP (time-based), HOTP (counter-based), or STEAM (Steam Guard).": "Tipo de OTP \"{0}\" não suportado. Escolha TOTP (baseado em tempo), HOTP (baseado em contador) ou STEAM (Steam Guard).",
+	"Encrypted Watt Toolkit token backup detected. Enter the password set when exporting.": "Backup criptografado de tokens do Watt Toolkit detectado. Digite a senha definida na exportação.",
+	"This .mpo uses local-only or unprotected export and cannot be read here. Re-export it in Watt Toolkit with password protection enabled.": "Este .mpo foi exportado com proteção local ou sem senha e não pode ser lido aqui. Exporte novamente no Watt Toolkit com proteção por senha.",
+	"No account name · 5-character Steam Guard": "Sem nome de conta · Steam Guard de 5 caracteres",
+	"Steam Guard codes can be viewed and copied but are not autofilled yet": "Os códigos do Steam Guard podem ser vistos e copiados, mas ainda não são preenchidos automaticamente"
 }

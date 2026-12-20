@@ -61,6 +61,24 @@ describe('popup code preview', () => {
 		expect(preview.getCopyableNextCode()).toBeNull();
 	});
 
+	it('accepts five-character Steam Guard codes', async () => {
+		const steam = { ...ACCOUNT, type: 'STEAM', digits: 5 };
+		const expiresAt = Date.now() + 30000;
+		const { preview } = setup(
+			vi.fn(async () => ({
+				code: 'N2NBJ',
+				digits: 5,
+				expiresAt,
+				period: 30,
+				nextCode: 'BCDFG',
+				nextStartsAt: expiresAt,
+				nextExpiresAt: expiresAt + 30000,
+			})),
+		);
+		await preview.open(steam);
+		expect(preview.getState()).toMatchObject({ status: 'ready', code: 'N2NBJ', nextCode: 'BCDFG' });
+	});
+
 	it('preserves a source recovery code and clears it after retry', async () => {
 		const error = Object.assign(new Error('2FA 页面已休眠'), { code: 'SOURCE_TAB_INACTIVE' });
 		const { preview } = setup(vi.fn().mockRejectedValueOnce(error).mockResolvedValue(response()));

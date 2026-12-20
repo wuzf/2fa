@@ -1885,5 +1885,16 @@
 	"Remove catalog": "Удалить каталог",
 	"From {repository}": "Из {repository}",
 	"{repository} is unavailable. Try again later.": "{repository} недоступен. Повторите попытку позже.",
-	"Enter a public GitHub repository as owner/name.": "Введите публичный репозиторий GitHub в формате владелец/имя."
+	"Enter a public GitHub repository as owner/name.": "Введите публичный репозиторий GitHub в формате владелец/имя.",
+	"Steam Guard (5 characters)": "Steam Guard (5 символов)",
+	"Steam Guard codes always use 5 characters, a 30-second period, and SHA1.": "Коды Steam Guard всегда используют 5 символов, период 30 секунд и SHA1.",
+	"Unsupported OTP type. Use TOTP, HOTP, or STEAM.": "Неподдерживаемый тип OTP. Используйте TOTP, HOTP или STEAM.",
+	"Steam Guard codes always have 5 characters": "Коды Steam Guard всегда состоят из 5 символов",
+	"Steam Guard codes always refresh every 30 seconds": "Коды Steam Guard всегда обновляются каждые 30 секунд",
+	"Steam Guard codes always use SHA1": "Коды Steam Guard всегда используют SHA1",
+	"Unsupported OTP type \"{0}\". Choose TOTP (time-based), HOTP (counter-based), or STEAM (Steam Guard).": "Не поддерживается OTP типа «{0}». Выберите TOTP (по времени), HOTP (по счётчику) или STEAM (Steam Guard).",
+	"Encrypted Watt Toolkit token backup detected. Enter the password set when exporting.": "Обнаружена зашифрованная резервная копия токенов Watt Toolkit. Введите пароль, заданный при экспорте.",
+	"This .mpo uses local-only or unprotected export and cannot be read here. Re-export it in Watt Toolkit with password protection enabled.": "Этот файл .mpo экспортирован с локальной защитой или без пароля и не может быть прочитан здесь. Повторно экспортируйте его в Watt Toolkit с защитой паролем.",
+	"No account name · 5-character Steam Guard": "Без имени аккаунта · Steam Guard из 5 символов",
+	"Steam Guard codes can be viewed and copied but are not autofilled yet": "Коды Steam Guard можно просматривать и копировать, но автозаполнение пока не поддерживается"
 }

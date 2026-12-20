@@ -456,8 +456,9 @@ export function createAccountsController({
 			},
 		};
 		const serviceDomain = resolveServiceDomain(account.name);
-		card.ui.code.textContent = '------';
-		card.ui.nextCode.textContent = '------';
+		const placeholder = account.type === 'STEAM' ? '-----' : '------';
+		card.ui.code.textContent = placeholder;
+		card.ui.nextCode.textContent = placeholder;
 		if (serviceDomain) {
 			card.iconUrl =
 				session.flow.authMode === 'offline'
@@ -502,14 +503,17 @@ export function createAccountsController({
 				card.controller?.retry();
 			}
 		});
-		card.ui.fill.disabled = isBusy() || isClockPending() || session.flow?.canFill === false;
+		card.ui.fill.disabled = isBusy() || isClockPending() || session.flow?.canFill === false || account.type === 'STEAM';
+		if (account.type === 'STEAM') {
+			card.ui.fill.title = t('popupSteamFillUnavailable');
+		}
 		return card;
 	}
 	function renderCardText(card) {
 		const { account } = card;
 		const { bound, suggested, loginMatched, favorite } = card.choice;
 		const detail = card.node.querySelector('.account-detail');
-		detail.textContent = account.account || t('popupNoAccountDetails', { digits: account.digits });
+		detail.textContent = account.account || t(account.type === 'STEAM' ? 'popupNoAccountDetailsSteam' : 'popupNoAccountDetails', { digits: account.digits });
 		detail.title = account.account || t('popupNoAccount');
 		card.ui.fill.title = t('popupFillTitle', { name: account.name, account: account.account || '' });
 		const badge = card.node.querySelector('.account-badge');
@@ -857,7 +861,7 @@ export function createAccountsController({
 				if (card.controller) {
 					updateCard(card, card.controller.getState());
 				} else {
-					card.ui.fill.disabled = isBusy() || isClockPending() || session.flow?.canFill === false;
+					card.ui.fill.disabled = isBusy() || isClockPending() || session.flow?.canFill === false || card.account.type === 'STEAM';
 					card.ui.code.disabled = true;
 					card.ui.nextCode.disabled = true;
 					card.ui.retry.disabled = true;
