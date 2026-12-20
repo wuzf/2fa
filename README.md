@@ -53,6 +53,8 @@ Open the installation link in the corresponding browser. After installation, ent
 
 Read the [installation guide](docs/BROWSER_EXTENSION.md) and privacy policies for [Chrome and Edge](extension/PRIVACY.md) and [Firefox](extension/PRIVACY_FIREFOX.md) in Simplified Chinese.
 
+If the extension saves you time, a short rating or review on the [Chrome Web Store](https://chromewebstore.google.com/detail/lifeiloiefdlbohelpjajdbopeocalhl/reviews), [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm), or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/reviews/) helps others find it.
+
 ## 📸 Screenshots
 
 |                    Desktop                     |                    Tablet                    |                    Mobile                    |

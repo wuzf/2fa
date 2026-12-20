@@ -51,6 +51,8 @@
 
 [安装与使用指南](../BROWSER_EXTENSION.md) · [Chrome / Edge 隐私政策](../../extension/PRIVACY.md) · [Firefox 隐私政策](../../extension/PRIVACY_FIREFOX.md)
 
+如果扩展对你有帮助，欢迎在 [Chrome 应用商店](https://chromewebstore.google.com/detail/lifeiloiefdlbohelpjajdbopeocalhl/reviews)、[Microsoft Edge 商店](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm) 或 [Firefox 附加组件商店](https://addons.mozilla.org/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/reviews/) 留下简短评分或评价，帮助更多自托管用户发现它。
+
 ## 📸 截图预览
 
 |                   桌面端                    |                   平板端                   |                   手机端                   |

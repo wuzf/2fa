@@ -1915,5 +1915,6 @@
 	"Encrypted Aegis backups are not supported directly. Export plaintext JSON from Aegis first": "ยังไม่รองรับการนำเข้าไฟล์สำรอง Aegis แบบเข้ารหัสโดยตรง โปรดส่งออกเป็น JSON แบบไม่เข้ารหัสจาก Aegis ก่อน",
 	"Decrypted file ready: {filename}": "ไฟล์ที่ถอดรหัสพร้อมแล้ว: {filename}",
 	"Download decrypted file": "ดาวน์โหลดไฟล์ที่ถอดรหัส",
-	"Downloaded decrypted file: {filename}": "ดาวน์โหลดไฟล์ที่ถอดรหัสแล้ว: {filename}"
+	"Downloaded decrypted file: {filename}": "ดาวน์โหลดไฟล์ที่ถอดรหัสแล้ว: {filename}",
+	"Rate in store": "ให้คะแนนในร้านค้า"
 }

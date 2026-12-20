@@ -1915,5 +1915,6 @@
 	"Encrypted Aegis backups are not supported directly. Export plaintext JSON from Aegis first": "Cadangan Aegis terenkripsi tidak didukung secara langsung. Ekspor JSON tanpa enkripsi dari Aegis terlebih dahulu",
 	"Decrypted file ready: {filename}": "File terdekripsi siap: {filename}",
 	"Download decrypted file": "Unduh file terdekripsi",
-	"Downloaded decrypted file: {filename}": "File terdekripsi diunduh: {filename}"
+	"Downloaded decrypted file: {filename}": "File terdekripsi diunduh: {filename}",
+	"Rate in store": "Beri rating di toko"
 }

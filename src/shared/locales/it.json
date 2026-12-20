@@ -1915,5 +1915,6 @@
 	"Encrypted Aegis backups are not supported directly. Export plaintext JSON from Aegis first": "I backup crittografati di Aegis non sono supportati direttamente. Esporta prima un JSON in chiaro da Aegis",
 	"Decrypted file ready: {filename}": "File decrittato pronto: {filename}",
 	"Download decrypted file": "Scarica file decrittato",
-	"Downloaded decrypted file: {filename}": "File decrittato scaricato: {filename}"
+	"Downloaded decrypted file: {filename}": "File decrittato scaricato: {filename}",
+	"Rate in store": "Valuta nello store"
 }

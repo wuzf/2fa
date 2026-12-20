@@ -1915,5 +1915,6 @@
 	"Encrypted Aegis backups are not supported directly. Export plaintext JSON from Aegis first": "암호화된 Aegis 백업은 직접 가져올 수 없습니다. 먼저 Aegis에서 평문 JSON으로 내보내세요",
 	"Decrypted file ready: {filename}": "복호화된 파일 준비됨: {filename}",
 	"Download decrypted file": "복호화된 파일 다운로드",
-	"Downloaded decrypted file: {filename}": "복호화된 파일을 다운로드함: {filename}"
+	"Downloaded decrypted file: {filename}": "복호화된 파일을 다운로드함: {filename}",
+	"Rate in store": "스토어에서 평가"
 }

@@ -1915,5 +1915,6 @@
 	"Encrypted Aegis backups are not supported directly. Export plaintext JSON from Aegis first": "Chưa hỗ trợ nhập trực tiếp bản sao lưu Aegis được mã hóa. Hãy xuất JSON không mã hóa từ Aegis trước",
 	"Decrypted file ready: {filename}": "Tệp đã giải mã sẵn sàng: {filename}",
 	"Download decrypted file": "Tải tệp đã giải mã",
-	"Downloaded decrypted file: {filename}": "Đã tải tệp giải mã: {filename}"
+	"Downloaded decrypted file: {filename}": "Đã tải tệp giải mã: {filename}",
+	"Rate in store": "Đánh giá trên cửa hàng"
 }

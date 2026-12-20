@@ -15,6 +15,7 @@ import { normalizeConnectionAddress } from './connection-address.js';
 import { getInstanceOrigins, getConnectionStatus } from '../shared/storage.js';
 import { createSiteSettings } from './site-settings.js';
 import { createConnectionChecks } from './connection-check.js';
+import { resolveStoreReviewUrl } from './store-review-url.js';
 
 const elements = {
 	language: document.getElementById('extension-language'),
@@ -28,6 +29,7 @@ const elements = {
 	offlineApplyHint: document.getElementById('offline-apply-hint'),
 	cancel: document.getElementById('cancel-connection'),
 	footerInstance: document.getElementById('footer-instance'),
+	footerRate: document.getElementById('footer-rate'),
 	privacyToggle: document.getElementById('privacy-toggle'),
 	privacyContent: document.getElementById('privacy-content'),
 	importOffline: document.getElementById('import-offline'),
@@ -52,9 +54,17 @@ for (const option of LANGUAGE_OPTIONS) {
 	elements.language.append(element);
 }
 
-const extensionVersion = chrome.runtime.getManifest().version;
+const extensionManifest = chrome.runtime.getManifest();
+const extensionVersion = extensionManifest.version;
 elements.version.textContent = `v${extensionVersion}`;
 elements.version.setAttribute('aria-label', t('optionsVersion', { version: extensionVersion }));
+if (elements.footerRate) {
+	elements.footerRate.href = resolveStoreReviewUrl({
+		runtimeId: chrome.runtime.id,
+		manifest: extensionManifest,
+		userAgent: globalThis.navigator?.userAgent || '',
+	});
+}
 
 let statusMessage = null;
 let languageError = null;

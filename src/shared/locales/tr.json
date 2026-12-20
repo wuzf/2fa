@@ -1915,5 +1915,6 @@
 	"Encrypted Aegis backups are not supported directly. Export plaintext JSON from Aegis first": "Şifreli Aegis yedekleri doğrudan desteklenmiyor. Önce Aegis üzerinden düz metin JSON dışa aktarın",
 	"Decrypted file ready: {filename}": "Şifresi çözülen dosya hazır: {filename}",
 	"Download decrypted file": "Çözülen dosyayı indir",
-	"Downloaded decrypted file: {filename}": "Çözülen dosya indirildi: {filename}"
+	"Downloaded decrypted file: {filename}": "Çözülen dosya indirildi: {filename}",
+	"Rate in store": "Mağazada puanla"
 }

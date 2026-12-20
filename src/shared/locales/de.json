@@ -1915,5 +1915,6 @@
 	"Encrypted Aegis backups are not supported directly. Export plaintext JSON from Aegis first": "Verschlüsselte Aegis-Sicherungen werden nicht direkt unterstützt. Exportieren Sie zuerst Klartext-JSON aus Aegis",
 	"Decrypted file ready: {filename}": "Entschlüsselte Datei bereit: {filename}",
 	"Download decrypted file": "Entschlüsselte Datei herunterladen",
-	"Downloaded decrypted file: {filename}": "Entschlüsselte Datei heruntergeladen: {filename}"
+	"Downloaded decrypted file: {filename}": "Entschlüsselte Datei heruntergeladen: {filename}",
+	"Rate in store": "Im Store bewerten"
 }

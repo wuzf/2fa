@@ -1915,5 +1915,6 @@
 	"Encrypted Aegis backups are not supported directly. Export plaintext JSON from Aegis first": "暗号化された Aegis バックアップの直接インポートには対応していません。先に Aegis から平文 JSON をエクスポートしてください",
 	"Decrypted file ready: {filename}": "復号済みファイルの準備完了：{filename}",
 	"Download decrypted file": "復号ファイルをダウンロード",
-	"Downloaded decrypted file: {filename}": "復号ファイルをダウンロードしました：{filename}"
+	"Downloaded decrypted file: {filename}": "復号ファイルをダウンロードしました：{filename}",
+	"Rate in store": "ストアで評価"
 }

@@ -2392,3 +2392,41 @@ it.each([B, null])('uses the latest saved instance %j when settings change befor
 		expect(connectionChecks()).toHaveLength(0);
 	}
 });
+
+it('links the footer store rating entry to the matching browser store without nagging', async () => {
+	const { STORE_REVIEW_URLS, resolveStoreReviewUrl } = await import('../../extension/src/options/store-review-url.js');
+	expect(resolveStoreReviewUrl()).toBe(STORE_REVIEW_URLS.chrome);
+	expect(resolveStoreReviewUrl({ runtimeId: 'toString', userAgent: null })).toBe(STORE_REVIEW_URLS.chrome);
+	expect(resolveStoreReviewUrl({ runtimeId: 'lifeiloiefdlbohelpjajdbopeocalhl', userAgent: 'Mozilla/5.0 Edg/132.0.0.0' })).toBe(
+		STORE_REVIEW_URLS.chrome,
+	);
+	expect(resolveStoreReviewUrl({ runtimeId: 'kmchncmoddhdlbpfoejeahdjhieghklm' })).toBe(STORE_REVIEW_URLS.edge);
+	expect(resolveStoreReviewUrl({ runtimeId: '2fa-verification-assistant@wuzf.github.io' })).toBe(STORE_REVIEW_URLS.firefox);
+	expect(resolveStoreReviewUrl({ runtimeId: 'unpacked-dev-id', userAgent: 'Mozilla/5.0 Edg/132.0.0.0' })).toBe(STORE_REVIEW_URLS.edge);
+	expect(resolveStoreReviewUrl({ runtimeId: 'unpacked-dev-id', userAgent: 'Mozilla/5.0 EdgA/132.0.0.0' })).toBe(STORE_REVIEW_URLS.edge);
+	expect(resolveStoreReviewUrl({ runtimeId: 'unpacked-dev-id', userAgent: 'Mozilla/5.0 EdgiOS/132.0.0.0' })).toBe(
+		STORE_REVIEW_URLS.edge,
+	);
+	expect(
+		resolveStoreReviewUrl({
+			runtimeId: 'unpacked-dev-id',
+			manifest: { browser_specific_settings: { gecko: { id: '2fa-verification-assistant@wuzf.github.io' } } },
+		}),
+	).toBe(STORE_REVIEW_URLS.firefox);
+	expect(resolveStoreReviewUrl({ runtimeId: 'unpacked-dev-id', userAgent: 'Mozilla/5.0 Firefox/153.0' })).toBe(STORE_REVIEW_URLS.firefox);
+	expect(resolveStoreReviewUrl({ runtimeId: 'unpacked-dev-id', userAgent: 'Mozilla/5.0 Chrome/132.0.0.0' })).toBe(
+		STORE_REVIEW_URLS.chrome,
+	);
+
+	chrome.runtime.id = 'kmchncmoddhdlbpfoejeahdjhieghklm';
+	await openOptions();
+	const rateLink = document.getElementById('footer-rate');
+	expect(rateLink).not.toBeNull();
+	expect(rateLink.href).toBe(STORE_REVIEW_URLS.edge);
+	expect(rateLink.target).toBe('_blank');
+	expect(rateLink.rel).toBe('noopener noreferrer');
+	expect(rateLink.textContent).toBe(LOCALES['zh-CN'].optionsRate);
+
+	await selectLanguage('en');
+	expect(rateLink.textContent).toBe(LOCALES.en.optionsRate);
+});
