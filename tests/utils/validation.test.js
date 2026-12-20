@@ -9,6 +9,7 @@ import {
   validateSecretData,
   validateOTPParams,
   addSecretSchema,
+  createEditSecretSchema,
   updateSecretSchema,
   createSecretObject,
   sortSecretsByName,
@@ -347,6 +348,54 @@ describe('Validation Utils', () => {
         counter: 999 // 应该被忽略
       });
       expect(result.valid).toBe(true);
+    });
+
+    it('应该接受固定为5位、30秒、SHA1 的 Steam 参数', () => {
+      const result = validateOTPParams({ type: 'STEAM', digits: 5, period: 30, algorithm: 'SHA1' });
+      expect(result.valid).toBe(true);
+    });
+
+    it('应该拒绝不符合 Steam 固定参数的配置', () => {
+      expect(validateOTPParams({ type: 'STEAM', digits: 6, period: 30 }).error).toContain('固定为5位');
+      expect(validateOTPParams({ type: 'STEAM', digits: 5, period: 60 }).error).toContain('固定为30秒');
+      expect(validateOTPParams({ type: 'STEAM', digits: 5, period: 30, algorithm: 'SHA256' }).error).toContain('SHA1');
+    });
+  });
+
+  describe('addSecretSchema STEAM', () => {
+    it('应该将省略的位数默认成5位', () => {
+      const result = addSecretSchema.validate({ name: 'Steam', secret: 'JBSWY3DPEHPK3PXP', type: 'STEAM' });
+      expect(result.valid).toBe(true);
+      expect(result.data.type).toBe('STEAM');
+      expect(result.data.digits).toBe(5);
+      expect(result.data.period).toBe(30);
+      expect(result.data.algorithm).toBe('SHA1');
+    });
+
+    it('应该拒绝不符合 Steam 固定参数的记录', () => {
+      const badDigits = addSecretSchema.validate({ name: 'Steam', secret: 'JBSWY3DPEHPK3PXP', type: 'STEAM', digits: 6 });
+      expect(badDigits.valid).toBe(false);
+      expect(badDigits.errors).toContain('Steam 验证码固定为5位字符');
+
+      const badPeriod = addSecretSchema.validate({ name: 'Steam', secret: 'JBSWY3DPEHPK3PXP', type: 'STEAM', period: 60 });
+      expect(badPeriod.valid).toBe(false);
+      expect(badPeriod.errors).toContain('Steam 验证码的刷新周期固定为30秒');
+
+      const badAlgorithm = addSecretSchema.validate({ name: 'Steam', secret: 'JBSWY3DPEHPK3PXP', type: 'STEAM', algorithm: 'SHA256' });
+      expect(badAlgorithm.valid).toBe(false);
+      expect(badAlgorithm.errors).toContain('Steam 验证码固定使用SHA1算法');
+    });
+
+    it('编辑记录时支持 TOTP 与 STEAM 互相切换而不沿用不兼容参数', () => {
+      const totpRecord = { id: '1', name: 'Steam', secret: 'JBSWY3DPEHPK3PXP', type: 'TOTP', digits: 8, period: 60, algorithm: 'SHA256' };
+      const toSteam = createEditSecretSchema(totpRecord).validate({ name: 'Steam', secret: 'JBSWY3DPEHPK3PXP', type: 'STEAM' });
+      expect(toSteam.valid).toBe(true);
+      expect(toSteam.data).toMatchObject({ type: 'STEAM', digits: 5, period: 30, algorithm: 'SHA1' });
+
+      const steamRecord = { id: '1', name: 'Steam', secret: 'JBSWY3DPEHPK3PXP', type: 'STEAM', digits: 5, period: 30, algorithm: 'SHA1' };
+      const toTotp = createEditSecretSchema(steamRecord).validate({ name: 'Steam', secret: 'JBSWY3DPEHPK3PXP', type: 'TOTP' });
+      expect(toTotp.valid).toBe(true);
+      expect(toTotp.data).toMatchObject({ type: 'TOTP', digits: 6, period: 30, algorithm: 'SHA1' });
     });
   });
 

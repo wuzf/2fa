@@ -189,12 +189,15 @@ export function getUICode() {
       const advancedInfo = document.getElementById('advancedInfo');
       const typeSelect = document.getElementById('secretType');
       if (!advancedInfo || !typeSelect) return;
-      const isHOTP = typeSelect.value === 'HOTP';
-      const key = isHOTP ? 'secretAdvancedHotpHelp' : 'secretAdvancedHelp';
+      const selectedType = String(typeSelect.value || 'TOTP').toUpperCase();
+      const key = selectedType === 'HOTP' ? 'secretAdvancedHotpHelp'
+        : selectedType === 'STEAM' ? 'secretAdvancedSteamHelp'
+          : 'secretAdvancedHelp';
       advancedInfo.setAttribute('data-i18n', key);
       advancedInfo.textContent = typeof t === 'function' ? t(key)
-        : (isHOTP ? 'HOTP使用计数器基准，每次生成后计数器自动递增'
-          : '大多数2FA应用使用默认设置：TOTP、6位、30秒、SHA1算法');
+        : (selectedType === 'HOTP' ? 'HOTP使用计数器基准，每次生成后计数器自动递增'
+          : selectedType === 'STEAM' ? 'Steam Guard 验证码固定为5位字符、30秒周期、SHA1算法'
+            : '大多数2FA应用使用默认设置：TOTP、6位、30秒、SHA1算法');
     }
 
     // Options added by selectSecretFormValue() for the account being shown.
@@ -369,6 +372,10 @@ export function getUICode() {
       switch (selectedType) {
         case 'HOTP':
           // HOTP: 显示位数、算法、计数器，隐藏周期
+          if (digitsSelect && digitsSelect.value === '5') {
+            digitsSelect.querySelectorAll('option[data-temporary-value][value="5"]').forEach(opt => opt.remove());
+            digitsSelect.value = '6';
+          }
           digitsGroup.style.display = 'block';
           periodGroup.style.display = 'none';
           algorithmGroup.style.display = 'block';
@@ -378,9 +385,21 @@ export function getUICode() {
         case 'TOTP':
         default:
           // TOTP: 显示位数、周期、算法，隐藏计数器
+          if (digitsSelect && digitsSelect.value === '5') {
+            digitsSelect.querySelectorAll('option[data-temporary-value][value="5"]').forEach(opt => opt.remove());
+            digitsSelect.value = '6';
+          }
           digitsGroup.style.display = 'block';
           periodGroup.style.display = 'block';
           algorithmGroup.style.display = 'block';
+          counterRow.style.display = 'none';
+          break;
+
+        case 'STEAM':
+          // Steam Guard: 位数(5)、周期(30秒)、算法(SHA1) 均固定，无需展示
+          digitsGroup.style.display = 'none';
+          periodGroup.style.display = 'none';
+          algorithmGroup.style.display = 'none';
           counterRow.style.display = 'none';
           break;
       }

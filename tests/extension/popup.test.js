@@ -3931,3 +3931,43 @@ it('uses English singular forms for one second and one matching or unavailable a
 	expect(document.getElementById('account-summary').textContent).toBe('Found 1 match across all accounts');
 	expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
 });
+
+it('keeps Steam Guard fill disabled with tooltip and copies on Enter after code preview loads', async () => {
+	const steam = Object.freeze({ id: 'steam-id', name: 'Steam', account: 'steamuser', type: 'STEAM', digits: 5 });
+	const sendMessage = installChromeMock({ accounts: [steam] });
+	const original = sendMessage.getMockImplementation();
+	const expiresAt = Date.now() + 20000;
+	sendMessage.mockImplementation((message) => {
+		if (message.type === 'COPY_ACCOUNT_CODE') {
+			return Promise.resolve({
+				ok: true,
+				data: {
+					code: 'MN3F3',
+					digits: 5,
+					period: 30,
+					expiresAt,
+					nextCode: 'BCDFG',
+					nextStartsAt: expiresAt,
+					nextExpiresAt: expiresAt + 30000,
+				},
+			});
+		}
+		return original(message);
+	});
+	await loadPopup();
+	document.getElementById('scope-all').click();
+	await Promise.resolve();
+	await vi.advanceTimersByTimeAsync(50);
+
+	const card = document.querySelector('.account-card');
+	const fillButton = card.querySelector('.account-fill');
+	expect(card.querySelector('.preview-code').textContent).toBe('MN3F3');
+	expect(fillButton.disabled).toBe(true);
+	expect(fillButton.title).toBe(LOCALES['zh-CN'].popupSteamFillUnavailable);
+	expect(document.getElementById('remember-binding').closest('label').hidden).toBe(true);
+
+	card.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+	await Promise.resolve();
+	expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
+	expect(navigator.clipboard.writeText).toHaveBeenCalledWith('MN3F3');
+});

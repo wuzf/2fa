@@ -136,10 +136,12 @@ export function createCodePreview({
 	}
 
 	function validateResponse(result, wallTime) {
+		// Steam Guard codes are five characters from a reduced alphabet.
+		const codePattern = state.account.type === 'STEAM' ? /^[2-9BCDFGHJKMNPQRTVWXY]{5}$/ : /^\d{6}(?:\d{2})?$/;
 		if (
 			!result ||
 			typeof result.code !== 'string' ||
-			!/^\d{6}(?:\d{2})?$/.test(result.code) ||
+			!codePattern.test(result.code) ||
 			result.code.length !== result.digits ||
 			result.digits !== state.account.digits ||
 			!Number.isFinite(result.expiresAt) ||
@@ -153,7 +155,7 @@ export function createCodePreview({
 		}
 		if (
 			typeof result.nextCode !== 'string' ||
-			!/^\d{6}(?:\d{2})?$/.test(result.nextCode) ||
+			!codePattern.test(result.nextCode) ||
 			result.nextCode.length !== result.digits ||
 			result.nextStartsAt !== result.expiresAt ||
 			!Number.isFinite(result.nextExpiresAt) ||

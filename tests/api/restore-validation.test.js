@@ -592,7 +592,7 @@ describe('restore validation of account parameters', () => {
 		const unsupported = [
 			{ ...VALID_SECRET, id: 'five', name: 'Five digits', digits: 5 },
 			{ ...VALID_SECRET, id: 'md5', name: 'MD5', algorithm: 'MD5' },
-			{ ...VALID_SECRET, id: 'steam', name: 'Steam', type: 'STEAM' },
+			{ ...VALID_SECRET, id: 'custom', name: 'Custom', type: 'CUSTOM' },
 			{ ...VALID_SECRET, id: 'period', name: 'Text period', period: 'abc' },
 			{ ...VALID_SECRET, id: 'counter', name: 'Negative counter', type: 'HOTP', counter: -1 },
 		];
@@ -610,10 +610,10 @@ describe('restore validation of account parameters', () => {
 			const backupFileName = `backup_2026-04-17_00-00-00-000-export.${format}`;
 			const backupContent = await exportResponse.text();
 			const preview = await (await handleRestoreBackup(createMockRequest({ backupFileName, backupContent, preview: true }), env)).json();
-			const steam = preview.data.secrets.find((secret) => secret.name === 'Steam');
+			const custom = preview.data.secrets.find((secret) => secret.name === 'Custom');
 
-			// otpauth URIs only have totp and hotp hosts, so a TXT export writes other types as totp.
-			expect(steam.type, format).toBe(format === 'txt' ? 'TOTP' : 'STEAM');
+			// otpauth URIs only have totp, hotp and steam hosts, so a TXT export writes other types as totp.
+			expect(custom.type, format).toBe(format === 'txt' ? 'TOTP' : 'CUSTOM');
 			expect(preview.data, format).toMatchObject({ partial: false, count: 6, unsupportedCount: format === 'txt' ? 4 : 5 });
 		}
 	});

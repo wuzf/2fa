@@ -7,6 +7,9 @@ const HASH_ALGORITHMS = Object.freeze({
 const SUPPORTED_DIGITS = new Set([6, 8]);
 const SUPPORTED_PERIODS = new Set([30, 60, 120]);
 const MAX_SECRET_LENGTH = 2048;
+const STEAM_ALPHABET = '23456789BCDFGHJKMNPQRTVWXY';
+const STEAM_DIGITS = 5;
+const STEAM_PERIOD = 30;
 
 export class TotpError extends Error {
 	constructor(code) {
@@ -42,6 +45,24 @@ export function normalizeTotpOptions(options = {}) {
 	}
 
 	return Object.freeze({ digits, period, algorithm: normalizeAlgorithm(algorithm) });
+}
+
+// Steam Guard codes are always five characters from a reduced alphabet, on a
+// 30-second SHA1 step. Any other stored parameters mean the record is corrupt.
+export function normalizeSteamOptions(options = {}) {
+	if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+		throw new TotpError('UNSUPPORTED_PARAMETERS');
+	}
+
+	const digits = options.digits === undefined ? STEAM_DIGITS : options.digits;
+	const period = options.period === undefined ? STEAM_PERIOD : options.period;
+	const algorithm = options.algorithm === undefined ? 'SHA1' : options.algorithm;
+
+	if (digits !== STEAM_DIGITS || period !== STEAM_PERIOD || normalizeAlgorithm(algorithm) !== 'SHA1') {
+		throw new TotpError('UNSUPPORTED_PARAMETERS');
+	}
+
+	return Object.freeze({ digits: STEAM_DIGITS, period: STEAM_PERIOD, algorithm: 'SHA1' });
 }
 
 export function decodeBase32(secret) {
@@ -97,16 +118,7 @@ function encodeCounter(counter) {
 	return bytes;
 }
 
-export async function generateTotp(secret, timestampMs, options = {}) {
-	if (!Number.isFinite(timestampMs) || timestampMs < 0 || timestampMs > Number.MAX_SAFE_INTEGER) {
-		throw new TotpError('UNSUPPORTED_PARAMETERS');
-	}
-
-	const { digits, period, algorithm } = normalizeTotpOptions(options);
-	const keyBytes = decodeBase32(secret);
-	const counter = Math.floor(timestampMs / (period * 1000));
-	const counterBytes = encodeCounter(counter);
-
+async function computeBinary(keyBytes, counterBytes, algorithm) {
 	let signature;
 	try {
 		const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: { name: HASH_ALGORITHMS[algorithm] } }, false, [
@@ -119,11 +131,34 @@ export async function generateTotp(secret, timestampMs, options = {}) {
 
 	const digest = new Uint8Array(signature);
 	const offset = digest[digest.length - 1] & 0x0f;
-	const binary =
-		((digest[offset] & 0x7f) << 24) |
-		((digest[offset + 1] & 0xff) << 16) |
-		((digest[offset + 2] & 0xff) << 8) |
-		(digest[offset + 3] & 0xff);
+	return (
+		((digest[offset] & 0x7f) << 24) | ((digest[offset + 1] & 0xff) << 16) | ((digest[offset + 2] & 0xff) << 8) | (digest[offset + 3] & 0xff)
+	);
+}
+
+export async function generateTotp(secret, timestampMs, options = {}) {
+	if (!Number.isFinite(timestampMs) || timestampMs < 0 || timestampMs > Number.MAX_SAFE_INTEGER) {
+		throw new TotpError('UNSUPPORTED_PARAMETERS');
+	}
+
+	const isSteam =
+		options !== null && typeof options === 'object' && typeof options.type === 'string' && options.type.toUpperCase() === 'STEAM';
+	const { digits, period, algorithm } = isSteam ? normalizeSteamOptions(options) : normalizeTotpOptions(options);
+	const keyBytes = decodeBase32(secret);
+	const counter = Math.floor(timestampMs / (period * 1000));
+	const counterBytes = encodeCounter(counter);
+	const binary = await computeBinary(keyBytes, counterBytes, algorithm);
+
+	if (isSteam) {
+		let value = binary;
+		let steamCode = '';
+		for (let index = 0; index < STEAM_DIGITS; index += 1) {
+			steamCode += STEAM_ALPHABET[value % STEAM_ALPHABET.length];
+			value = Math.floor(value / STEAM_ALPHABET.length);
+		}
+		return steamCode;
+	}
+
 	const code = binary % 10 ** digits;
 	return code.toString().padStart(digits, '0');
 }

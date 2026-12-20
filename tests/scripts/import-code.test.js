@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { getImportCode } from '../../src/ui/scripts/import/index.js';
+import { MPO_EMBEDDED_AES_PARAMS } from '../../src/ui/scripts/import/mpo.js';
 
 function createImportApi() {
 	const code = getImportCode();
@@ -23,7 +24,7 @@ function createImportApi() {
 		'previewImport',
 		'loadSecrets',
 		'hideImportModal',
-		`${code}; return { parseJsonImport, parseFreeOTPBackup, decryptFreeOTPBackup, decodeImportFileContent };`,
+		`${code}; return { parseJsonImport, parseCSVImport, parseMpoBackup, parseFreeOTPBackup, decryptFreeOTPBackup, decodeImportFileContent };`,
 	)(
 		transferI18n().t,
 		globalThis.crypto,
@@ -301,6 +302,65 @@ describe('import module code generation', () => {
 		expect(otpauthUrls[0]).toContain('issuer=GitHub');
 	});
 
+	it('imports a Watt Toolkit (Steam++) maFile and converts Base64 shared_secret to Base32', () => {
+		const api = createImportApi();
+		const maFile = JSON.parse(readFileSync('tests/fixtures/imports/watt-toolkit-mafile.json', 'utf8'));
+
+		const entries = api.parseJsonImport(maFile);
+
+		expect(entries).toEqual([
+			{
+				serviceName: 'Steam',
+				account: 'steamuser',
+				secret: 'OJZ2BP7STWSLUD7I23Q5AYZELZB5OAFU',
+				type: 'steam',
+				digits: 5,
+				period: 30,
+				algorithm: 'SHA1',
+				counter: 0,
+			},
+		]);
+	});
+
+	it('preserves STEAM entries when importing exported CSV rows', () => {
+		const api = createImportApi();
+		const csv = [
+			'Service,Account,Secret,Type,Digits,Period,Algorithm,Counter',
+			'Steam,steamuser,OJZ2BP7STWSLUD7I23Q5AYZELZB5OAFU,STEAM,5,30,SHA1,',
+		].join('\n');
+
+		const urls = api.parseCSVImport(csv);
+
+		expect(urls).toEqual(['otpauth://steam/Steam:steamuser?secret=OJZ2BP7STWSLUD7I23Q5AYZELZB5OAFU&issuer=Steam&digits=5']);
+	});
+
+	it('imports maFiles from an array and from maFiles/accounts collections', () => {
+		const api = createImportApi();
+		const maFile = JSON.parse(readFileSync('tests/fixtures/imports/watt-toolkit-mafile.json', 'utf8'));
+		const second = { ...maFile, account_name: 'alt-account' };
+
+		for (const payload of [
+			[maFile, second],
+			{ maFiles: [maFile, second] },
+			{ accounts: [maFile, second] },
+			{ steamuser: maFile, 'alt-account': second },
+		]) {
+			const entries = api.parseJsonImport(payload);
+			expect(entries).toHaveLength(2);
+			expect(entries.map((entry) => entry.account)).toEqual(['steamuser', 'alt-account']);
+			expect(entries.every((entry) => entry.type === 'steam' && entry.digits === 5)).toBe(true);
+		}
+	});
+
+	it('skips maFile entries without a shared_secret', () => {
+		const api = createImportApi();
+		const maFile = JSON.parse(readFileSync('tests/fixtures/imports/watt-toolkit-mafile.json', 'utf8'));
+		const entries = api.parseJsonImport([{ account_name: 'broken' }, maFile, { shared_secret: '' }]);
+
+		expect(entries).toHaveLength(1);
+		expect(entries[0]).toMatchObject({ account: 'steamuser', type: 'steam' });
+	});
+
 	it('preserves account names for LastPass-compatible issuer and name fallbacks', () => {
 		const api = createImportApi();
 		const jsonData = {
@@ -346,5 +406,269 @@ describe('import module code generation', () => {
 		const api = createImportApi();
 
 		expect(() => api.parseJsonImport({ foo: 'bar' })).toThrow('未识别的 JSON 导入格式');
+	});
+});
+
+// ========== Watt Toolkit .mpo 备份 ==========
+
+function mpUint(value) {
+	if (value <= 0x7f) {
+		return Uint8Array.of(value);
+	}
+	if (value <= 0xff) {
+		return Uint8Array.of(0xcc, value);
+	}
+	if (value <= 0xffff) {
+		return Uint8Array.of(0xcd, value >> 8, value & 0xff);
+	}
+	return Uint8Array.of(0xce, (value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff);
+}
+
+function mpString(text) {
+	const bytes = new TextEncoder().encode(text);
+	if (bytes.length <= 31) {
+		return Uint8Array.of(0xa0 | bytes.length, ...bytes);
+	}
+	if (bytes.length <= 0xff) {
+		return Uint8Array.of(0xd9, bytes.length, ...bytes);
+	}
+	return Uint8Array.of(0xda, bytes.length >> 8, bytes.length & 0xff, ...bytes);
+}
+
+function mpBinary(bytes) {
+	if (bytes.length <= 0xff) {
+		return Uint8Array.of(0xc4, bytes.length, ...bytes);
+	}
+	return Uint8Array.of(0xc5, bytes.length >> 8, bytes.length & 0xff, ...bytes);
+}
+
+function mpArray(items) {
+	const header = items.length <= 15 ? Uint8Array.of(0x90 | items.length) : Uint8Array.of(0xdc, items.length >> 8, items.length & 0xff);
+	return concatBytes([header, ...items]);
+}
+
+function mpMap(entries) {
+	const header = Uint8Array.of(0x80 | entries.length);
+	return concatBytes([header, ...entries.flatMap(([key, value]) => [mpString(key), value])]);
+}
+
+function mpExt(type, data) {
+	return concatBytes([Uint8Array.of(0xc7, data.length, type), data]);
+}
+
+function concatBytes(parts) {
+	const length = parts.reduce((sum, part) => sum + part.length, 0);
+	const result = new Uint8Array(length);
+	let offset = 0;
+	for (const part of parts) {
+		result.set(part, offset);
+		offset += part.length;
+	}
+	return result;
+}
+
+function lz4LiteralBlock(bytes) {
+	const length = bytes.length;
+	const header =
+		length < 15
+			? Uint8Array.of(length << 4)
+			: Uint8Array.of(0xf0, ...Array(Math.floor((length - 15) / 255)).fill(255), (length - 15) % 255);
+	return concatBytes([header, bytes]);
+}
+
+function encodeBase32(bytes) {
+	const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+	let bits = 0;
+	let value = 0;
+	let output = '';
+	for (const byte of bytes) {
+		value = (value << 8) | byte;
+		bits += 8;
+		while (bits >= 5) {
+			output += alphabet[(value >>> (bits - 5)) & 31];
+			bits -= 5;
+		}
+	}
+	if (bits > 0) {
+		output += alphabet[(value << (5 - bits)) & 31];
+	}
+	return output;
+}
+
+async function deriveMpoKey(password, salt) {
+	const material = await globalThis.crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+	const bits = await globalThis.crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' }, material, 256);
+	return globalThis.crypto.subtle.importKey('raw', bits, { name: 'AES-GCM' }, false, ['encrypt']);
+}
+
+async function buildEnvelope(plaintext, key, purpose, salt, mode = 1) {
+	const header = concatBytes([Uint8Array.from([0x57, 0x54, 0x41, 0x21, 1, mode, purpose]), salt]);
+	const nonce = globalThis.crypto.getRandomValues(new Uint8Array(12));
+	const encrypted = new Uint8Array(
+		await globalThis.crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, additionalData: header, tagLength: 128 }, key, plaintext),
+	);
+	const ciphertext = encrypted.subarray(0, encrypted.length - 16);
+	const tag = encrypted.subarray(encrypted.length - 16);
+	return concatBytes([header, nonce, tag, ciphertext]);
+}
+
+const MPO_PASSWORD = 'ExportPass123!';
+
+async function buildMpoFixture({ compress = false, mode = 1 } = {}) {
+	const salt = globalThis.crypto.getRandomValues(new Uint8Array(16));
+	const key = await deriveMpoKey(MPO_PASSWORD, salt);
+	const secretBytes = Uint8Array.from({ length: 20 }, (_, index) => index + 1);
+	const valuePayload = mpArray([
+		mpUint(0),
+		mpMap([
+			['SecretKey', mpBinary(secretBytes)],
+			['Serial', mpString('1234567890')],
+			['Issuer', mpString('Steam')],
+		]),
+	]);
+	// Value 明文同样是 Lz4BlockArray 压缩的 MessagePack
+	const wrappedValue = mpArray([mpExt(98, mpUint(valuePayload.length)), mpBinary(lz4LiteralBlock(valuePayload))]);
+	const row = mpMap([
+		['Name', mpBinary(await buildEnvelope(new TextEncoder().encode('steamuser'), key, 1, salt, mode))],
+		['Value', mpBinary(await buildEnvelope(wrappedValue, key, 2, salt, mode))],
+	]);
+	const rows = mpArray([row]);
+
+	if (!compress) {
+		return { bytes: rows, expectedSecret: encodeBase32(secretBytes) };
+	}
+
+	const compressed = lz4LiteralBlock(rows);
+	const container = mpArray([mpExt(98, mpUint(rows.length)), mpBinary(compressed)]);
+	return { bytes: container, expectedSecret: encodeBase32(secretBytes) };
+}
+
+async function buildLegacyBlob(plaintext) {
+	const params = Uint8Array.from(MPO_EMBEDDED_AES_PARAMS);
+	const iv = params.subarray(2, 18);
+	const keyBytes = params.subarray(18).slice().reverse();
+	const key = await globalThis.crypto.subtle.importKey('raw', keyBytes, { name: 'AES-CBC' }, false, ['encrypt']);
+	// Web Crypto AES-CBC 自动应用单层 PKCS#7 填充，与 Watt Toolkit/.NET Aes.Create() 一致
+	const ciphertext = new Uint8Array(await globalThis.crypto.subtle.encrypt({ name: 'AES-CBC', iv }, key, plaintext));
+	return concatBytes([Uint8Array.of(1, 0, 0, 0), Uint8Array.of(0, 0, 0, 0), ciphertext]);
+}
+
+async function buildLegacyMpoFixture({ trailingInt = false } = {}) {
+	const secretBytes = Uint8Array.from({ length: 20 }, (_, index) => index + 1);
+	const fields = [
+		['SecretKey', mpBinary(secretBytes)],
+		['Serial', mpString('1234567890')],
+		['Issuer', mpString('Steam')],
+	];
+	// 末尾值为 1（0x01），用于验证解密后不会误把真实明文尾字节当 PKCS#7 填充截断
+	if (trailingInt) {
+		fields.push(['CodeDigits', mpUint(5)]);
+	}
+	const valuePayload = mpArray([mpUint(0), mpMap(fields)]);
+	const row = mpMap([
+		['Index', mpUint(1)],
+		['Name', mpBinary(await buildLegacyBlob(new TextEncoder().encode('Steam(steamuser)')))],
+		['Value', mpBinary(await buildLegacyBlob(valuePayload))],
+	]);
+	return { bytes: mpArray([row]), expectedSecret: encodeBase32(secretBytes) };
+}
+
+describe('Watt Toolkit .mpo backup', () => {
+	it('decrypts a legacy EmbeddedAes export without a password', async () => {
+		const api = createImportApi();
+		const { bytes, expectedSecret } = await buildLegacyMpoFixture();
+
+		const entries = await api.parseMpoBackup(bytes, '');
+
+		expect(entries).toEqual([
+			{
+				serviceName: 'Steam',
+				account: 'steamuser',
+				secret: expectedSecret,
+				type: 'steam',
+				digits: 5,
+				period: 30,
+				algorithm: 'SHA1',
+				counter: 0,
+			},
+		]);
+	});
+
+	it('decrypts a password-protected plain MessagePack backup', async () => {
+		const api = createImportApi();
+		const { bytes, expectedSecret } = await buildMpoFixture();
+
+		const entries = await api.parseMpoBackup(bytes, MPO_PASSWORD);
+
+		expect(entries).toEqual([
+			{
+				serviceName: 'Steam',
+				account: 'steamuser',
+				secret: expectedSecret,
+				type: 'steam',
+				digits: 5,
+				period: 30,
+				algorithm: 'SHA1',
+				counter: 0,
+			},
+		]);
+		expect(expectedSecret.startsWith('AEBAGBA')).toBe(true);
+	});
+
+	it('unwraps Lz4BlockArray containers', async () => {
+		const api = createImportApi();
+		const { bytes, expectedSecret } = await buildMpoFixture({ compress: true });
+
+		const entries = await api.parseMpoBackup(bytes, MPO_PASSWORD);
+
+		expect(entries).toHaveLength(1);
+		expect(entries[0].secret).toBe(expectedSecret);
+	});
+
+	it('rejects a wrong password', async () => {
+		const api = createImportApi();
+		const { bytes } = await buildMpoFixture();
+
+		await expect(api.parseMpoBackup(bytes, 'wrong-password')).rejects.toThrow();
+	});
+
+	it('reports local-only exports instead of a generic failure', async () => {
+		const api = createImportApi();
+		const { bytes } = await buildMpoFixture({ mode: 1 | 2 });
+
+		await expect(api.parseMpoBackup(bytes, MPO_PASSWORD)).rejects.toMatchObject({
+			code: 'MPO_LOCAL_PROTECTED',
+		});
+	});
+
+	it('does not truncate legacy EmbeddedAes payloads whose last byte is in 0x01..0x10', async () => {
+		const api = createImportApi();
+		const { bytes, expectedSecret } = await buildLegacyMpoFixture({ trailingInt: true });
+
+		const entries = await api.parseMpoBackup(bytes, '');
+
+		expect(entries).toHaveLength(1);
+		expect(entries[0].secret).toBe(expectedSecret);
+	});
+
+	it('skips non-Steam TOTP entries without a Steam marker in .mpo backups', async () => {
+		const api = createImportApi();
+		const secretBytes = Uint8Array.from({ length: 20 }, (_, index) => index + 1);
+		const nonSteamPayload = mpArray([mpUint(0), mpMap([['SecretKey', mpBinary(secretBytes)]])]);
+		const row = mpMap([
+			['Name', mpBinary(await buildLegacyBlob(new TextEncoder().encode('GitHub')))],
+			['Value', mpBinary(await buildLegacyBlob(nonSteamPayload))],
+		]);
+
+		const entries = await api.parseMpoBackup(mpArray([row]), '');
+
+		expect(entries).toEqual([]);
+	});
+
+	it('rejects oversized LZ4 output lengths in .mpo containers', async () => {
+		const api = createImportApi();
+		const container = mpArray([mpExt(98, mpUint(0x20000000)), mpBinary(Uint8Array.of(0))]);
+
+		await expect(api.parseMpoBackup(container, '')).rejects.toThrow();
 	});
 });

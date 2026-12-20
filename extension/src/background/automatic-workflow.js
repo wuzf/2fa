@@ -120,7 +120,8 @@ function relevantAccounts(flow) {
 		return matchingLoginAccounts(flow);
 	}
 	if (flow.retainedBindingIds.length) {
-		return flow.accounts.filter((a) => flow.boundAccountIds.includes(a.id));
+		// Autofill heuristics only handle the 6/8-digit time-based fields.
+		return flow.accounts.filter((a) => flow.boundAccountIds.includes(a.id) && a.type === 'TOTP');
 	}
 	return matchingSiteAccounts(flow);
 }

@@ -38,8 +38,8 @@ export function getOTPCode() {
     }
     function getCommittedOTPWindow(secretId, period, clockGeneration = getTrustedClockGeneration(), digits = 6) {
       const record = getOtpEngine().readCommitted(secretId);
-      return record && record.kind === 'TOTP' && record.period === period &&
-        record.clockGeneration === clockGeneration && record.digits === (Number(digits) || 6) ? record.window : null;
+      return record && (record.kind === 'TOTP' || record.kind === 'STEAM') && record.period === period &&
+        record.clockGeneration === clockGeneration && record.digits === (Number(digits) || (record.kind === 'STEAM' ? 5 : 6)) ? record.window : null;
     }
     function updateOTP(secretId, batch = null) {
       const engine = getOtpEngine();

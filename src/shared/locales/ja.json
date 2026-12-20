@@ -1364,7 +1364,10 @@
 	"Service name must be at most 50 characters (currently {0})": "サービス名は最大 50 文字である必要があります (現在 {0})",
 	"Secret is required": "シークレットキーは必須です",
 	"Secret validation failed: {message}": "シークレットキーの検証に失敗しました: {message}",
-	"Unsupported OTP type. Use TOTP or HOTP.": "サポートされていない OTP タイプです。TOTP または HOTP を使用してください。",
+	"Unsupported OTP type. Use TOTP, HOTP, or STEAM.": "サポートされていない OTP タイプです。TOTP、HOTP、または STEAM を使用してください。",
+	"Steam Guard codes always have 5 characters": "Steam Guard コードは常に 5 文字です",
+	"Steam Guard codes always refresh every 30 seconds": "Steam Guard コードは常に 30 秒ごとに更新されます",
+	"Steam Guard codes always use SHA1": "Steam Guard コードは常に SHA1 を使用します",
 	"OTP codes must have 6 or 8 digits": "OTP コードは 6 桁または 8 桁でなければなりません",
 	"TOTP periods must be 30, 60, or 120 seconds": "TOTP 期間は 30、60、または 120 秒である必要があります",
 	"Hash algorithm must be SHA1, SHA256, or SHA512": "ハッシュ アルゴリズムは SHA1、SHA256、または SHA512 である必要があります",
@@ -1404,7 +1407,6 @@
 	"Service name \"{0}\" must be at most 50 characters": "サービス名 \"{0}\" は 50 文字以下にする必要があります",
 	"Please enter the Base32 secret provided by your 2FA service": "2FA サービスから提供された Base32 シークレットキーを入力してください",
 	"Secret security notice: {message}": "シークレットキーの安全性に関する注意: {message}",
-	"Unsupported OTP type \"{0}\". Choose TOTP (time-based) or HOTP (counter-based).": "OTP の種類「{0}」には対応していません。TOTP (時刻ベース) または HOTP (カウンターベース) を選択してください。",
 	"Invalid OTP length ({0}). Only 6 or 8 digits are supported.": "OTP 長さ ({0}) が無効です。 6 桁または 8 桁のみがサポートされます。",
 	"Invalid TOTP period ({0} seconds). Use 30, 60, or 120 seconds.": "TOTP 期間 ({0} 秒) が無効です。 30、60、または 120 秒を使用します。",
 	"Unsupported hash algorithm \"{0}\". Choose SHA1, SHA256, or SHA512.": "サポートされていないハッシュ アルゴリズム \"{0}\"。 SHA1、SHA256、または SHA512 を選択します。",
@@ -1885,5 +1887,12 @@
 	"Remove catalog": "カタログを削除",
 	"From {repository}": "{repository} から",
 	"{repository} is unavailable. Try again later.": "{repository} を読み込めません。しばらくしてから再試行してください。",
-	"Enter a public GitHub repository as owner/name.": "公開 GitHub リポジトリを 所有者/名前 の形式で入力してください。"
+	"Enter a public GitHub repository as owner/name.": "公開 GitHub リポジトリを 所有者/名前 の形式で入力してください。",
+	"Steam Guard (5 characters)": "Steam Guard (5文字)",
+	"Steam Guard codes always use 5 characters, a 30-second period, and SHA1.": "Steam Guard コードは常に 5 文字、30 秒周期、SHA1 を使用します。",
+	"Unsupported OTP type \"{0}\". Choose TOTP (time-based), HOTP (counter-based), or STEAM (Steam Guard).": "OTP の種類「{0}」には対応していません。TOTP (時刻ベース)、HOTP (カウンターベース)、または STEAM (Steam Guard) を選択してください。",
+	"Encrypted Watt Toolkit token backup detected. Enter the password set when exporting.": "Watt Toolkit の暗号化トークンバックアップを検出しました。エクスポート時に設定したパスワードを入力してください。",
+	"This .mpo uses local-only or unprotected export and cannot be read here. Re-export it in Watt Toolkit with password protection enabled.": "この .mpo はローカル暗号化またはパスワードなしでエクスポートされているため、Web では読み取れません。Watt Toolkit でパスワード保護を有効にして再エクスポートしてください。",
+	"No account name · 5-character Steam Guard": "アカウント名なし · 5 文字の Steam Guard",
+	"Steam Guard codes can be viewed and copied but are not autofilled yet": "Steam Guard コードは表示とコピーのみ可能で、自動入力にはまだ対応していません"
 }

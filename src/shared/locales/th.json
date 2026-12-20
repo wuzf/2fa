@@ -1364,7 +1364,6 @@
 	"Service name must be at most 50 characters (currently {0})": "ชื่อบริการต้องมีอักขระไม่เกิน 50 ตัว (ปัจจุบันคือ {0})",
 	"Secret is required": "ต้องระบุคีย์ลับ",
 	"Secret validation failed: {message}": "การตรวจสอบคีย์ลับล้มเหลว: {message}",
-	"Unsupported OTP type. Use TOTP or HOTP.": "ไม่รองรับประเภท OTP ใช้ TOTP หรือ HOTP",
 	"OTP codes must have 6 or 8 digits": "รหัส OTP ต้องมีตัวเลข 6 หรือ 8 หลัก",
 	"TOTP periods must be 30, 60, or 120 seconds": "ระยะเวลาของ TOTP ต้องเป็น 30, 60 หรือ 120 วินาที",
 	"Hash algorithm must be SHA1, SHA256, or SHA512": "อัลกอริธึมแฮชต้องเป็น SHA1, SHA256 หรือ SHA512",
@@ -1404,7 +1403,6 @@
 	"Service name \"{0}\" must be at most 50 characters": "ชื่อบริการ \"{0}\" ต้องมีอักขระไม่เกิน 50 ตัว",
 	"Please enter the Base32 secret provided by your 2FA service": "โปรดป้อนคีย์ลับ Base32 ที่ได้รับจากบริการ 2FA ของคุณ",
 	"Secret security notice: {message}": "ข้อควรระวังด้านความปลอดภัยของคีย์ลับ: {message}",
-	"Unsupported OTP type \"{0}\". Choose TOTP (time-based) or HOTP (counter-based).": "ไม่รองรับประเภท OTP \"{0}\" โปรดเลือก TOTP (ตามเวลา) หรือ HOTP (ตามตัวนับ)",
 	"Invalid OTP length ({0}). Only 6 or 8 digits are supported.": "ความยาว OTP ({0}) ไม่ถูกต้อง รองรับเฉพาะตัวเลข 6 หรือ 8 หลักเท่านั้น",
 	"Invalid TOTP period ({0} seconds). Use 30, 60, or 120 seconds.": "ระยะเวลา TOTP ไม่ถูกต้อง ({0} วินาที) ใช้ 30, 60 หรือ 120 วินาที",
 	"Unsupported hash algorithm \"{0}\". Choose SHA1, SHA256, or SHA512.": "อัลกอริธึมแฮชที่ไม่รองรับ \"{0}\" เลือก SHA1, SHA256 หรือ SHA512",
@@ -1885,5 +1883,16 @@
 	"Remove catalog": "นำแคตตาล็อกออก",
 	"From {repository}": "จาก {repository}",
 	"{repository} is unavailable. Try again later.": "{repository} ไม่พร้อมใช้งาน โปรดลองอีกครั้งภายหลัง",
-	"Enter a public GitHub repository as owner/name.": "ป้อนที่เก็บ GitHub สาธารณะในรูปแบบ เจ้าของ/ชื่อ"
+	"Enter a public GitHub repository as owner/name.": "ป้อนที่เก็บ GitHub สาธารณะในรูปแบบ เจ้าของ/ชื่อ",
+	"Steam Guard (5 characters)": "Steam Guard (5 ตัวอักษร)",
+	"Steam Guard codes always use 5 characters, a 30-second period, and SHA1.": "รหัส Steam Guard ใช้ 5 ตัวอักษร คาบ 30 วินาที และ SHA1 เสมอ",
+	"Unsupported OTP type. Use TOTP, HOTP, or STEAM.": "ไม่รองรับประเภท OTP ใช้ TOTP, HOTP หรือ STEAM",
+	"Steam Guard codes always have 5 characters": "รหัส Steam Guard มี 5 ตัวอักษรเสมอ",
+	"Steam Guard codes always refresh every 30 seconds": "รหัส Steam Guard จะรีเฟรชทุก 30 วินาทีเสมอ",
+	"Steam Guard codes always use SHA1": "รหัส Steam Guard ใช้ SHA1 เสมอ",
+	"Unsupported OTP type \"{0}\". Choose TOTP (time-based), HOTP (counter-based), or STEAM (Steam Guard).": "ไม่รองรับประเภท OTP \"{0}\" โปรดเลือก TOTP (ตามเวลา), HOTP (ตามตัวนับ) หรือ STEAM (Steam Guard)",
+	"Encrypted Watt Toolkit token backup detected. Enter the password set when exporting.": "ตรวจพบข้อมูลสำรองโทเค็น Watt Toolkit ที่เข้ารหัส โปรดป้อนรหัสผ่านที่ตั้งไว้ตอนส่งออก",
+	"This .mpo uses local-only or unprotected export and cannot be read here. Re-export it in Watt Toolkit with password protection enabled.": "ไฟล์ .mpo นี้ส่งออกด้วยการป้องกันในเครื่องหรือไม่มีรหัสผ่าน และไม่สามารถอ่านได้ที่นี่ โปรดส่งออกใหม่ใน Watt Toolkit โดยเปิดการป้องกันด้วยรหัสผ่าน",
+	"No account name · 5-character Steam Guard": "ไม่มีชื่อบัญชี · Steam Guard 5 ตัวอักษร",
+	"Steam Guard codes can be viewed and copied but are not autofilled yet": "สามารถดูและคัดลอกรหัส Steam Guard ได้ แต่ยังไม่รองรับการกรอกอัตโนมัติ"
 }

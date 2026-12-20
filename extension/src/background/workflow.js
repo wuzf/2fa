@@ -160,7 +160,7 @@ export async function fillAccount(
 	{ userCommand = false } = {},
 ) {
 	const account = sanitizeAccountMetadata(rawAccount);
-	if (!account) {
+	if (!account || account.type === 'STEAM') {
 		throw new ExtensionError('INVALID_REQUEST');
 	}
 	if (typeof confirmFocused !== 'boolean' || typeof automatic !== 'boolean') {
@@ -330,7 +330,7 @@ export async function copyAccountCodes({ nonce, accounts: rawAccounts, includeNe
 			return { id: result.id, error: { code: result.error.code, message: result.error.message, messageKey: result.error.messageKey } };
 		}
 		try {
-			return { id: result.id, ...validateGeneratedCode(result, accounts[index].digits, timing, includeNext) };
+			return { id: result.id, ...validateGeneratedCode(result, accounts[index], timing, includeNext) };
 		} catch (error) {
 			if (error?.code === 'CODE_EXPIRED') {
 				return { id: result.id, error: { code: error.code, message: error.message, messageKey: error.messageKey } };

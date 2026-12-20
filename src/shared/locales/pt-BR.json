@@ -1364,7 +1364,6 @@
 	"Service name must be at most 50 characters (currently {0})": "O nome do serviço deve ter no máximo 50 caracteres (atualmente {0})",
 	"Secret is required": "A chave secreta é obrigatória",
 	"Secret validation failed: {message}": "Falha na validação da chave secreta: {message}",
-	"Unsupported OTP type. Use TOTP or HOTP.": "Tipo de OTP não compatível. Utilize TOTP ou HOTP.",
 	"OTP codes must have 6 or 8 digits": "Os códigos OTP devem ter 6 ou 8 dígitos",
 	"TOTP periods must be 30, 60, or 120 seconds": "Os períodos TOTP devem ser de 30, 60 ou 120 segundos",
 	"Hash algorithm must be SHA1, SHA256, or SHA512": "O algoritmo de hash deve ser SHA1, SHA256 ou SHA512",
@@ -1404,7 +1403,6 @@
 	"Service name \"{0}\" must be at most 50 characters": "O nome do serviço \"{0}\" deve ter no máximo 50 caracteres",
 	"Please enter the Base32 secret provided by your 2FA service": "Insira a chave secreta Base32 fornecida pelo seu serviço 2FA",
 	"Secret security notice: {message}": "Aviso de segurança de chave secreta: {message}",
-	"Unsupported OTP type \"{0}\". Choose TOTP (time-based) or HOTP (counter-based).": "Tipo de OTP não suportado \"{0}\". Escolha TOTP (baseado em tempo) ou HOTP (baseado em contador).",
 	"Invalid OTP length ({0}). Only 6 or 8 digits are supported.": "Comprimento OTP inválido ({0}). Apenas 6 ou 8 dígitos são suportados.",
 	"Invalid TOTP period ({0} seconds). Use 30, 60, or 120 seconds.": "Período TOTP inválido ({0} segundos). Use 30, 60 ou 120 segundos.",
 	"Unsupported hash algorithm \"{0}\". Choose SHA1, SHA256, or SHA512.": "Algoritmo hash não suportado \"{0}\". Escolha SHA1, SHA256 ou SHA512.",
@@ -1885,5 +1883,16 @@
 	"Remove catalog": "Remover catálogo",
 	"From {repository}": "De {repository}",
 	"{repository} is unavailable. Try again later.": "{repository} não está disponível. Tente novamente mais tarde.",
-	"Enter a public GitHub repository as owner/name.": "Digite um repositório público do GitHub no formato proprietário/nome."
+	"Enter a public GitHub repository as owner/name.": "Digite um repositório público do GitHub no formato proprietário/nome.",
+	"Steam Guard (5 characters)": "Steam Guard (5 caracteres)",
+	"Steam Guard codes always use 5 characters, a 30-second period, and SHA1.": "Os códigos do Steam Guard sempre usam 5 caracteres, período de 30 segundos e SHA1.",
+	"Unsupported OTP type. Use TOTP, HOTP, or STEAM.": "Tipo de OTP não suportado. Use TOTP, HOTP ou STEAM.",
+	"Steam Guard codes always have 5 characters": "Os códigos do Steam Guard sempre têm 5 caracteres",
+	"Steam Guard codes always refresh every 30 seconds": "Os códigos do Steam Guard sempre são atualizados a cada 30 segundos",
+	"Steam Guard codes always use SHA1": "Os códigos do Steam Guard sempre usam SHA1",
+	"Unsupported OTP type \"{0}\". Choose TOTP (time-based), HOTP (counter-based), or STEAM (Steam Guard).": "Tipo de OTP \"{0}\" não suportado. Escolha TOTP (baseado em tempo), HOTP (baseado em contador) ou STEAM (Steam Guard).",
+	"Encrypted Watt Toolkit token backup detected. Enter the password set when exporting.": "Backup criptografado de tokens do Watt Toolkit detectado. Digite a senha definida na exportação.",
+	"This .mpo uses local-only or unprotected export and cannot be read here. Re-export it in Watt Toolkit with password protection enabled.": "Este .mpo foi exportado com proteção local ou sem senha e não pode ser lido aqui. Exporte novamente no Watt Toolkit com proteção por senha.",
+	"No account name · 5-character Steam Guard": "Sem nome de conta · Steam Guard de 5 caracteres",
+	"Steam Guard codes can be viewed and copied but are not autofilled yet": "Os códigos do Steam Guard podem ser vistos e copiados, mas ainda não são preenchidos automaticamente"
 }

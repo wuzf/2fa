@@ -1,6 +1,6 @@
 import { localizedError } from '../shared/localized-error.js';
 import { LIMITS, accountMetadataMatches, isPlainObject, sanitizeAccountMetadata } from '../shared/protocol.js';
-import { TotpError, decodeBase32, generateTotp, normalizeTotpOptions } from '../shared/totp.js';
+import { TotpError, decodeBase32, generateTotp, normalizeSteamOptions, normalizeTotpOptions } from '../shared/totp.js';
 import { getSearchFamilyNames } from '../../../src/shared/search-filter.js';
 import { getOtherServiceAccounts } from '../shared/search-family.js';
 import { normalizeInstanceOrigin } from '../shared/origin.js';
@@ -184,7 +184,6 @@ function normalizeSecretRecord(value) {
 	const id = normalizeSourceAccountId(value.id);
 	const account = value.account === undefined ? '' : value.account;
 	const type = value.type === undefined ? 'TOTP' : value.type;
-	const digits = value.digits === undefined ? 6 : value.digits;
 	const period = value.period === undefined ? 30 : value.period;
 	const algorithm = value.algorithm === undefined ? 'SHA1' : value.algorithm;
 
@@ -194,13 +193,14 @@ function normalizeSecretRecord(value) {
 		!requiredString(account, 500, true) ||
 		!requiredString(value.secret, 2048) ||
 		typeof type !== 'string' ||
-		!['TOTP', 'HOTP'].includes(type.toUpperCase())
+		!['TOTP', 'HOTP', 'STEAM'].includes(type.toUpperCase())
 	) {
 		throw invalidResponse();
 	}
 
 	let options;
 	const normalizedType = type.toUpperCase();
+	const digits = value.digits === undefined ? (normalizedType === 'STEAM' ? 5 : 6) : value.digits;
 	try {
 		if (normalizedType === 'HOTP') {
 			// HOTP does not use period. Restored accounts may legitimately store 0
@@ -211,6 +211,8 @@ function normalizeSecretRecord(value) {
 				throw invalidResponse();
 			}
 			options = { digits: commonOptions.digits, algorithm: commonOptions.algorithm };
+		} else if (normalizedType === 'STEAM') {
+			options = normalizeSteamOptions({ digits, period, algorithm });
 		} else {
 			options = normalizeTotpOptions({ digits, period, algorithm });
 		}
@@ -326,12 +328,22 @@ function remainingInPeriod(serverTimeMs, period) {
 	return elapsed === 0 ? periodMs : periodMs - elapsed;
 }
 
+function isValidCode(code, type, digits) {
+	if (typeof code !== 'string' || code.length !== digits) {
+		return false;
+	}
+	if (type === 'STEAM') {
+		return /^[2-9BCDFGHJKMNPQRTVWXY]+$/.test(code);
+	}
+	return /^\d+$/.test(code);
+}
+
 function findExpectedRecord(records, id, expectedAccount) {
 	const record = records.find((item) => item.id === id);
 	if (!record) {
 		throw new BridgeError(BRIDGE_ERROR_CODES.ACCOUNT_NOT_FOUND);
 	}
-	if (record.type !== 'TOTP' || !accountMetadataMatches(toAccountMetadata(record), expectedAccount)) {
+	if (!['TOTP', 'STEAM'].includes(record.type) || !accountMetadataMatches(toAccountMetadata(record), expectedAccount)) {
 		throw new BridgeError(BRIDGE_ERROR_CODES.ACCOUNT_CHANGED);
 	}
 	return record;
@@ -347,7 +359,7 @@ export async function listTotpAccounts({ instanceOrigin, signal, fetchImpl = glo
 	const familyNames = getSearchFamilyNames(publicRecords);
 	const otherServices = getOtherServiceAccounts(publicRecords);
 	const accounts = publicRecords
-		.filter((record) => record.type === 'TOTP')
+		.filter((record) => record.type === 'TOTP' || record.type === 'STEAM')
 		.map((record) => toAccountMetadata(record, familyNames.get(record), otherServices.has(record)));
 	return withDiagnostics ? { accounts, unavailableAccounts } : accounts;
 }
@@ -436,12 +448,7 @@ async function generateCodeWithSources(
 			}
 			continue;
 		}
-		if (
-			typeof code !== 'string' ||
-			code.length !== record.digits ||
-			!/^\d+$/.test(code) ||
-			(includeNext && (typeof nextCode !== 'string' || nextCode.length !== record.digits || !/^\d+$/.test(nextCode)))
-		) {
+		if (!isValidCode(code, record.type, record.digits) || (includeNext && !isValidCode(nextCode, record.type, record.digits))) {
 			throw new BridgeError(BRIDGE_ERROR_CODES.INTERNAL_ERROR);
 		}
 
@@ -598,7 +605,7 @@ export function listOfflineAccounts(snapshot, { withDiagnostics = false } = {}) 
 	const families = getSearchFamilyNames(publicRecords);
 	const otherServices = getOtherServiceAccounts(publicRecords);
 	const accounts = publicRecords
-		.filter((record) => record.type === 'TOTP')
+		.filter((record) => record.type === 'TOTP' || record.type === 'STEAM')
 		.map((record) => toAccountMetadata(record, families.get(record), otherServices.has(record)));
 	return withDiagnostics ? { accounts, unavailableAccounts } : accounts;
 }

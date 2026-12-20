@@ -160,6 +160,7 @@ export function normalizeBackupSecrets(secrets = [], _timestamp = new Date().toI
 				return null;
 			}
 
+			const type = parseBackupType(pickBackupValue(secret.type, secret.tokenType));
 			return {
 				// Keep legacy numeric ids: extension bindings and favourites reference them.
 				id:
@@ -169,8 +170,8 @@ export function normalizeBackupSecrets(secrets = [], _timestamp = new Date().toI
 				name: normalizedName,
 				account: String(secret.account || secret.label || '').trim(),
 				secret: cleanSecret,
-				type: parseBackupType(pickBackupValue(secret.type, secret.tokenType)),
-				digits: parseBackupDefaultedInteger(secret.digits, 6),
+				type,
+				digits: parseBackupDefaultedInteger(secret.digits, type === 'STEAM' ? 5 : 6),
 				period: parseBackupDefaultedInteger(pickBackupValue(secret.period, secret.timeStep), 30),
 				algorithm: parseBackupAlgorithm(pickBackupValue(secret.algorithm, secret.algo)),
 				counter: parseBackupInteger(secret.counter, 0),
@@ -627,13 +628,14 @@ function decodeCsvBackupContent(content, options = {}) {
 		}
 
 		entryNumbers.push(i);
+		const type = parseBackupType(fields[typeIndex]);
 		secrets.push({
 			id: crypto.randomUUID(),
 			name,
 			account: String(fields[accountIndex] || '').trim(),
 			secret: cleanSecret,
-			type: parseBackupType(fields[typeIndex]),
-			digits: parseBackupDefaultedInteger(fields[digitsIndex], 6),
+			type,
+			digits: parseBackupDefaultedInteger(fields[digitsIndex], type === 'STEAM' ? 5 : 6),
 			period: parseBackupDefaultedInteger(fields[periodIndex], 30),
 			algorithm: parseBackupAlgorithm(fields[algorithmIndex]),
 			counter: parseBackupInteger(fields[counterIndex], 0),
@@ -719,13 +721,14 @@ function decodeHtmlTableBackupContent(content, options = {}) {
 		entryNumbers.push(index + 1);
 		const hasCounterColumn = cells.length >= 9;
 		const account = normalizeLegacyHtmlAccount(cells[1]);
+		const type = parseBackupType(cells[3]);
 		secrets.push({
 			id: crypto.randomUUID(),
 			name,
 			account,
 			secret: cleanSecret,
-			type: parseBackupType(cells[3]),
-			digits: parseBackupDefaultedInteger(cells[4], 6),
+			type,
+			digits: parseBackupDefaultedInteger(cells[4], type === 'STEAM' ? 5 : 6),
 			period: parseBackupDefaultedInteger(cells[5], 30),
 			algorithm: parseBackupAlgorithm(cells[6]),
 			counter: hasCounterColumn ? parseBackupInteger(cells[7], 0) : 0,
@@ -1010,6 +1013,7 @@ function buildOTPAuthUrl(secret) {
 	const serviceName = String(secret.name || 'Unknown').trim() || 'Unknown';
 	const accountName = String(secret.account || '').trim();
 	const label = accountName ? `${encodeURIComponent(serviceName)}:${encodeURIComponent(accountName)}` : encodeURIComponent(serviceName);
+	const type = String(secret.type || 'TOTP').toUpperCase();
 	const params = new URLSearchParams();
 
 	params.set(
@@ -1018,9 +1022,9 @@ function buildOTPAuthUrl(secret) {
 			.replace(/[\s\-+]/g, '')
 			.toUpperCase(),
 	);
-	params.set('digits', String(secret.digits || 6));
+	params.set('digits', String(secret.digits || (type === 'STEAM' ? 5 : 6)));
 
-	if (String(secret.type || 'TOTP').toUpperCase() === 'HOTP') {
+	if (type === 'HOTP') {
 		params.set('counter', String(secret.counter || 0));
 		params.set('algorithm', String(secret.algorithm || 'SHA1').toUpperCase());
 		if (serviceName) {
@@ -1034,7 +1038,8 @@ function buildOTPAuthUrl(secret) {
 	if (serviceName) {
 		params.set('issuer', serviceName);
 	}
-	return `otpauth://totp/${label}?${params.toString()}`;
+	const scheme = type === 'STEAM' ? 'steam' : 'totp';
+	return `otpauth://${scheme}/${label}?${params.toString()}`;
 }
 
 // Returns null when the line is not a readable otpauth URL. The secret is not checked here.
@@ -1052,7 +1057,15 @@ function parseOTPAuthUrl(uri) {
 	} catch {
 		return null;
 	}
-	const type = parseBackupType(url.hostname);
+	let type = parseBackupType(url.hostname);
+	if (
+		type === 'TOTP' &&
+		String(url.searchParams.get('encoder') || '')
+			.trim()
+			.toLowerCase() === 'steam'
+	) {
+		type = 'STEAM';
+	}
 	const rawLabel = url.pathname.replace(/^\//, '');
 	const literalColonIndex = rawLabel.indexOf(':');
 	const issuerParam = url.searchParams.get('issuer') || '';
@@ -1086,7 +1099,7 @@ function parseOTPAuthUrl(uri) {
 		account: account || '',
 		secret: cleanSecret,
 		type,
-		digits: parseBackupDefaultedInteger(url.searchParams.get('digits'), 6),
+		digits: parseBackupDefaultedInteger(url.searchParams.get('digits'), type === 'STEAM' ? 5 : 6),
 		period: parseBackupDefaultedInteger(url.searchParams.get('period'), 30),
 		algorithm: parseBackupAlgorithm(url.searchParams.get('algorithm')),
 		counter: parseBackupInteger(url.searchParams.get('counter'), 0),
@@ -1198,7 +1211,7 @@ function extractEmbeddedJsonFromHtml(content) {
 }
 
 function extractOTPAuthUrlsFromHtml(content) {
-	const matches = String(content).match(/otpauth:\/\/(?:totp|hotp)\/[^"'<>\s]+/gi) || [];
+	const matches = String(content).match(/otpauth:\/\/(?:totp|hotp|steam)\/[^"'<>\s]+/gi) || [];
 	return matches.map((item) => decodeHtmlEntities(item));
 }
 
@@ -1331,20 +1344,33 @@ function getSecretStructureErrors(secret) {
 function getOtpParameterErrors(secret) {
 	const errors = [];
 	const type = secret.type;
-	if (type !== 'TOTP' && type !== 'HOTP') {
-		errors.push('不支持的OTP类型，仅支持TOTP或HOTP');
+	const isSteam = type === 'STEAM';
+	if (type !== 'TOTP' && type !== 'HOTP' && !isSteam) {
+		errors.push('不支持的OTP类型，仅支持TOTP、HOTP或STEAM');
 	}
-	if (secret.digits !== 6 && secret.digits !== 8) {
-		errors.push('验证码位数仅支持6位或8位');
-	}
-	if (!['SHA1', 'SHA256', 'SHA512'].includes(secret.algorithm)) {
-		errors.push('哈希算法仅支持SHA1、SHA256或SHA512');
-	}
-	if (type === 'TOTP' && !(Number.isSafeInteger(secret.period) && secret.period > 0)) {
-		errors.push('TOTP周期必须是正整数');
-	}
-	if (type === 'HOTP' && !(Number.isSafeInteger(secret.counter) && secret.counter >= 0)) {
-		errors.push('HOTP计数器必须是非负安全整数');
+	if (isSteam) {
+		if (secret.digits !== 5) {
+			errors.push('Steam 验证码固定为5位字符');
+		}
+		if (secret.algorithm !== 'SHA1') {
+			errors.push('Steam 验证码固定使用SHA1算法');
+		}
+		if (secret.period !== 30) {
+			errors.push('Steam 验证码的刷新周期固定为30秒');
+		}
+	} else {
+		if (secret.digits !== 6 && secret.digits !== 8) {
+			errors.push('验证码位数仅支持6位或8位');
+		}
+		if (!['SHA1', 'SHA256', 'SHA512'].includes(secret.algorithm)) {
+			errors.push('哈希算法仅支持SHA1、SHA256或SHA512');
+		}
+		if (type === 'TOTP' && !(Number.isSafeInteger(secret.period) && secret.period > 0)) {
+			errors.push('TOTP周期必须是正整数');
+		}
+		if (type === 'HOTP' && !(Number.isSafeInteger(secret.counter) && secret.counter >= 0)) {
+			errors.push('HOTP计数器必须是非负安全整数');
+		}
 	}
 
 	return errors;

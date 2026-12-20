@@ -37,6 +37,7 @@ Explore the [full community catalog](https://github.com/wuzf/2fa-theme-mytheme).
 ## Key features
 
 - **Add accounts** by scanning a QR code, pasting a screenshot or dropping an image.
+- **Steam Guard** tokens (5 characters, 30-second period, SHA1) can be added directly or imported in bulk from Watt Toolkit (Steam++) `.mpo` files (password-protected or older unprotected exports) and `.mafile` files.
 - **Autofill TOTP codes** in Chrome, Edge or Firefox on sites you approve.
 - **Use codes offline** on your phone after opening the installed web app once while online.
 - **Move your accounts** between 2FA and other authenticators, including Google Authenticator, Aegis, Ente Auth and Bitwarden. You can also import from 2FAS and export to TXT, JSON, CSV or HTML.
@@ -48,7 +49,7 @@ The web app and extensions support 15 languages. CSV and HTML backups work acros
 
 Install **2FA Authenticator Assistant** from the **[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**.
 
-Open the installation link in the corresponding browser. After installation, enter your self-hosted 2FA instance URL in the extension settings and sign in to that instance in the same browser to view, copy, and fill TOTP codes. Automatic filling requires permission for each website, which you can grant the first time you fill a code there. The extension requires a deployed instance of this project, and its interface supports the 15 languages listed above. Firefox desktop and Android require version 153 or later and normal tabs; desktop container tabs and private tabs on either platform are not supported. Firefox for Android is supported from version 1.2.0 in the add-on store, but has not yet been tested on a physical device. Firefox for Android does not provide extension keyboard shortcuts. A user has confirmed that the extension works in Edge for Android.
+Open the installation link in the corresponding browser. After installation, enter your self-hosted 2FA instance URL in the extension settings and sign in to that instance in the same browser to view, copy, and fill TOTP codes. Automatic filling requires permission for each website, which you can grant the first time you fill a code there. Steam accounts appear under "All accounts", where their 5-character Steam Guard codes can be viewed and copied. The extension requires a deployed instance of this project, and its interface supports the 15 languages listed above. Firefox desktop and Android require version 153 or later and normal tabs; desktop container tabs and private tabs on either platform are not supported. Firefox for Android is supported from version 1.2.0 in the add-on store, but has not yet been tested on a physical device. Firefox for Android does not provide extension keyboard shortcuts. A user has confirmed that the extension works in Edge for Android.
 
 Read the [installation guide](docs/BROWSER_EXTENSION.md) and privacy policies for [Chrome and Edge](extension/PRIVACY.md) and [Firefox](extension/PRIVACY_FIREFOX.md) in Simplified Chinese.
 
@@ -138,7 +139,7 @@ The `Sync Upstream` workflow is designed to always complete upgrades on **the sa
 Click the **+** button in the bottom right to add an account.
 
 - **Scan QR Code** — Use your camera, upload a QR code image, paste a screenshot or drag an image into the dialog.
-- **Add Manually** — Enter the service name and Base32 secret. Open the advanced settings to change the number of digits, period or algorithm.
+- **Add Manually** — Enter the service name and Base32 secret. Open the advanced settings to choose TOTP, HOTP, or Steam Guard and adjust the number of digits, period or algorithm.
 
 ### Daily Use
 
@@ -156,16 +157,17 @@ Choose **+ → Batch Import** and upload a file or paste the exported text.
 
 **Compatible Formats:**
 
-| Source                 | Format                                     |
-| ---------------------- | ------------------------------------------ |
-| Universal              | `otpauth://` URI text (TXT), CSV, HTML     |
-| Google Authenticator   | Migration QR code (`otpauth-migration://`) |
-| Aegis                  | JSON export file                           |
-| 2FAS                   | `.2fas` export file                        |
-| Bitwarden              | JSON or Authenticator CSV export           |
-| LastPass Authenticator | JSON export file                           |
-| andOTP                 | JSON export file                           |
-| Ente Auth              | Export file                                |
+| Source                 | Format                                                      |
+| ---------------------- | ----------------------------------------------------------- |
+| Universal              | `otpauth://` URI text (TXT), CSV, HTML                      |
+| Google Authenticator   | Migration QR code (`otpauth-migration://`)                  |
+| Aegis                  | JSON export file                                            |
+| 2FAS                   | `.2fas` export file                                         |
+| Bitwarden              | JSON or Authenticator CSV export                            |
+| LastPass Authenticator | JSON export file                                            |
+| andOTP                 | JSON export file                                            |
+| Ente Auth              | Export file                                                 |
+| Watt Toolkit (Steam++) | `.mpo` (password-protected or older unprotected), `.mafile` |
 
 <a name="bulk-export"></a>
 
@@ -227,7 +229,7 @@ Open the installed app once while online so it can prepare your offline data.
 
 ### Chrome / Edge / Firefox TOTP Filling
 
-Click the extension to select an account. For a previously bound account, press `Ctrl+Shift+U` (`Command+Shift+U` on macOS). On sites you approve, the extension can fill a single field or six or eight separate digit fields. If several accounts match, you can choose one. The form stays open for you to submit.
+Click the extension to select an account. For a previously bound account, press `Ctrl+Shift+U` (`Command+Shift+U` on macOS). On sites you approve, the extension can fill a single field or six or eight separate digit fields. If several accounts match, you can choose one. The form stays open for you to submit. Steam Guard codes are 5 characters and can be viewed and copied in the extension, but are not autofilled.
 
 After signing in to the 2FA instance in the same browser profile and granting instance access, you can close the instance tab. By default, the extension reads secrets through the valid session and computes codes in background memory for each task; sign in again when the session expires. Explicitly enabling offline use saves an independent local secret cache so codes remain available without a network connection or an open instance tab. The cache has no additional password encryption. Authorized extension code can read the entire secret list, but seeds are never sent to the popup or target site. Open Shadow DOM and same-origin iframe fields are supported; HOTP, cross-origin iframes, closed Shadow DOM, and private browsing are not supported.
 
@@ -257,7 +259,7 @@ https://your-worker.workers.dev/otp/YOUR_SECRET_KEY?digits=8&period=60
 https://your-worker.workers.dev/otp/YOUR_SECRET_KEY?type=hotp&counter=5
 ```
 
-Parameters: `type` (totp/hotp), `digits` (6/8), `period` (30/60/120), `algorithm` (sha1/sha256/sha512), `counter` (for HOTP)
+Parameters: `type` (totp/hotp/steam), `digits` (6/8; fixed at 5 for Steam), `period` (30/60/120; fixed at 30 for Steam), `algorithm` (sha1/sha256/sha512; fixed at sha1 for Steam), `counter` (for HOTP)
 
 TOTP pages show both the current and next codes, each available to copy, and update in place when the period ends. HOTP pages use the counter specified in the link; copying does not advance it.
 

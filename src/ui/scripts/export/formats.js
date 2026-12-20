@@ -206,13 +206,14 @@ export function getStandardFormatsCode() {
     function buildLocalOTPAuthUrl(secret) {
       const serviceName = String(secret.name || 'Unknown').trim() || 'Unknown';
       const accountName = secret.account ? String(secret.account).trim() : '';
-      const type = String(secret.type || 'TOTP').toUpperCase() === 'HOTP' ? 'HOTP' : 'TOTP';
+      const rawType = String(secret.type || 'TOTP').toUpperCase();
+      const type = rawType === 'HOTP' ? 'HOTP' : rawType === 'STEAM' ? 'STEAM' : 'TOTP';
       const label = accountName
         ? encodeURIComponent(serviceName) + ':' + encodeURIComponent(accountName)
         : encodeURIComponent(serviceName);
       const params = new URLSearchParams({
         secret: String(secret.secret || '').replace(/[\\s\\-+]/g, '').toUpperCase(),
-        digits: String(secret.digits || 6),
+        digits: String(secret.digits || (type === 'STEAM' ? 5 : 6)),
         algorithm: String(secret.algorithm || 'SHA1').toUpperCase()
       });
 
@@ -226,7 +227,8 @@ export function getStandardFormatsCode() {
       }
 
       params.set('period', String(secret.period || 30));
-      return 'otpauth://totp/' + label + '?' + params.toString();
+      const scheme = type === 'STEAM' ? 'steam' : 'totp';
+      return 'otpauth://' + scheme + '/' + label + '?' + params.toString();
     }
 
     async function exportAsOTPAuth(sortedSecrets, options = {}) {
@@ -250,16 +252,17 @@ export function getStandardFormatsCode() {
         count: sortedSecrets.length,
         secrets: sortedSecrets.map(secret => {
           const type = secret.type || 'TOTP';
+          const normalizedType = type.toUpperCase();
           const entry = {
             issuer: secret.name,
             account: secret.account || '',
             secret: secret.secret.toUpperCase(),
             type: type,
-            digits: secret.digits || 6,
+            digits: secret.digits || (normalizedType === 'STEAM' ? 5 : 6),
             period: secret.period || 30,
             algorithm: secret.algorithm || 'SHA1'
           };
-          if (type.toUpperCase() === 'HOTP') {
+          if (normalizedType === 'HOTP') {
             entry.counter = secret.counter || 0;
           }
           return entry;
@@ -290,7 +293,7 @@ export function getStandardFormatsCode() {
           escapeCSV(secret.account || ''),
           escapeCSV(secret.secret.toUpperCase()),
           escapeCSV(secret.type || 'TOTP'),
-          secret.digits || 6,
+          secret.digits || (type === 'STEAM' ? 5 : 6),
           secret.period || 30,
           escapeCSV(secret.algorithm || 'SHA1'),
           type === 'HOTP' ? (secret.counter || 0) : ''
@@ -309,16 +312,20 @@ export function getStandardFormatsCode() {
     async function exportAsHTML(sortedSecrets, options = {}) {
       const filenamePrefix = options.filenamePrefix || '2FA-secrets';
       const exportTimestamp = new Date().toISOString();
-      const normalizedSecrets = sortedSecrets.map(secret => ({
-        name: String(secret.name || 'Unknown').trim() || 'Unknown',
-        account: String(secret.account || '').trim(),
-        secret: String(secret.secret || '').replace(/[\\s\\-+]/g, '').toUpperCase(),
-        type: String(secret.type || 'TOTP').toUpperCase() === 'HOTP' ? 'HOTP' : 'TOTP',
-        digits: secret.digits || 6,
-        period: secret.period || 30,
-        algorithm: String(secret.algorithm || 'SHA1').toUpperCase(),
-        counter: secret.counter || 0
-      }));
+      const normalizedSecrets = sortedSecrets.map(secret => {
+        const rawType = String(secret.type || 'TOTP').toUpperCase();
+        const type = rawType === 'HOTP' ? 'HOTP' : rawType === 'STEAM' ? 'STEAM' : 'TOTP';
+        return {
+          name: String(secret.name || 'Unknown').trim() || 'Unknown',
+          account: String(secret.account || '').trim(),
+          secret: String(secret.secret || '').replace(/[\\s\\-+]/g, '').toUpperCase(),
+          type,
+          digits: secret.digits || (type === 'STEAM' ? 5 : 6),
+          period: secret.period || 30,
+          algorithm: String(secret.algorithm || 'SHA1').toUpperCase(),
+          counter: secret.counter || 0
+        };
+      });
 
       const embeddedPayload = escapeHTML(JSON.stringify({
         version: '1.0',

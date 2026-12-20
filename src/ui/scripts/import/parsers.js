@@ -72,7 +72,7 @@ export function getCSVParserCode() {
               // Parse the CSV field before the URI; decoding the entire URI corrupts
               // escaped ampersands, hashes and percent signs in account labels.
               const otpauthUrl = parseCSVLine(line)[totpIndex];
-              if (otpauthUrl && /^otpauth:\\/\\/(totp|hotp)\\//i.test(otpauthUrl)) {
+              if (otpauthUrl && /^otpauth:\\/\\/(totp|hotp|steam)\\//i.test(otpauthUrl)) {
                 otpauthUrls.push(otpauthUrl);
                 console.log('Bitwarden Auth CSV 第', i + 1, '行解析成功');
               }
@@ -110,8 +110,10 @@ export function getCSVParserCode() {
             const service = serviceIndex >= 0 ? fields[serviceIndex] : '';
             const account = accountIndex >= 0 ? fields[accountIndex] : '';
             const secret = secretIndex >= 0 ? fields[secretIndex] : '';
-            const type = typeIndex >= 0 && String(fields[typeIndex]).toUpperCase() === 'HOTP' ? 'hotp' : 'totp';
-            const digits = digitsIndex >= 0 ? parseInt(fields[digitsIndex]) || 6 : 6;
+            const rawType = typeIndex >= 0 ? String(fields[typeIndex] || '').trim().toUpperCase() : 'TOTP';
+            const type = rawType === 'HOTP' ? 'hotp' : rawType === 'STEAM' ? 'steam' : 'totp';
+            const defaultDigits = type === 'steam' ? 5 : 6;
+            const digits = digitsIndex >= 0 ? parseInt(fields[digitsIndex]) || defaultDigits : defaultDigits;
             const period = periodIndex >= 0 ? parseInt(fields[periodIndex]) || 30 : 30;
             const algo = (algoIndex >= 0 && fields[algoIndex]) ? fields[algoIndex] : 'SHA1';
             const counter = counterIndex >= 0 ? Number(fields[counterIndex]) || 0 : 0;
@@ -175,7 +177,10 @@ export function getJSONParserCode() {
     // ========== JSON 解析器 ==========
 
     function normalizeJsonImportType(type) {
-      return String(type || 'TOTP').toLowerCase() === 'hotp' ? 'hotp' : 'totp';
+      const normalized = String(type || 'TOTP').toLowerCase();
+      if (normalized === 'hotp') return 'hotp';
+      if (normalized === 'steam') return 'steam';
+      return 'totp';
     }
 
     function normalizeJsonImportAlgorithm(algorithm) {
@@ -228,7 +233,7 @@ export function getJSONParserCode() {
 
       const normalizedType = normalizeJsonImportType(type);
       const normalizedAlgorithm = normalizeJsonImportAlgorithm(algorithm);
-      const parsedDigits = parseInt(digits, 10) || 6;
+      const parsedDigits = parseInt(digits, 10) || (normalizedType === 'steam' ? 5 : 6);
       const parsedPeriod = parseInt(period, 10) || 30;
       const parsedCounter = parseInt(counter, 10) || 0;
       const finalLabel = buildJsonImportLabel(issuer, account, label);
@@ -316,10 +321,10 @@ export function getJSONParserCode() {
             account: String(account),
             secret: cleanSecret,
             type,
-            digits: parseInt(secret.digits, 10) || 6,
+            digits: parseInt(secret.digits, 10) || (type === 'steam' ? 5 : 6),
             // As with URI imports, only carry the parameters this OTP type uses.
             period: type === 'totp' ? parseInt(secret.period || secret.timeStep, 10) || 30 : 30,
-            algorithm: normalizeJsonImportAlgorithm(secret.algorithm || secret.algo),
+            algorithm: type === 'steam' ? 'SHA1' : normalizeJsonImportAlgorithm(secret.algorithm || secret.algo),
             counter: type === 'hotp' ? parseInt(secret.counter, 10) || 0 : 0
           });
         } catch (err) {
@@ -337,7 +342,7 @@ export function getJSONParserCode() {
           account: token.label || '',
           secret: token.secret || '',
           type: token.type || 'TOTP',
-          digits: token.digits || 6,
+          digits: token.digits,
           period: token.period || 30,
           algorithm: token.algo || token.algorithm || 'SHA1',
           counter: token.counter || 0
@@ -356,7 +361,7 @@ export function getJSONParserCode() {
           account: entry.name || '',
           secret: entry.info?.secret || '',
           type: entry.type || 'totp',
-          digits: entry.info?.digits || 6,
+          digits: entry.info?.digits,
           period: entry.info?.period || 30,
           algorithm: entry.info?.algo || 'SHA1',
           counter: entry.info?.counter || 0
@@ -422,7 +427,7 @@ export function getJSONParserCode() {
           account: entry.label || entry.account || '',
           secret: entry.secret || '',
           type: entry.type || 'TOTP',
-          digits: entry.digits || 6,
+          digits: entry.digits,
           period: entry.period || 30,
           algorithm: entry.algorithm || 'SHA1',
           counter: entry.counter || 0
@@ -431,8 +436,105 @@ export function getJSONParserCode() {
       );
     }
 
-    function isLastPassAccountsJSON(accounts) {
-      return accounts.some(item => item && typeof item === 'object' && (
+    // ========== Steam 令牌（Watt Toolkit / Steam++ / SDA maFile） ==========
+
+    /**
+     * 判断条目是否为 Steam 本地令牌文件（maFile）
+     * Watt Toolkit（Steam++）和 Steam Desktop Authenticator 都以 shared_secret 保存令牌
+     */
+    function isSteamMaFile(entry) {
+      return !!(
+        entry &&
+        typeof entry === 'object' &&
+        !Array.isArray(entry) &&
+        typeof entry.shared_secret === 'string' &&
+        entry.shared_secret.trim()
+      );
+    }
+
+    /**
+     * 将 Steam maFile 的 shared_secret（标准 Base64 编码的二进制密钥）转换为 Base32
+     */
+    function normalizeSteamMaFileSecret(raw) {
+      const trimmed = String(raw || '').trim().replace(/\\s+/g, '');
+      if (!trimmed) return '';
+
+      const standardBase64 = trimmed.replace(/-/g, '+').replace(/_/g, '/');
+      const padRemainder = standardBase64.length % 4;
+      const paddedBase64 = padRemainder === 0
+        ? standardBase64
+        : padRemainder === 1
+          ? ''
+          : standardBase64 + '='.repeat(4 - padRemainder);
+
+      if (paddedBase64 && /^[A-Za-z0-9+/]+={0,2}$/.test(paddedBase64)) {
+        try {
+          const binary = atob(paddedBase64);
+          if (binary.length >= 5) {
+            const rawBytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) rawBytes[i] = binary.charCodeAt(i);
+            return bytesToBase32(rawBytes);
+          }
+        } catch {
+          // 忽略并尝试 Base32 回退
+        }
+      }
+
+      const cleanBase32 = trimmed.replace(/[\\s\\-+]/g, '').toUpperCase();
+      return /^[A-Z2-7]+=*$/.test(cleanBase32) ? cleanBase32 : '';
+    }
+
+    /**
+     * 把 maFile 条目转换为导入用的结构化数据
+     * Steam Guard 验证码固定为5位字符、30秒周期、SHA1算法，因此不使用 otpauth URL 中转
+     */
+    function buildSteamImportEntry(entry) {
+      const secret = normalizeSteamMaFileSecret(entry.shared_secret);
+      const account = String(entry.account_name || entry.accountName || entry.account || '').trim();
+      return {
+        serviceName: 'Steam',
+        account: account,
+        secret: secret,
+        type: 'steam',
+        digits: 5,
+        period: 30,
+        algorithm: 'SHA1',
+        counter: 0
+      };
+    }
+
+    /**
+     * 解析一个或多个 Steam maFile 条目
+     * @param {Array<Object>} entries - maFile 数组
+     * @returns {Array<Object>} 结构化导入条目
+     */
+    function parseSteamMaFiles(entries) {
+      const steamEntries = [];
+
+      entries.forEach((entry, index) => {
+        try {
+          if (!isSteamMaFile(entry)) {
+            console.warn('跳过非 Steam maFile 条目 (索引 ' + index + ')');
+            return;
+          }
+
+          const parsed = buildSteamImportEntry(entry);
+          if (!parsed.secret) {
+            console.warn('跳过无 shared_secret 的 Steam 条目 (索引 ' + index + ')');
+            return;
+          }
+
+          steamEntries.push(parsed);
+        } catch (err) {
+          console.error('解析 Steam maFile 条目失败 (索引 ' + index + '):', err);
+        }
+      });
+
+      console.log('成功解析 Steam maFile 格式，共 ' + steamEntries.length + ' 条');
+      return steamEntries;
+    }
+
+    function isLastPassAccountsJSON(accounts) {      return accounts.some(item => item && typeof item === 'object' && (
         'issuerName' in item ||
         'userName' in item ||
         'originalIssuerName' in item ||
@@ -454,6 +556,10 @@ export function getJSONParserCode() {
     function parseAuthProType(type) {
       if (type === 1 || String(type) === '1') {
         return 'hotp';
+      }
+
+      if (type === 4 || String(type) === '4') {
+        return 'steam';
       }
 
       return 'totp';
@@ -484,7 +590,7 @@ export function getJSONParserCode() {
           label: authenticator.Issuer || authenticator.Username || 'Unknown',
           secret: authenticator.Secret || '',
           type: parseAuthProType(authenticator.Type),
-          digits: authenticator.Digits || 6,
+          digits: authenticator.Digits,
           period: authenticator.Period || 30,
           algorithm: parseAuthProAlgorithm(authenticator.Algorithm),
           counter: authenticator.Counter || 0
@@ -501,7 +607,7 @@ export function getJSONParserCode() {
           account: service.otp?.account || service.otp?.label || '',
           secret: service.secret || '',
           type: service.otp?.tokenType || 'TOTP',
-          digits: service.otp?.digits || 6,
+          digits: service.otp?.digits,
           period: service.otp?.period || 30,
           algorithm: service.otp?.algorithm || 'SHA1',
           counter: service.otp?.counter || 0
@@ -585,6 +691,10 @@ export function getJSONParserCode() {
           }
         }
 
+        if (jsonData.some(isSteamMaFile)) {
+          return parseSteamMaFiles(jsonData);
+        }
+
         if (jsonData.some(item => item && typeof item === 'object' && ('secret' in item) && ('label' in item || 'issuer' in item))) {
           return parseAndOTPJSON(jsonData);
         }
@@ -602,6 +712,31 @@ export function getJSONParserCode() {
 
       if (!jsonData || typeof jsonData !== 'object') {
         throw new Error(t('transferJSONUnknown'));
+      }
+
+      // 单个 maFile，或包含 maFiles / accounts 的maFile集合，或 {账户名: maFile} 映射
+      if (isSteamMaFile(jsonData)) {
+        return parseSteamMaFiles([jsonData]);
+      }
+
+      if (Array.isArray(jsonData.maFiles) && jsonData.maFiles.some(isSteamMaFile)) {
+        return parseSteamMaFiles(jsonData.maFiles);
+      }
+
+      if (jsonData.maFiles && typeof jsonData.maFiles === 'object' && !Array.isArray(jsonData.maFiles)) {
+        const maFileValues = Object.values(jsonData.maFiles);
+        if (maFileValues.some(isSteamMaFile)) {
+          return parseSteamMaFiles(maFileValues.filter(isSteamMaFile));
+        }
+      }
+
+      if (Array.isArray(jsonData.accounts) && jsonData.accounts.some(isSteamMaFile)) {
+        return parseSteamMaFiles(jsonData.accounts);
+      }
+
+      const steamMapValues = Object.values(jsonData).filter(item => item && typeof item === 'object');
+      if (steamMapValues.length > 0 && steamMapValues.some(isSteamMaFile)) {
+        return parseSteamMaFiles(steamMapValues.filter(isSteamMaFile));
       }
 
       if (Array.isArray(jsonData.secrets)) {

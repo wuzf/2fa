@@ -1,6 +1,10 @@
 /** Small standalone controller; no account store or secret is embedded in the page. */
-export function getQuickOtpScript({ isHOTP, period, remainingTime, validUntil, followingToken }) {
+export function getQuickOtpScript({ isHOTP, isSteam = false, period, remainingTime, validUntil, followingToken }) {
+	const codePattern = isSteam ? '/^[2-9BCDFGHJKMNPQRTVWXY]{5}$/' : '/^([0-9]{6}|[0-9]{8})$/';
+	const placeholder = isSteam ? '-----' : '------';
 	return `
+    const CODE_PATTERN = ${codePattern};
+    const CODE_PLACEHOLDER = ${JSON.stringify(placeholder)};
     const tokenEl = document.getElementById('token');
     const tokenValue = document.getElementById('tokenValue');
     const nextEl = document.getElementById('nextToken');
@@ -22,7 +26,7 @@ export function getQuickOtpScript({ isHOTP, period, remainingTime, validUntil, f
       ${isHOTP ? '' : 'updateCountdown();'}
       const button = next ? nextEl : tokenEl;
       const value = next ? nextValue : tokenValue;
-      if (!button || button.disabled || !/^([0-9]{6}|[0-9]{8})$/.test(value.textContent)) return;
+      if (!button || button.disabled || !CODE_PATTERN.test(value.textContent)) return;
       const request = ++copyRequest;
       if (copyMessageTimer !== null) clearTimeout(copyMessageTimer);
       try {
@@ -84,7 +88,7 @@ export function getQuickOtpScript({ isHOTP, period, remainingTime, validUntil, f
     }
 
     function setCode(button, value, code, label, canCopy = !!code) {
-      const display = code || '------';
+      const display = code || CODE_PLACEHOLDER;
       if (value.textContent !== display) value.textContent = display;
       button.disabled = !canCopy;
       button.setAttribute('aria-busy', String(!canCopy));
@@ -145,7 +149,7 @@ export function getQuickOtpScript({ isHOTP, period, remainingTime, validUntil, f
         if (!response.ok) throw new Error('Refresh failed');
         const data = await response.json();
         const received = performance.now();
-        const codeValid = (code) => typeof code === 'string' && code.length === digits && /^[0-9]+$/.test(code);
+        const codeValid = (code) => typeof code === 'string' && code.length === digits && CODE_PATTERN.test(code);
         if (controller.signal.aborted || generation !== clockGeneration ||
             Math.abs((Date.now() - wallStart) - (received - start)) > 1000 ||
             !codeValid(data.token) || !codeValid(data.nextToken) || !codeValid(data.followingToken) ||

@@ -207,8 +207,9 @@ export function createAccountsController({
 
 	function renderRememberChoice(visibleChoices) {
 		rememberChoices = visibleChoices;
-		rememberVisible = new Map(visibleChoices.map((choice) => [choice.account.id, choice.account]));
-		rememberDefaultId = visibleChoices[0]?.account.id ?? null;
+		const fillableChoices = visibleChoices.filter((choice) => choice.account.type !== 'STEAM');
+		rememberVisible = new Map(fillableChoices.map((choice) => [choice.account.id, choice.account]));
+		rememberDefaultId = fillableChoices[0]?.account.id ?? null;
 		renderRememberState();
 		const bound = boundAccountIds();
 		// Search spans the full vault, so a single result is not proof that the
@@ -223,6 +224,7 @@ export function createAccountsController({
 		// hidden. A page without a grant keeps the checkbox: it also asks for one.
 		elements.remember.closest('label').hidden =
 			session.flow.canFill === false ||
+			fillableChoices.length === 0 ||
 			(autofillScope() !== 'none' &&
 				bound.length === 0 &&
 				rememberChoice?.checked !== true &&
@@ -230,16 +232,25 @@ export function createAccountsController({
 				Boolean(uniqueSiteMatch));
 	}
 
+	function codePlaceholder(account) {
+		return account.type === 'STEAM' ? '-----' : '------';
+	}
+
+	function isFillDisabled(account) {
+		return isBusy() || isClockPending() || session.flow?.canFill === false || account.type === 'STEAM';
+	}
+
 	function updateCard(card, state) {
 		card.lastState = state;
 		const ui = card.ui;
+		const placeholder = codePlaceholder(card.account);
 		const hasCode = Boolean(state.code);
 		const canCopy = hasCode && state.expiresAt > Date.now() + 1000;
 		card.node.dataset.copyable = String(!isBusy() && !card.copying && canCopy);
-		ui.code.textContent = state.code || '------';
+		ui.code.textContent = state.code || placeholder;
 		ui.code.disabled = isBusy() || !canCopy;
 		ui.code.setAttribute('aria-disabled', String(isBusy() || card.copying || !canCopy));
-		ui.fill.disabled = isBusy() || isClockPending() || session.flow?.canFill === false;
+		ui.fill.disabled = isFillDisabled(card.account);
 		ui.progress.hidden = !hasCode;
 		ui.progress.setAttribute('aria-valuemax', String(state.period || 30));
 		ui.progress.setAttribute('aria-valuenow', String(state.remainingSeconds || 0));
@@ -259,7 +270,7 @@ export function createAccountsController({
 		ui.status.hidden = !ui.status.textContent;
 		ui.retry.hidden = state.status !== 'error';
 		ui.retry.disabled = isBusy() || !card.controller;
-		ui.nextCode.textContent = state.nextCode || '------';
+		ui.nextCode.textContent = state.nextCode || placeholder;
 		const canCopyNext = Boolean(state.nextCode && state.nextStartsAt > Date.now());
 		ui.nextCode.disabled = isBusy() || !canCopyNext;
 		ui.nextCode.setAttribute('aria-disabled', String(isBusy() || card.copying || !canCopyNext));
@@ -456,8 +467,9 @@ export function createAccountsController({
 			},
 		};
 		const serviceDomain = resolveServiceIconDomain(account.name);
-		card.ui.code.textContent = '------';
-		card.ui.nextCode.textContent = '------';
+		const placeholder = codePlaceholder(account);
+		card.ui.code.textContent = placeholder;
+		card.ui.nextCode.textContent = placeholder;
 		if (serviceDomain) {
 			card.iconUrl =
 				session.flow.authMode === 'offline'
@@ -492,7 +504,7 @@ export function createAccountsController({
 		});
 		card.ui.nextCode.addEventListener('click', () => copyCard(card, true));
 		card.ui.fill.addEventListener('click', () => {
-			if (isCurrentView() && accountCards.get(account.id) === card) {
+			if (account.type !== 'STEAM' && isCurrentView() && accountCards.get(account.id) === card) {
 				onFill(account);
 			}
 		});
@@ -502,16 +514,23 @@ export function createAccountsController({
 				card.controller?.retry();
 			}
 		});
-		card.ui.fill.disabled = isBusy() || isClockPending() || session.flow?.canFill === false;
+		card.ui.fill.disabled = isFillDisabled(account);
+		if (account.type === 'STEAM') {
+			card.ui.fill.title = t('popupSteamFillUnavailable');
+		}
 		return card;
 	}
 	function renderCardText(card) {
 		const { account } = card;
 		const { bound, suggested, loginMatched, favorite } = card.choice;
 		const detail = card.node.querySelector('.account-detail');
-		detail.textContent = account.account || t('popupNoAccountDetails', { digits: account.digits });
+		detail.textContent =
+			account.account || t(account.type === 'STEAM' ? 'popupNoAccountDetailsSteam' : 'popupNoAccountDetails', { digits: account.digits });
 		detail.title = account.account || t('popupNoAccount');
-		card.ui.fill.title = t('popupFillTitle', { name: account.name, account: account.account || '' });
+		card.ui.fill.title =
+			account.type === 'STEAM'
+				? t('popupSteamFillUnavailable')
+				: t('popupFillTitle', { name: account.name, account: account.account || '' });
 		const badge = card.node.querySelector('.account-badge');
 		badge.hidden = !bound && !suggested && !loginMatched;
 		badge.textContent = t(loginMatched ? 'popupLoginAccount' : bound ? 'popupBound' : 'popupNameMatch');
@@ -676,7 +695,7 @@ export function createAccountsController({
 			index = Math.max(0, index);
 		}
 		const card = cards[index];
-		const action = session.flow.canFill === false ? card.ui.code : card.ui.fill;
+		const action = session.flow.canFill === false || card.account.type === 'STEAM' ? card.ui.code : card.ui.fill;
 		card.node.scrollIntoView?.({ block: 'nearest' });
 		card.node.focus({ preventScroll: true });
 		if (event.key === 'Enter') {
@@ -857,7 +876,7 @@ export function createAccountsController({
 				if (card.controller) {
 					updateCard(card, card.controller.getState());
 				} else {
-					card.ui.fill.disabled = isBusy() || isClockPending() || session.flow?.canFill === false;
+					card.ui.fill.disabled = isFillDisabled(card.account);
 					card.ui.code.disabled = true;
 					card.ui.nextCode.disabled = true;
 					card.ui.retry.disabled = true;

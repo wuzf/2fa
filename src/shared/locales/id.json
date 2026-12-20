@@ -1364,7 +1364,6 @@
 	"Service name must be at most 50 characters (currently {0})": "Nama layanan maksimal 50 karakter (saat ini {0})",
 	"Secret is required": "Kunci rahasia wajib diisi",
 	"Secret validation failed: {message}": "Validasi kunci rahasia gagal: {message}",
-	"Unsupported OTP type. Use TOTP or HOTP.": "Tipe OTP tidak didukung. Gunakan TOTP atau HOTP.",
 	"OTP codes must have 6 or 8 digits": "Kode OTP harus terdiri dari 6 atau 8 digit",
 	"TOTP periods must be 30, 60, or 120 seconds": "Periode TOTP harus 30, 60, atau 120 detik",
 	"Hash algorithm must be SHA1, SHA256, or SHA512": "Algoritme hash harus SHA1, SHA256, atau SHA512",
@@ -1404,7 +1403,6 @@
 	"Service name \"{0}\" must be at most 50 characters": "Nama layanan \"{0}\" harus berisi maksimal 50 karakter",
 	"Please enter the Base32 secret provided by your 2FA service": "Masukkan kunci rahasia Base32 yang diberikan layanan 2FA Anda",
 	"Secret security notice: {message}": "Pemberitahuan keamanan kunci rahasia: {message}",
-	"Unsupported OTP type \"{0}\". Choose TOTP (time-based) or HOTP (counter-based).": "Tipe OTP \"{0}\" tidak didukung. Pilih TOTP (berbasis waktu) atau HOTP (berbasis counter).",
 	"Invalid OTP length ({0}). Only 6 or 8 digits are supported.": "Panjang OTP tidak valid ({0}). Hanya 6 atau 8 digit yang didukung.",
 	"Invalid TOTP period ({0} seconds). Use 30, 60, or 120 seconds.": "Periode TOTP tidak valid ({0} detik). Gunakan 30, 60, atau 120 detik.",
 	"Unsupported hash algorithm \"{0}\". Choose SHA1, SHA256, or SHA512.": "Algoritme hash \"{0}\" tidak didukung. Pilih SHA1, SHA256, atau SHA512.",
@@ -1885,5 +1883,16 @@
 	"Remove catalog": "Hapus katalog",
 	"From {repository}": "Dari {repository}",
 	"{repository} is unavailable. Try again later.": "{repository} tidak tersedia. Coba lagi nanti.",
-	"Enter a public GitHub repository as owner/name.": "Masukkan repositori GitHub publik dengan format pemilik/nama."
+	"Enter a public GitHub repository as owner/name.": "Masukkan repositori GitHub publik dengan format pemilik/nama.",
+	"Steam Guard (5 characters)": "Steam Guard (5 karakter)",
+	"Steam Guard codes always use 5 characters, a 30-second period, and SHA1.": "Kode Steam Guard selalu menggunakan 5 karakter, periode 30 detik, dan SHA1.",
+	"Unsupported OTP type. Use TOTP, HOTP, or STEAM.": "Jenis OTP tidak didukung. Gunakan TOTP, HOTP, atau STEAM.",
+	"Steam Guard codes always have 5 characters": "Kode Steam Guard selalu terdiri dari 5 karakter",
+	"Steam Guard codes always refresh every 30 seconds": "Kode Steam Guard selalu diperbarui setiap 30 detik",
+	"Steam Guard codes always use SHA1": "Kode Steam Guard selalu menggunakan SHA1",
+	"Unsupported OTP type \"{0}\". Choose TOTP (time-based), HOTP (counter-based), or STEAM (Steam Guard).": "Jenis OTP \"{0}\" tidak didukung. Pilih TOTP (berbasis waktu), HOTP (berbasis penghitung), atau STEAM (Steam Guard).",
+	"Encrypted Watt Toolkit token backup detected. Enter the password set when exporting.": "Cadangan token Watt Toolkit terenkripsi terdeteksi. Masukkan kata sandi yang ditetapkan saat mengekspor.",
+	"This .mpo uses local-only or unprotected export and cannot be read here. Re-export it in Watt Toolkit with password protection enabled.": "File .mpo ini diekspor dengan perlindungan lokal atau tanpa kata sandi dan tidak dapat dibaca di sini. Ekspor ulang di Watt Toolkit dengan perlindungan kata sandi.",
+	"No account name · 5-character Steam Guard": "Tanpa nama akun · Steam Guard 5 karakter",
+	"Steam Guard codes can be viewed and copied but are not autofilled yet": "Kode Steam Guard dapat dilihat dan disalin, tetapi belum diisi otomatis"
 }

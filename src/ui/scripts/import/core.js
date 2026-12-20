@@ -13,8 +13,209 @@ export function getPreviewImportCode() {
 	return `
     // ========== 预览导入 ==========
 
+    let mpoPendingBytes = null;
+    let mpoRequestGeneration = 0;
+
+    function resetMpoPending() {
+      mpoPendingBytes = null;
+      mpoRequestGeneration += 1;
+    }
+
+    /**
+     * 渲染 Watt Toolkit .mpo 解密后的密钥列表
+     * @param {Array<Object>} entries - parseMpoBackup 返回的条目
+     */
+    function renderMpoEntries(entries) {
+      const previewList = document.getElementById('importPreviewList');
+      const previewDiv = document.getElementById('importPreview');
+      const executeBtn = document.getElementById('executeImportBtn');
+
+      previewList.innerHTML = '';
+      importPreviewRenderers = [];
+      importPreviewData = [];
+
+      let validCount = 0;
+      let invalidCount = 0;
+
+      entries.forEach((entry, index) => {
+        const cleanedSecret = entry.secret ? String(entry.secret).replace(/[\\s\\-+]/g, '').toUpperCase() : '';
+        const item = document.createElement('div');
+
+        if (cleanedSecret && validateBase32(cleanedSecret)) {
+          item.className = 'import-preview-item valid';
+
+          setImportPreviewRenderer(item, () =>
+            '<div class="service-name">' + dialogIcon('check') + ' ' +
+            escapeHTML(formatImportPreviewName(entry.serviceName, entry.type, entry.digits)) + '</div>' +
+            '<div class="account-name">' + escapeHTML(entry.account || t('transferNoAccount')) + '</div>');
+
+          importPreviewData.push({
+            serviceName: entry.serviceName,
+            account: entry.account || '',
+            secret: cleanedSecret,
+            type: entry.type || 'steam',
+            digits: entry.digits || 5,
+            period: entry.period || 30,
+            algorithm: entry.algorithm || 'SHA1',
+            counter: 0,
+            valid: true,
+            line: index + 1
+          });
+          validCount++;
+        } else {
+          item.className = 'import-preview-item invalid';
+          setImportPreviewRenderer(item, () =>
+            '<div class="service-name">' + dialogIcon('error') + t('transferLinePrefix') + (index + 1) + escapeHTML(t('transferLineSuffix')) + '</div>' +
+            '<div class="error-msg">' + escapeHTML(t('transferInvalidBase32')) + '</div>');
+
+          importPreviewData.push({
+            line: index + 1,
+            error: t('transferInvalidBase32'),
+            valid: false
+          });
+          invalidCount++;
+        }
+
+        previewList.appendChild(item);
+      });
+
+      updateImportStats(validCount, invalidCount, 0);
+      previewDiv.style.display = 'block';
+      executeBtn.disabled = validCount === 0;
+      setTranslatedText(executeBtn, 'transferImport');
+      return validCount;
+    }
+
+    /**
+     * 选中 .mpo 文件后显示密码输入框
+     * @param {Uint8Array} bytes - 文件二进制内容
+     */
+    function showMpoPasswordPrompt() {
+      const previewList = document.getElementById('importPreviewList');
+      const previewDiv = document.getElementById('importPreview');
+      const executeBtn = document.getElementById('executeImportBtn');
+
+      previewList.innerHTML = '';
+      importPreviewRenderers = [];
+
+      const statsDiv = document.createElement('div');
+      statsDiv.className = 'dialog-encrypted-import';
+      statsDiv.innerHTML =
+        '<strong>Watt Toolkit (.mpo)</strong>' +
+        '<p>' + escapeHTML(t('transferMpoDetected')) + '</p>' +
+        '<div class="dialog-decrypt-controls">' +
+        '<input type="password" id="mpoPassword" data-i18n-placeholder="transferBackupPasswordPlaceholder" placeholder="' + escapeHTML(t('transferBackupPasswordPlaceholder')) + '" data-i18n-aria-label="transferBackupPassword" aria-label="' + escapeHTML(t('transferBackupPassword')) + '">' +
+        '<button type="button" onclick="decryptAndPreviewMpo()" class="btn btn-primary" data-i18n="transferDecrypt">' + escapeHTML(t('transferDecrypt')) + '</button>' +
+        '</div>';
+
+      previewList.appendChild(statsDiv);
+      previewDiv.style.display = 'block';
+      executeBtn.disabled = true;
+      setTranslatedText(executeBtn, 'transferDecryptFirst');
+      updateImportStats(0, 0, 0);
+    }
+
+    function showMpoError(error) {
+      console.error('解析 .mpo 备份失败:', error);
+      if (error && (error.code === 'MPO_LOCAL_PROTECTED' || error.code === 'MPO_UNPROTECTED')) {
+        showCenterToast('❌', t('transferDecryptFailed') + t('transferMpoLocalProtected'));
+        return;
+      }
+      if (error && error.name === 'OperationError') {
+        showCenterToast('❌', t('transferWrongPassword'));
+        return;
+      }
+      const detail = error && error.message ? error.message : t('transferUnknownError');
+      showCenterToast('❌', t('transferDecryptFailed') + detail);
+    }
+
+    /**
+     * 选中 .mpo 文件后直接尝试解析；旧版无密码导出可直接预览，加密导出再询问密码
+     * @param {Uint8Array} bytes - 文件二进制内容
+     */
+    async function previewMpoBackup(bytes) {
+      const previewList = document.getElementById('importPreviewList');
+      const previewDiv = document.getElementById('importPreview');
+      const generation = ++mpoRequestGeneration;
+
+      resetImportRetryState();
+      resetImportProgress();
+      previewList.innerHTML = '';
+      importPreviewRenderers = [];
+      importPreviewData = [];
+      mpoPendingBytes = bytes;
+      document.getElementById('importText').value = '';
+
+      try {
+        const entries = await parseMpoBackup(bytes, '');
+        if (generation !== mpoRequestGeneration) return;
+        if (!entries.length) {
+          previewDiv.style.display = 'block';
+          showCenterToast('❌', t('transferDecryptedNoKeys'));
+          return;
+        }
+        const validCount = renderMpoEntries(entries);
+        if (validCount > 0) {
+          showCenterToast('✅', t('transferDecrypted', { count: validCount }));
+        } else {
+          showCenterToast('❌', t('transferDecryptedNoKeys'));
+        }
+      } catch (error) {
+        if (generation !== mpoRequestGeneration) return;
+        if (error && error.code === 'MPO_PASSWORD_REQUIRED') {
+          showMpoPasswordPrompt();
+          return;
+        }
+        showMpoError(error);
+      }
+    }
+
+    /**
+     * 使用用户输入的密码解密并预览 .mpo 备份
+     */
+    async function decryptAndPreviewMpo() {
+      if (!mpoPendingBytes) return;
+
+      const input = document.getElementById('mpoPassword');
+      const password = input ? input.value : '';
+      if (!password) {
+        showCenterToast('❌', t('transferDecryptPassword'));
+        return;
+      }
+
+      const bytes = mpoPendingBytes;
+      const generation = ++mpoRequestGeneration;
+      const decryptButton = document.querySelector('#importPreviewList .dialog-decrypt-controls button');
+      if (decryptButton) decryptButton.disabled = true;
+      setTranslatedText(decryptButton, 'transferDecrypting');
+
+      try {
+        const entries = await parseMpoBackup(bytes, password);
+        if (generation !== mpoRequestGeneration) return;
+        if (!entries.length) {
+          showCenterToast('❌', t('transferDecryptedNoKeys'));
+          return;
+        }
+        const validCount = renderMpoEntries(entries);
+        if (validCount > 0) {
+          showCenterToast('✅', t('transferDecrypted', { count: validCount }));
+        } else {
+          showCenterToast('❌', t('transferDecryptedNoKeys'));
+        }
+      } catch (error) {
+        if (generation !== mpoRequestGeneration) return;
+        showMpoError(error);
+      } finally {
+        if (generation === mpoRequestGeneration && decryptButton && decryptButton.isConnected) {
+          decryptButton.disabled = false;
+          setTranslatedText(decryptButton, 'transferDecrypt');
+        }
+      }
+    }
+
     // 预览导入
     function previewImport() {
+      resetMpoPending();
       const text = document.getElementById('importText').value.trim();
       if (!text) {
         showCenterToast('❌', t('transferImportRequired'));
@@ -173,17 +374,21 @@ export function getPreviewImportCode() {
         try {
           let { serviceName, account, secret, type, digits, period, algorithm, counter } = structuredEntry ? line : {};
           if (!structuredEntry) {
-            if (!trimmedLine.startsWith('otpauth://totp/') && !trimmedLine.startsWith('otpauth://hotp/')) {
+            const lowerTrimmedLine = trimmedLine.toLowerCase();
+            if (!lowerTrimmedLine.startsWith('otpauth://totp/') && !lowerTrimmedLine.startsWith('otpauth://hotp/') && !lowerTrimmedLine.startsWith('otpauth://steam/')) {
               throw Object.assign(new Error(t('transferInvalidOTPAuth')), { i18nKey: 'transferInvalidOTPAuth' });
             }
             const fixedLine = trimmedLine.replace(/&amp%3B/g, '&');
             const url = new URL(fixedLine);
-            type = url.protocol === 'otpauth:' ? url.hostname : 'totp';
+            type = url.protocol === 'otpauth:' ? url.hostname.toLowerCase() : 'totp';
+            if (type === 'totp' && String(url.searchParams.get('encoder') || '').trim().toLowerCase() === 'steam') {
+              type = 'steam';
+            }
             secret = url.searchParams.get('secret');
             const issuer = url.searchParams.get('issuer') || '';
-            digits = parseInt(url.searchParams.get('digits')) || 6;
-            algorithm = (url.searchParams.get('algorithm') || 'SHA1').toUpperCase();
-            period = parseInt(url.searchParams.get('period')) || 30;
+            digits = type === 'steam' ? 5 : parseInt(url.searchParams.get('digits')) || 6;
+            algorithm = type === 'steam' ? 'SHA1' : (url.searchParams.get('algorithm') || 'SHA1').toUpperCase();
+            period = type === 'steam' ? 30 : parseInt(url.searchParams.get('period')) || 30;
             counter = parseInt(url.searchParams.get('counter')) || 0;
 
             // 检查 Ente Auth 格式的已删除标记
@@ -306,12 +511,13 @@ export function getExecuteImportCode() {
     const BULK_IMPORT_CHUNK_SIZE = ${LIMITS.BULK_IMPORT_CHUNK_SIZE};
 
     function buildBatchImportPayload(item) {
+      const normalizedType = String(item.type || 'totp').toLowerCase();
       return {
         name: item.serviceName,
         account: item.account || '',
         secret: item.secret,
         type: item.type || 'totp',
-        digits: item.digits || 6,
+        digits: item.digits || (normalizedType === 'steam' ? 5 : 6),
         period: item.period || 30,
         algorithm: item.algorithm || 'SHA1',
         counter: item.counter || 0

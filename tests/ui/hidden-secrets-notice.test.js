@@ -24,7 +24,7 @@ const ACCOUNT = {
 const UNSUPPORTED = { id: 'b', name: 'Legacy bank', account: 'bob', secret: 'JBSWY3DPEHPK3PXP', type: 'TOTP', digits: 7 };
 const BROKEN = { id: 'c', name: 'Broken', secret: 'not base32!' };
 const DUPLICATE = { id: 'a', name: 'Copy of Example', secret: 'JBSWY3DPEHPK3PXP', type: 'TOTP', digits: 6 };
-const NUMERIC = { id: 7, name: 'Numeric', secret: 'JBSWY3DPEHPK3PXP', type: 'STEAM' };
+const NUMERIC = { id: 7, name: 'Numeric', secret: 'JBSWY3DPEHPK3PXP', type: 'CUSTOM' };
 
 let noticeMarkup;
 

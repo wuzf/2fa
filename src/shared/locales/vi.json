@@ -1364,7 +1364,6 @@
 	"Service name must be at most 50 characters (currently {0})": "Tên dịch vụ phải có tối đa 50 ký tự (hiện tại {0})",
 	"Secret is required": "Cần có khóa bí mật",
 	"Secret validation failed: {message}": "Xác thực khóa bí mật không thành công: {message}",
-	"Unsupported OTP type. Use TOTP or HOTP.": "Loại OTP không được hỗ trợ. Sử dụng TOTP hoặc HOTP.",
 	"OTP codes must have 6 or 8 digits": "Mã OTP phải có 6 hoặc 8 chữ số",
 	"TOTP periods must be 30, 60, or 120 seconds": "Chu kỳ TOTP phải là 30, 60 hoặc 120 giây",
 	"Hash algorithm must be SHA1, SHA256, or SHA512": "Thuật toán băm phải là SHA1, SHA256 hoặc SHA512",
@@ -1404,7 +1403,6 @@
 	"Service name \"{0}\" must be at most 50 characters": "Tên dịch vụ \"{0}\" phải có tối đa 50 ký tự",
 	"Please enter the Base32 secret provided by your 2FA service": "Vui lòng nhập khóa bí mật Base32 được cung cấp bởi dịch vụ 2FA của bạn",
 	"Secret security notice: {message}": "Lưu ý bảo mật khóa bí mật: {message}",
-	"Unsupported OTP type \"{0}\". Choose TOTP (time-based) or HOTP (counter-based).": "Không hỗ trợ loại OTP \"{0}\". Hãy chọn TOTP (dựa trên thời gian) hoặc HOTP (dựa trên bộ đếm).",
 	"Invalid OTP length ({0}). Only 6 or 8 digits are supported.": "Độ dài OTP không hợp lệ ({0}). Chỉ có 6 hoặc 8 chữ số được hỗ trợ.",
 	"Invalid TOTP period ({0} seconds). Use 30, 60, or 120 seconds.": "Khoảng thời gian TOTP không hợp lệ ({0} giây). Sử dụng 30, 60 hoặc 120 giây.",
 	"Unsupported hash algorithm \"{0}\". Choose SHA1, SHA256, or SHA512.": "Thuật toán băm không được hỗ trợ \"{0}\". Chọn SHA1, SHA256 hoặc SHA512.",
@@ -1885,5 +1883,16 @@
 	"Remove catalog": "Xóa danh mục",
 	"From {repository}": "Từ {repository}",
 	"{repository} is unavailable. Try again later.": "{repository} hiện không khả dụng. Hãy thử lại sau.",
-	"Enter a public GitHub repository as owner/name.": "Nhập kho GitHub công khai theo định dạng chủ sở hữu/tên."
+	"Enter a public GitHub repository as owner/name.": "Nhập kho GitHub công khai theo định dạng chủ sở hữu/tên.",
+	"Steam Guard (5 characters)": "Steam Guard (5 ký tự)",
+	"Steam Guard codes always use 5 characters, a 30-second period, and SHA1.": "Mã Steam Guard luôn dùng 5 ký tự, chu kỳ 30 giây và SHA1.",
+	"Unsupported OTP type. Use TOTP, HOTP, or STEAM.": "Loại OTP không được hỗ trợ. Sử dụng TOTP, HOTP hoặc STEAM.",
+	"Steam Guard codes always have 5 characters": "Mã Steam Guard luôn có 5 ký tự",
+	"Steam Guard codes always refresh every 30 seconds": "Mã Steam Guard luôn được làm mới mỗi 30 giây",
+	"Steam Guard codes always use SHA1": "Mã Steam Guard luôn sử dụng SHA1",
+	"Unsupported OTP type \"{0}\". Choose TOTP (time-based), HOTP (counter-based), or STEAM (Steam Guard).": "Không hỗ trợ loại OTP \"{0}\". Hãy chọn TOTP (dựa trên thời gian), HOTP (dựa trên bộ đếm) hoặc STEAM (Steam Guard).",
+	"Encrypted Watt Toolkit token backup detected. Enter the password set when exporting.": "Đã phát hiện bản sao lưu token Watt Toolkit được mã hóa. Nhập mật khẩu đã đặt khi xuất.",
+	"This .mpo uses local-only or unprotected export and cannot be read here. Re-export it in Watt Toolkit with password protection enabled.": "Tệp .mpo này được xuất với bảo vệ cục bộ hoặc không có mật khẩu và không thể đọc tại đây. Hãy xuất lại trong Watt Toolkit với bảo vệ bằng mật khẩu.",
+	"No account name · 5-character Steam Guard": "Không có tên tài khoản · Steam Guard 5 ký tự",
+	"Steam Guard codes can be viewed and copied but are not autofilled yet": "Mã Steam Guard có thể xem và sao chép nhưng chưa được tự động điền"
 }

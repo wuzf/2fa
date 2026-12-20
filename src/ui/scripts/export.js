@@ -544,13 +544,14 @@ export function getExportCode() {
     function buildLocalOTPAuthUrl(secret) {
       const serviceName = String(secret.name || 'Unknown').trim() || 'Unknown';
       const accountName = secret.account ? String(secret.account).trim() : '';
-      const type = String(secret.type || 'TOTP').toUpperCase() === 'HOTP' ? 'HOTP' : 'TOTP';
+      const rawType = String(secret.type || 'TOTP').toUpperCase();
+      const type = rawType === 'HOTP' ? 'HOTP' : rawType === 'STEAM' ? 'STEAM' : 'TOTP';
       const label = accountName
         ? encodeURIComponent(serviceName) + ':' + encodeURIComponent(accountName)
         : encodeURIComponent(serviceName);
       const params = new URLSearchParams({
         secret: String(secret.secret || '').replace(/[\\s\\-+]/g, '').toUpperCase(),
-        digits: String(secret.digits || 6),
+        digits: String(secret.digits || (type === 'STEAM' ? 5 : 6)),
         algorithm: String(secret.algorithm || 'SHA1').toUpperCase()
       });
 
@@ -564,7 +565,8 @@ export function getExportCode() {
       }
 
       params.set('period', String(secret.period || 30));
-      return 'otpauth://totp/' + label + '?' + params.toString();
+      const scheme = type === 'STEAM' ? 'steam' : 'totp';
+      return 'otpauth://' + scheme + '/' + label + '?' + params.toString();
     }
 
     async function exportAsOTPAuth(sortedSecrets, options = {}) {
@@ -588,17 +590,18 @@ export function getExportCode() {
         count: sortedSecrets.length,
         secrets: sortedSecrets.map(secret => {
           const type = secret.type || 'TOTP';
+          const normalizedType = type.toUpperCase();
           const entry = {
             issuer: secret.name,
             account: secret.account || '',
             secret: secret.secret.replace(/[\\s\\-+]/g, '').toUpperCase(),
             type: type,
-            digits: secret.digits || 6,
+            digits: secret.digits || (normalizedType === 'STEAM' ? 5 : 6),
             period: secret.period || 30,
             algorithm: secret.algorithm || 'SHA1'
           };
           // HOTP 类型才需要 counter
-          if (type.toUpperCase() === 'HOTP') {
+          if (normalizedType === 'HOTP') {
             entry.counter = secret.counter || 0;
           }
           return entry;
@@ -632,7 +635,7 @@ export function getExportCode() {
           escapeCSV(secret.account || ''),
           escapeCSV(secret.secret.replace(/[\\s\\-+]/g, '').toUpperCase()),
           escapeCSV(secret.type || 'TOTP'),
-          secret.digits || 6,
+          secret.digits || (type === 'STEAM' ? 5 : 6),
           secret.period || 30,
           escapeCSV(secret.algorithm || 'SHA1'),
           type === 'HOTP' ? (secret.counter || 0) : ''
@@ -679,12 +682,13 @@ export function getExportCode() {
 
           const serviceName = String(secret.name || 'Unknown').trim() || 'Unknown';
           const accountName = secret.account ? String(secret.account).trim() : '';
-          const type = String(secret.type || 'TOTP').toUpperCase() === 'HOTP' ? 'HOTP' : 'TOTP';
+          const rawType = String(secret.type || 'TOTP').toUpperCase();
+          const type = rawType === 'HOTP' ? 'HOTP' : rawType === 'STEAM' ? 'STEAM' : 'TOTP';
           const normalizedEntry = {
             ...secret,
             secret: normalizedSecret,
             type,
-            digits: secret.digits || 6,
+            digits: secret.digits || (type === 'STEAM' ? 5 : 6),
             period: secret.period || 30,
             algorithm: String(secret.algorithm || 'SHA1').toUpperCase(),
             counter: secret.counter || 0
@@ -706,7 +710,8 @@ export function getExportCode() {
             otpauthUrl = 'otpauth://hotp/' + label + '?' + params.toString();
           } else {
             params.set('period', String(secret.period || 30));
-            otpauthUrl = 'otpauth://totp/' + label + '?' + params.toString();
+            const scheme = type === 'STEAM' ? 'steam' : 'totp';
+            otpauthUrl = 'otpauth://' + scheme + '/' + label + '?' + params.toString();
           }
 
           return {
@@ -1105,7 +1110,7 @@ export function getExportCode() {
      * @param {Object} options - 导出选项
      */
     async function exportAsLastPass(sortedSecrets, options = {}) {
-      if (sortedSecrets.some(secret => String(secret.type || 'TOTP').toUpperCase() === 'HOTP')) {
+      if (sortedSecrets.some(secret => ['HOTP', 'STEAM'].includes(String(secret.type || 'TOTP').toUpperCase()))) {
         showCenterToast('❌', t('transferLastPassHOTP'));
         return false;
       }
@@ -1242,15 +1247,15 @@ export function getExportCode() {
 
       // Algorithm 映射: SHA1=0, SHA256=1, SHA512=2
       const algoMap = { 'SHA1': 0, 'SHA256': 1, 'SHA512': 2 };
-      // Type 映射: hotp=1, totp=2
-      const typeMap = { 'hotp': 1, 'totp': 2 };
+      // Type 映射: hotp=1, totp=2, steam=4
+      const typeMap = { 'hotp': 1, 'totp': 2, 'steam': 4 };
 
       const authenticators = sortedSecrets.map((secret, index) => {
         const serviceName = secret.name ? secret.name.trim() : '';
         const accountName = secret.account ? secret.account.trim() : '';
         const type = (secret.type || 'TOTP').toLowerCase();
         const algo = (secret.algorithm || 'SHA1').toUpperCase();
-        const digits = secret.digits || 6;
+        const digits = secret.digits || (type === 'steam' ? 5 : 6);
         const period = secret.period || 30;
 
         return {
@@ -1866,7 +1871,7 @@ export function getExportCode() {
      * @param {string} password - 加密密码
      */
     async function exportAsTOTPAuthenticatorEncrypted(sortedSecrets, password) {
-      if (sortedSecrets.some(secret => String(secret.type || 'TOTP').toUpperCase() === 'HOTP' ||
+      if (sortedSecrets.some(secret => ['HOTP', 'STEAM'].includes(String(secret.type || 'TOTP').toUpperCase()) ||
           String(secret.algorithm || 'SHA1').toUpperCase() !== 'SHA1')) {
         showCenterToast('❌', t('transferTOTPUnsupported'));
         return false;

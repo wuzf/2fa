@@ -110,7 +110,7 @@ export function getHTMLParserCode() {
               if (period !== 30) params.set('period', period);
               if (algo !== 'SHA1') params.set('algorithm', algo);
 
-              const protocol = type === 'hotp' ? 'hotp' : 'totp';
+              const protocol = type === 'hotp' ? 'hotp' : type === 'steam' ? 'steam' : 'totp';
               if (protocol === 'hotp') {
                 params.set('counter', String(counter));
               }
@@ -170,9 +170,10 @@ export function getHTMLParserCode() {
               params.set('secret', secret);
               if (issuer) params.set('issuer', issuer);
 
-              const type = cells.length >= 8 && cells[3].textContent.trim().toUpperCase() === 'HOTP' ? 'hotp' : 'totp';
+              const rawType = cells.length >= 8 ? cells[3].textContent.trim().toUpperCase() : 'TOTP';
+              const type = rawType === 'HOTP' ? 'hotp' : rawType === 'STEAM' ? 'steam' : 'totp';
               if (cells.length >= 8) {
-                params.set('digits', cells[4].textContent.trim() || '6');
+                params.set('digits', cells[4].textContent.trim() || (type === 'steam' ? '5' : '6'));
                 params.set('algorithm', cells[6].textContent.trim() || 'SHA1');
                 if (type === 'hotp') params.set('counter', cells[7].textContent.trim() || '0');
                 else params.set('period', cells[5].textContent.trim() || '30');

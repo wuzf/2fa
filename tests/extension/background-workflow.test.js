@@ -1420,4 +1420,15 @@ describe('Google selected-account matching', () => {
 		await expect(fillAccount({ nonce: state.nonce, account: alice, automatic: true })).rejects.toMatchObject({ code: 'LOGIN_CHANGED' });
 		expect(chrome.tabs.sendMessage.mock.calls.some(([, message]) => message.type === MESSAGE.FILL_CODE)).toBe(false);
 	});
+
+	it('rejects manual fill requests for STEAM accounts without generating or filling codes', async () => {
+		const steam = Object.freeze({ id: 'steam-1', name: 'Steam', account: 'steamuser', type: 'STEAM', digits: 5 });
+		installChromeMock({ accounts: [steam] });
+		const state = await startFlow();
+		await expect(fillAccount({ nonce: state.nonce, account: steam, remember: true })).rejects.toMatchObject({
+			code: 'INVALID_REQUEST',
+		});
+		expect(generateTotpCode).not.toHaveBeenCalled();
+		expect(chrome.tabs.sendMessage.mock.calls.some(([, message]) => message.type === MESSAGE.FILL_CODE)).toBe(false);
+	});
 });

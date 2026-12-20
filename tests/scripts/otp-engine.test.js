@@ -305,3 +305,61 @@ describe('authoritative OTP engine without DOM', () => {
 		h.engine.dispose();
 	});
 });
+
+describe('Steam Guard codes in the browser calculator', () => {
+	it('calculates 5-character codes from the shared secret', async () => {
+		const calculator = createOtpCalculator({
+			clock: { now: () => 1700000000000 },
+			crypto: webcrypto,
+			diagnostics: { warn: vi.fn(), error: vi.fn() },
+		});
+
+		const current = await calculator.calculateCurrentOTP({
+			secret: 'K5T3ZQJZQZQZQZQZQZQZQZQZQZQ',
+			type: 'STEAM',
+			digits: 5,
+			period: 30,
+			algorithm: 'SHA1',
+		});
+
+		expect(current).toBe('MN3F3');
+	});
+
+	it('commits Steam alphabet tokens through the engine guard', async () => {
+		const records = [{ id: 's', secret: 'K5T3ZQJZQZQZQZQZQZQZQZQZQZQ', type: 'STEAM', digits: 5, period: 30 }];
+		const accounts = createAccountStore({ records });
+		const clock = { now: () => 1700000000000, getGeneration: () => 0, monotonicNow: () => 0 };
+		const calculator = createOtpCalculator({ clock, crypto: webcrypto, diagnostics: { warn: vi.fn(), error: vi.fn() } });
+		const engine = createOtpEngine({
+			accounts,
+			clock,
+			calculator,
+			timers: { setInterval: () => 1, clearInterval: () => {} },
+			diagnostics: { warn: vi.fn() },
+		});
+
+		await engine.refresh();
+
+		expect(engine.readCommitted('s')).toMatchObject({ kind: 'STEAM', current: 'MN3F3', digits: 5 });
+		engine.dispose();
+	});
+
+	it('defaults omitted digits to 5 for Steam records in otpEngine', async () => {
+		const records = [{ id: 's-default', secret: 'K5T3ZQJZQZQZQZQZQZQZQZQZQZQ', type: 'STEAM', period: 30 }];
+		const accounts = createAccountStore({ records });
+		const clock = { now: () => 1700000000000, getGeneration: () => 0, monotonicNow: () => 0 };
+		const calculator = createOtpCalculator({ clock, crypto: webcrypto, diagnostics: { warn: vi.fn(), error: vi.fn() } });
+		const engine = createOtpEngine({
+			accounts,
+			clock,
+			calculator,
+			timers: { setInterval: () => 1, clearInterval: () => {} },
+			diagnostics: { warn: vi.fn() },
+		});
+
+		await engine.refresh();
+
+		expect(engine.readCommitted('s-default')).toMatchObject({ kind: 'STEAM', current: 'MN3F3', digits: 5 });
+		engine.dispose();
+	});
+});

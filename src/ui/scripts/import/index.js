@@ -8,6 +8,7 @@ import { getImportUICode } from './ui.js';
 import { getCSVParserCode, getJSONParserCode } from './parsers.js';
 import { getHTMLParserCode } from './htmlParser.js';
 import { getTOTPAuthDecryptCode, getFreeOTPDecryptCode } from './crypto.js';
+import { getMpoParserCode } from './mpo.js';
 import { getPreviewImportCode, getExecuteImportCode } from './core.js';
 
 /**
@@ -25,6 +26,7 @@ export function getImportCode() {
 		getHTMLParserCode(),
 		getTOTPAuthDecryptCode(),
 		getFreeOTPDecryptCode(),
+		getMpoParserCode(),
 		getImportUICode(),
 		getPreviewImportCode(),
 		getExecuteImportCode(),
@@ -40,6 +42,7 @@ export {
 	getHTMLParserCode,
 	getTOTPAuthDecryptCode,
 	getFreeOTPDecryptCode,
+	getMpoParserCode,
 	getPreviewImportCode,
 	getExecuteImportCode,
 };

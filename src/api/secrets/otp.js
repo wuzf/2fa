@@ -40,8 +40,8 @@ function createPublicOtpErrorResponse(title, message, status, request) {
  * 公开 API，无需认证，允许跨域访问
  *
  * 支持的查询参数:
- * - type: TOTP|HOTP (默认 TOTP)
- * - digits: 6|8 (默认 6)
+ * - type: TOTP|HOTP|STEAM (默认 TOTP)
+ * - digits: 6|8 (STEAM 固定 5，默认 6)
  * - period: 30|60|120 (默认 30，仅 TOTP)
  * - algorithm: SHA1|SHA256|SHA512 (默认 SHA1)
  * - counter: 非负整数 (默认 0，仅 HOTP)
@@ -78,7 +78,7 @@ export async function handleGenerateOTP(secret, request = null, env = null) {
 
 		// 非浏览器（curl / API 调用）保留原有 400 + 文本说明
 		return new Response(
-			`Missing secret parameter!\n\nUsage: ${origin}/otp/YOUR_SECRET_KEY\nExample: ${origin}/otp/JBSWY3DPEHPK3PXP\n\nAPI Mode: ${origin}/otp/YOUR_SECRET_KEY?format=json\n\nAdvanced Options:\n- ?type=TOTP|HOTP\n- ?digits=6|8\n- ?period=30|60\n- ?algorithm=SHA1|SHA256|SHA512\n- ?counter=0 (for HOTP)`,
+			`Missing secret parameter!\n\nUsage: ${origin}/otp/YOUR_SECRET_KEY\nExample: ${origin}/otp/JBSWY3DPEHPK3PXP\n\nAPI Mode: ${origin}/otp/YOUR_SECRET_KEY?format=json\n\nAdvanced Options:\n- ?type=TOTP|HOTP|STEAM\n- ?digits=6|8 (STEAM fixed at 5)\n- ?period=30|60\n- ?algorithm=SHA1|SHA256|SHA512\n- ?counter=0 (for HOTP)`,
 			{
 				status: 400,
 				headers: {
@@ -114,8 +114,9 @@ export async function handleGenerateOTP(secret, request = null, env = null) {
 		if (request) {
 			const url = new URL(request.url);
 			type = (url.searchParams.get('type') || 'TOTP').toUpperCase();
+			// Steam Guard 固定 5 位，未显式指定时使用该默认值
 			const digitsParam = url.searchParams.get('digits');
-			digits = digitsParam === null || digitsParam === '' ? 6 : Number(digitsParam);
+			digits = digitsParam === null || digitsParam === '' ? (type === 'STEAM' ? 5 : 6) : Number(digitsParam);
 			const periodParam = url.searchParams.get('period');
 			period = periodParam === null || periodParam === '' ? 30 : Number(periodParam);
 			algorithm = url.searchParams.get('algorithm') || 'SHA1';
@@ -142,15 +143,16 @@ export async function handleGenerateOTP(secret, request = null, env = null) {
 
 		// 三个验证码固定使用同一时间基准，避免生成过程中跨周期导致错配。
 		// 多预备一期，在下期码提升为当前码时即可连续显示新的下期码。
-		const nextToken = type === 'TOTP' ? await generateOTP(secret, loadTime + period, options) : null;
-		const followingToken = type === 'TOTP' ? await generateOTP(secret, loadTime + period * 2, options) : null;
-		const validUntil = type === 'TOTP' ? (Math.floor(loadTime / period) + 1) * period * 1000 : null;
+		const isTimeBased = type === 'TOTP' || type === 'STEAM';
+		const nextToken = isTimeBased ? await generateOTP(secret, loadTime + period, options) : null;
+		const followingToken = isTimeBased ? await generateOTP(secret, loadTime + period * 2, options) : null;
+		const validUntil = isTimeBased ? (Math.floor(loadTime / period) + 1) * period * 1000 : null;
 		const serverTime = Date.now();
 		if (format === 'json') {
 			return createPublicOtpJsonResponse({ token: otp, nextToken, followingToken, period, validUntil, serverTime }, request);
 		}
 
-		const remainingTime = type === 'TOTP' ? Math.max(0, (validUntil - serverTime) / 1000) : 0;
+		const remainingTime = isTimeBased ? Math.max(0, (validUntil - serverTime) / 1000) : 0;
 		return createQuickOtpPage(otp, {
 			appearance: await readAppearance(),
 			request,

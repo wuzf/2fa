@@ -86,7 +86,15 @@ export function createQuickOtpPage(otp, options = {}) {
 	const language = getRequestLanguage(request, 'en');
 	const t = (key, params) => getStandaloneText(language, key, params);
 	const isHOTP = String(type).toUpperCase() === 'HOTP';
-	const safeCode = (value) => (/^([0-9]{6}|[0-9]{8})$/.test(String(value)) ? String(value) : '');
+	const isSteam = String(type).toUpperCase() === 'STEAM';
+	const steamPattern = /^[2-9BCDFGHJKMNPQRTVWXY]{5}$/;
+	const safeCode = (value) => {
+		const code = String(value);
+		if (isSteam) {
+			return steamPattern.test(code) ? code : '';
+		}
+		return /^([0-9]{6}|[0-9]{8})$/.test(code) ? code : '';
+	};
 	const current = safeCode(otp);
 	const next = safeCode(nextToken);
 	const totalTime = [30, 60, 120].includes(period) ? period : 30;
@@ -120,7 +128,7 @@ export function createQuickOtpPage(otp, options = {}) {
         ${isHOTP ? '' : '<p class="countdown" id="countdown"></p>'}
       </div>
       <button class="token-button token" id="token" type="button" aria-label="${t('otpCopyCurrent')}" title="${t('otpCopyCurrent')}" data-standalone-aria-label="otpCopyCurrent" data-standalone-title="otpCopyCurrent">
-        <span class="token-value" id="tokenValue">${current || '------'}</span>
+        <span class="token-value" id="tokenValue">${current || (isSteam ? '-----' : '------')}</span>
         ${copyIcon}
       </button>
       ${
@@ -152,6 +160,7 @@ export function createQuickOtpPage(otp, options = {}) {
   <script>${getStandaloneI18nScript({ language, titleKey: 'otpPageTitle' })}</script>
   <script>${getQuickOtpScript({
 		isHOTP,
+		isSteam,
 		period: totalTime,
 		remainingTime: remaining,
 		validUntil: Number.isFinite(validUntil) ? validUntil : 0,

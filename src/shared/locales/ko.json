@@ -1364,7 +1364,6 @@
 	"Service name must be at most 50 characters (currently {0})": "서비스 이름은 최대 50자(현재 {0})여야 합니다.",
 	"Secret is required": "비밀 키는 필수입니다",
 	"Secret validation failed: {message}": "비밀 키 확인 실패: {message}",
-	"Unsupported OTP type. Use TOTP or HOTP.": "지원되지 않는 OTP 유형입니다. TOTP 또는 HOTP를 사용하세요.",
 	"OTP codes must have 6 or 8 digits": "OTP 코드는 6자리 또는 8자리여야 합니다.",
 	"TOTP periods must be 30, 60, or 120 seconds": "TOTP 기간은 30, 60 또는 120초여야 합니다.",
 	"Hash algorithm must be SHA1, SHA256, or SHA512": "해시 알고리즘은 SHA1, SHA256 또는 SHA512이어야 합니다.",
@@ -1404,7 +1403,6 @@
 	"Service name \"{0}\" must be at most 50 characters": "서비스 이름 '{0}'은 최대 50자여야 합니다.",
 	"Please enter the Base32 secret provided by your 2FA service": "2FA 서비스에서 제공하는 Base32 비밀 키를 입력하세요.",
 	"Secret security notice: {message}": "비밀 키 보안 안내: {message}",
-	"Unsupported OTP type \"{0}\". Choose TOTP (time-based) or HOTP (counter-based).": "OTP 유형 \"{0}\"은 지원되지 않습니다. TOTP(시간 기반) 또는 HOTP(카운터 기반)를 선택하세요.",
 	"Invalid OTP length ({0}). Only 6 or 8 digits are supported.": "OTP 길이({0})가 잘못되었습니다. 6자리 또는 8자리 숫자만 지원됩니다.",
 	"Invalid TOTP period ({0} seconds). Use 30, 60, or 120 seconds.": "TOTP 기간({0}초)이 잘못되었습니다. 30초, 60초, 120초를 사용하세요.",
 	"Unsupported hash algorithm \"{0}\". Choose SHA1, SHA256, or SHA512.": "지원되지 않는 해시 알고리즘 \"{0}\"입니다. SHA1, SHA256 또는 SHA512을 선택하세요.",
@@ -1885,5 +1883,16 @@
 	"Remove catalog": "카탈로그 제거",
 	"From {repository}": "출처: {repository}",
 	"{repository} is unavailable. Try again later.": "{repository}을(를) 불러올 수 없습니다. 나중에 다시 시도하세요.",
-	"Enter a public GitHub repository as owner/name.": "공개 GitHub 저장소를 소유자/이름 형식으로 입력하세요."
+	"Enter a public GitHub repository as owner/name.": "공개 GitHub 저장소를 소유자/이름 형식으로 입력하세요.",
+	"Steam Guard (5 characters)": "Steam Guard (5자)",
+	"Steam Guard codes always use 5 characters, a 30-second period, and SHA1.": "Steam Guard 코드는 항상 5자, 30초 주기, SHA1을 사용합니다.",
+	"Unsupported OTP type. Use TOTP, HOTP, or STEAM.": "지원되지 않는 OTP 유형입니다. TOTP, HOTP 또는 STEAM을 사용하세요.",
+	"Steam Guard codes always have 5 characters": "Steam Guard 코드는 항상 5자입니다",
+	"Steam Guard codes always refresh every 30 seconds": "Steam Guard 코드는 항상 30초마다 갱신됩니다",
+	"Steam Guard codes always use SHA1": "Steam Guard 코드는 항상 SHA1을 사용합니다",
+	"Unsupported OTP type \"{0}\". Choose TOTP (time-based), HOTP (counter-based), or STEAM (Steam Guard).": "OTP 유형 \"{0}\"은 지원되지 않습니다. TOTP(시간 기반), HOTP(카운터 기반) 또는 STEAM(Steam Guard)을 선택하세요.",
+	"Encrypted Watt Toolkit token backup detected. Enter the password set when exporting.": "Watt Toolkit 암호화 토큰 백업이 감지되었습니다. 내보낼 때 설정한 비밀번호를 입력하세요.",
+	"This .mpo uses local-only or unprotected export and cannot be read here. Re-export it in Watt Toolkit with password protection enabled.": "이 .mpo는 로컬 암호화 또는 비밀번호 없이 내보내져 웹에서 읽을 수 없습니다. Watt Toolkit에서 암호 보호를 켜고 다시 내보내세요.",
+	"No account name · 5-character Steam Guard": "계정 이름 없음 · 5자 Steam Guard",
+	"Steam Guard codes can be viewed and copied but are not autofilled yet": "Steam Guard 코드는 확인 및 복사만 가능하며 아직 자동 입력은 지원되지 않습니다"
 }

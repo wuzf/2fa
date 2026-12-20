@@ -730,7 +730,7 @@ describe('restore validation of account parameters', () => {
 		['the MD5 algorithm', { algorithm: 'MD5' }],
 		['a fractional TOTP period', { period: 30.5 }],
 		['a non-numeric TOTP period', { period: 'abc' }],
-		['an unsupported OTP type', { type: 'STEAM' }],
+		['an unsupported OTP type', { type: 'UNKNOWN' }],
 		['a negative HOTP counter', { type: 'HOTP', counter: -1 }],
 		['an unsafe HOTP counter', { type: 'HOTP', counter: Number.MAX_SAFE_INTEGER + 1 }],
 	])('keeps a JSON entry with %s unchanged and lists it as unsupported instead of skipping it', (_label, override) => {
@@ -760,9 +760,48 @@ describe('restore validation of account parameters', () => {
 		expect(decoded.skippedInvalidCount).toBe(0);
 		expect(decoded.unsupportedSecrets).toEqual([
 			{ entry: 2, name: 'Several', errors: ['验证码位数仅支持6位或8位', '哈希算法仅支持SHA1、SHA256或SHA512', 'TOTP周期必须是正整数'] },
-			{ entry: 3, name: 'Steam', errors: ['不支持的OTP类型，仅支持TOTP或HOTP'] },
+			{ entry: 3, name: 'Steam', errors: ['Steam 验证码固定为5位字符'] },
 			{ entry: 4, name: 'Negative counter', errors: ['HOTP计数器必须是非负安全整数'] },
 		]);
+	});
+
+	it('flags non-30s period on STEAM backup entries and round-trips valid STEAM entries across all 4 formats', async () => {
+		const badPeriod = decodeBackupContent(
+			JSON.stringify({ secrets: [{ ...validSecret, id: 'steam-bad', name: 'Steam', type: 'STEAM', digits: 5, period: 60 }] }),
+			'json',
+			{ strict: true },
+		);
+		expect(badPeriod.unsupportedSecrets).toEqual([
+			{ entry: 1, name: 'Steam', errors: ['Steam 验证码的刷新周期固定为30秒'] },
+		]);
+
+		const steamSecret = {
+			id: 'steam-1',
+			name: 'Steam',
+			account: 'steamuser',
+			secret: 'OJZ2BP7STWSLUMPI23Q5AYZEKZB5OAFU',
+			type: 'STEAM',
+			digits: 5,
+			period: 30,
+			algorithm: 'SHA1',
+			counter: 0,
+		};
+		for (const format of ['json', 'csv', 'txt', 'html']) {
+			const encoded = await encodeBackupContent([steamSecret], { format, includeQRCodes: false });
+			const decoded = decodeBackupContent(encoded.content, format, { strict: true });
+			expect(decoded.skippedInvalidCount).toBe(0);
+			expect(decoded.unsupportedSecrets).toBeUndefined();
+			expect(decoded.secrets).toHaveLength(1);
+			expect(decoded.secrets[0]).toMatchObject({
+				name: 'Steam',
+				account: 'steamuser',
+				secret: 'OJZ2BP7STWSLUMPI23Q5AYZEKZB5OAFU',
+				type: 'STEAM',
+				digits: 5,
+				period: 30,
+				algorithm: 'SHA1',
+			});
+		}
 	});
 
 	it('skips structurally broken entries and keeps unsupported ones in the same backup', () => {
@@ -865,7 +904,7 @@ describe('restore validation of account parameters', () => {
 			'otpauth://totp/GitHub:user@example.com?secret=JBSWY3DPEHPK3PXP&issuer=GitHub',
 			'otpauth://totp/Seven?secret=JBSWY3DPEHPK3PXP&digits=7',
 			'otpauth://totp/Md5?secret=JBSWY3DPEHPK3PXP&algorithm=MD5',
-			'otpauth://steam/Steam?secret=JBSWY3DPEHPK3PXP',
+			'otpauth://custom/Custom?secret=JBSWY3DPEHPK3PXP',
 		].join('\n');
 		const decodedTxt = decodeBackupContent(txt, 'txt', { strict: true });
 
@@ -873,7 +912,7 @@ describe('restore validation of account parameters', () => {
 		expect(decodedTxt.secrets.slice(1).map(({ type, digits, algorithm }) => ({ type, digits, algorithm }))).toEqual([
 			{ type: 'TOTP', digits: 7, algorithm: 'SHA1' },
 			{ type: 'TOTP', digits: 6, algorithm: 'MD5' },
-			{ type: 'STEAM', digits: 6, algorithm: 'SHA1' },
+			{ type: 'CUSTOM', digits: 6, algorithm: 'SHA1' },
 		]);
 		expect(decodedTxt.skippedInvalidCount).toBe(0);
 		expect(decodedTxt.unsupportedSecrets.map(({ entry }) => entry)).toEqual([2, 3, 4]);

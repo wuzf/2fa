@@ -147,6 +147,28 @@ describe('OTP Generator - RFC 测试向量', () => {
     });
   });
 
+  describe('Steam Guard 验证码', () => {
+    const secret = 'K5T3ZQJZQZQZQZQZQZQZQZQZQZQ';
+
+    it('应该生成 5 位 Steam 字符验证码', async () => {
+      const otp = await generateOTP(secret, 1700000000, { type: 'STEAM', digits: 5 });
+      expect(otp).toBe('MN3F3');
+      expect(otp).toMatch(/^[2-9BCDFGHJKMNPQRTVWXY]{5}$/);
+    });
+
+    it('应该忽略传入的算法，始终使用 SHA1', async () => {
+      const sha1 = await generateOTP(secret, 1700000000, { type: 'STEAM', digits: 5, algorithm: 'SHA1' });
+      const sha256 = await generateOTP(secret, 1700000000, { type: 'STEAM', digits: 5, algorithm: 'SHA256' });
+      expect(sha256).toBe(sha1);
+    });
+
+    it('应该按 30 秒窗口切换验证码', async () => {
+      const current = await generateOTP(secret, 1700000000, { type: 'STEAM', digits: 5 });
+      const next = await generateOTP(secret, 1700000030, { type: 'STEAM', digits: 5 });
+      expect(next).not.toBe(current);
+    });
+  });
+
   describe('HOTP - RFC 4226 测试向量', () => {
     // RFC 4226 Appendix D 官方测试向量
     const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';

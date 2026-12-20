@@ -1364,7 +1364,6 @@
 	"Service name must be at most 50 characters (currently {0})": "Hizmet adı en fazla 50 karakterden oluşmalıdır (şu anda {0})",
 	"Secret is required": "Gizli anahtar gerekli",
 	"Secret validation failed: {message}": "Gizli anahtar doğrulanamadı: {message}",
-	"Unsupported OTP type. Use TOTP or HOTP.": "Desteklenmeyen OTP türü. TOTP veya HOTP kullanın.",
 	"OTP codes must have 6 or 8 digits": "OTP kodları 6 veya 8 haneli olmalıdır",
 	"TOTP periods must be 30, 60, or 120 seconds": "TOTP süresi 30, 60 veya 120 saniye olmalıdır",
 	"Hash algorithm must be SHA1, SHA256, or SHA512": "Karma algoritması SHA1, SHA256 veya SHA512 olmalıdır",
@@ -1404,7 +1403,6 @@
 	"Service name \"{0}\" must be at most 50 characters": "Hizmet adı \"{0}\" en fazla 50 karakterden oluşmalıdır",
 	"Please enter the Base32 secret provided by your 2FA service": "2FA hizmetinizin sağladığı Base32 gizli anahtarını girin",
 	"Secret security notice: {message}": "Gizli anahtar güvenlik bildirimi: {message}",
-	"Unsupported OTP type \"{0}\". Choose TOTP (time-based) or HOTP (counter-based).": "Desteklenmeyen OTP türü \"{0}\". TOTP (zamana dayalı) veya HOTP (sayaca dayalı) seçeneğini seçin.",
 	"Invalid OTP length ({0}). Only 6 or 8 digits are supported.": "Geçersiz OTP uzunluk ({0}). Yalnızca 6 veya 8 basamak desteklenir.",
 	"Invalid TOTP period ({0} seconds). Use 30, 60, or 120 seconds.": "Geçersiz TOTP dönem ({0} saniye). 30, 60 veya 120 saniyeyi kullanın.",
 	"Unsupported hash algorithm \"{0}\". Choose SHA1, SHA256, or SHA512.": "Desteklenmeyen karma algoritması \"{0}\". SHA1, SHA256 veya SHA512 seçeneğini seçin.",
@@ -1885,5 +1883,16 @@
 	"Remove catalog": "Kataloğu kaldır",
 	"From {repository}": "Kaynak: {repository}",
 	"{repository} is unavailable. Try again later.": "{repository} kullanılamıyor. Daha sonra tekrar deneyin.",
-	"Enter a public GitHub repository as owner/name.": "Herkese açık bir GitHub deposunu sahip/ad biçiminde girin."
+	"Enter a public GitHub repository as owner/name.": "Herkese açık bir GitHub deposunu sahip/ad biçiminde girin.",
+	"Steam Guard (5 characters)": "Steam Guard (5 karakter)",
+	"Steam Guard codes always use 5 characters, a 30-second period, and SHA1.": "Steam Guard kodları her zaman 5 karakter, 30 saniyelik dönem ve SHA1 kullanır.",
+	"Unsupported OTP type. Use TOTP, HOTP, or STEAM.": "Desteklenmeyen OTP türü. TOTP, HOTP veya STEAM kullanın.",
+	"Steam Guard codes always have 5 characters": "Steam Guard kodları her zaman 5 karakterdir",
+	"Steam Guard codes always refresh every 30 seconds": "Steam Guard kodları her zaman 30 saniyede bir yenilenir",
+	"Steam Guard codes always use SHA1": "Steam Guard kodları her zaman SHA1 kullanır",
+	"Unsupported OTP type \"{0}\". Choose TOTP (time-based), HOTP (counter-based), or STEAM (Steam Guard).": "Desteklenmeyen OTP türü \"{0}\". TOTP (zamana dayalı), HOTP (sayaca dayalı) veya STEAM (Steam Guard) seçeneğini seçin.",
+	"Encrypted Watt Toolkit token backup detected. Enter the password set when exporting.": "Şifrelenmiş Watt Toolkit belirteç yedeği algılandı. Dışa aktarırken belirlediğiniz parolayı girin.",
+	"This .mpo uses local-only or unprotected export and cannot be read here. Re-export it in Watt Toolkit with password protection enabled.": "Bu .mpo yerel korumayla veya parolasız dışa aktarılmış ve burada okunamıyor. Watt Toolkit’te parola korumasını açarak yeniden dışa aktarın.",
+	"No account name · 5-character Steam Guard": "Hesap adı yok · 5 karakterli Steam Guard",
+	"Steam Guard codes can be viewed and copied but are not autofilled yet": "Steam Guard kodları görüntülenip kopyalanabilir ancak henüz otomatik doldurulmuyor"
 }

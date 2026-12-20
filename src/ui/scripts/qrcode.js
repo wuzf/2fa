@@ -77,10 +77,10 @@ export function getQRCodeCode() {
       }
 
       // 根据类型构建不同的参数
-      const type = secret.type || 'TOTP';
+      const type = String(secret.type || 'TOTP').toUpperCase();
       let params;
 
-      switch (type.toUpperCase()) {
+      switch (type) {
         case 'HOTP':
           params = new URLSearchParams({
             secret: secret.secret.toUpperCase(),
@@ -88,6 +88,15 @@ export function getQRCodeCode() {
             algorithm: secret.algorithm || 'SHA1',
             digits: (secret.digits || 6).toString(),
             counter: (secret.counter || 0).toString()
+          });
+          break;
+        case 'STEAM':
+          params = new URLSearchParams({
+            secret: secret.secret.toUpperCase(),
+            issuer: serviceName,
+            algorithm: 'SHA1',
+            digits: '5',
+            period: '30'
           });
           break;
         case 'TOTP':
@@ -103,7 +112,7 @@ export function getQRCodeCode() {
       }
 
       // 根据类型选择正确的scheme
-      const scheme = type.toUpperCase() === 'HOTP' ? 'hotp' : 'totp';
+      const scheme = type === 'HOTP' ? 'hotp' : type === 'STEAM' ? 'steam' : 'totp';
       currentOTPAuthURL = 'otpauth://' + scheme + '/' + label + '?' + params.toString();
 
       setTranslatedText(document.getElementById('qrTitle'), 'transferQRTitle', { name: displayName });
@@ -580,7 +589,8 @@ export function getQRCodeCode() {
         }
 
         // 检查是否是有效的 OTP Auth URL
-        if (!qrCodeData.startsWith('otpauth://totp/') && !qrCodeData.startsWith('otpauth://hotp/')) {
+        const lowerQr = qrCodeData.toLowerCase();
+        if (!lowerQr.startsWith('otpauth://totp/') && !lowerQr.startsWith('otpauth://hotp/') && !lowerQr.startsWith('otpauth://steam/')) {
           showScannerError(() => t('transferInvalidQR'));
           return;
         }
@@ -606,11 +616,13 @@ export function getQRCodeCode() {
 
         // 解析类型和高级参数
         // 类型取自 otpauth:// 之后的部分（上面已校验前缀），url.protocol 只有 "otpauth:"
-        const type = qrCodeData.startsWith('otpauth://hotp/') ? 'HOTP' : 'TOTP';
+        const isSteamUri = lowerQr.startsWith('otpauth://steam/') ||
+          (lowerQr.startsWith('otpauth://totp/') && String(params.get('encoder') || '').trim().toLowerCase() === 'steam');
+        const type = lowerQr.startsWith('otpauth://hotp/') ? 'HOTP' : isSteamUri ? 'STEAM' : 'TOTP';
 
-        const digits = parseInt(params.get('digits')) || 6;
-        const period = parseInt(params.get('period')) || 30;
-        const algorithm = params.get('algorithm') || 'SHA1';
+        const digits = type === 'STEAM' ? 5 : parseInt(params.get('digits')) || 6;
+        const period = type === 'STEAM' ? 30 : parseInt(params.get('period')) || 30;
+        const algorithm = type === 'STEAM' ? 'SHA1' : params.get('algorithm') || 'SHA1';
         const counter = parseInt(params.get('counter')) || 0;
 
         if (!secret) {
@@ -636,7 +648,7 @@ export function getQRCodeCode() {
         account: account || '',
         secret: cleanedSecret,
         type: options.type || 'TOTP',
-        digits: options.digits || 6,
+        digits: options.digits || (String(options.type || '').toUpperCase() === 'STEAM' ? 5 : 6),
         period: options.period || 30,
         algorithm: options.algorithm || 'SHA1',
         counter: options.counter || 0

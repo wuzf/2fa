@@ -102,7 +102,7 @@ export function createThemeSdk(ports) {
 			snapshotId: String(record.revision),
 			value,
 			...pick(record, ['window', 'counter']),
-			...(record.kind === 'TOTP'
+			...(record.kind === 'TOTP' || record.kind === 'STEAM'
 				? {
 						validFrom: (record.window + (slot === 'next' ? 1 : 0)) * record.period * 1000,
 						validUntil: (record.window + (slot === 'next' ? 2 : 1)) * record.period * 1000,
@@ -141,7 +141,8 @@ export function createThemeSdk(ports) {
 					const latestOperation =
 						accountOperations.find((entry) => !['settled', 'session-invalidated'].includes(entry.status)) || accountOperations[0];
 					const record = otp.readCommitted(id);
-					const type = String(item.type || 'TOTP').toUpperCase() === 'HOTP' ? 'HOTP' : 'TOTP';
+					const rawType = String(item.type || 'TOTP').toUpperCase();
+					const type = rawType === 'HOTP' ? 'HOTP' : rawType === 'STEAM' ? 'STEAM' : 'TOTP';
 					return {
 						ref: { id, generation: accounts.getAccountGeneration(id) },
 						service: {
@@ -151,7 +152,7 @@ export function createThemeSdk(ports) {
 						},
 						accountLabel: typeof item.account === 'string' ? item.account : '',
 						type,
-						digits: Number(item.digits) || 6,
+						digits: Number(item.digits) || (type === 'STEAM' ? 5 : 6),
 						algorithm: String(item.algorithm || 'SHA1'),
 						...(type === 'HOTP' ? { counter: Number(item.counter) || 0 } : { period: Number(item.period) || 30 }),
 						...pick(item, ['createdAt']),

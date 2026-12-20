@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as sharedSearch from '../../src/shared/search-filter.js';
+import { generateOTP } from '../../src/otp/generator.js';
 import { LIMITS } from '../../extension/src/shared/protocol.js';
 import {
 	BRIDGE_ERROR_CODES,
@@ -121,6 +122,49 @@ describe('background source API access', () => {
 			expect(options).not.toHaveProperty('headers');
 		}
 		expect(JSON.stringify(result)).not.toContain(makeSecret().secret);
+	});
+
+	it('lists Steam Guard accounts and generates matching five-character codes', async () => {
+		const steam = makeSecret({
+			id: 'steam-main',
+			name: 'Steam',
+			account: 'steamuser',
+			type: 'STEAM',
+			digits: 5,
+			period: 30,
+			algorithm: 'SHA1',
+		});
+		const metadata = { id: steam.id, name: steam.name, account: steam.account, type: 'STEAM', digits: 5 };
+		const fetchImpl = vi.fn(async (url) => jsonResponse(url.pathname === '/api/time' ? { serverTimeMs: 30000 } : [steam]));
+		const accounts = await listTotpAccounts({ instanceOrigin: INSTANCE_ORIGIN, fetchImpl });
+		expect(accounts).toEqual([expect.objectContaining({ id: 'steam-main', type: 'STEAM', digits: 5 })]);
+
+		const result = await generateTotpCode({
+			instanceOrigin: INSTANCE_ORIGIN,
+			id: steam.id,
+			metadata,
+			includeNext: true,
+			fetchImpl,
+			now: () => 1000,
+		});
+		const expected = await generateOTP(steam.secret, 30, { type: 'STEAM', digits: 5, period: 30, algorithm: 'SHA1' });
+		expect(result.code).toBe(expected);
+		expect(result.nextCode).toMatch(/^[2-9BCDFGHJKMNPQRTVWXY]{5}$/);
+		expect(result).toMatchObject({ digits: 5, period: 30 });
+	});
+
+	it('defaults omitted digits to 5 for Steam Guard accounts', async () => {
+		const { digits: _omitted, ...steamWithoutDigits } = makeSecret({
+			id: 'steam-default-digits',
+			name: 'Steam',
+			account: 'steamuser',
+			type: 'STEAM',
+			period: 30,
+			algorithm: 'SHA1',
+		});
+		const fetchImpl = vi.fn(async () => jsonResponse([steamWithoutDigits]));
+		const accounts = await listTotpAccounts({ instanceOrigin: INSTANCE_ORIGIN, fetchImpl });
+		expect(accounts).toEqual([expect.objectContaining({ id: 'steam-default-digits', type: 'STEAM', digits: 5 })]);
 	});
 
 	it.each([

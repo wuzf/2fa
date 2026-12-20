@@ -52,6 +52,8 @@ export const LIMITS = Object.freeze({
 });
 
 const ACCOUNT_KEYS = ['id', 'name', 'account', 'type', 'digits'];
+// Steam Guard codes are five characters; time-based codes are six or eight.
+const ACCOUNT_DIGITS_BY_TYPE = Object.freeze({ TOTP: [6, 8], STEAM: [5] });
 
 export function isPlainObject(value) {
 	return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -81,8 +83,8 @@ export function sanitizeAccountMetadata(value) {
 		value.name.length > 200 ||
 		typeof value.account !== 'string' ||
 		value.account.length > 500 ||
-		value.type !== 'TOTP' ||
-		![6, 8].includes(value.digits) ||
+		!Object.hasOwn(ACCOUNT_DIGITS_BY_TYPE, value.type) ||
+		!ACCOUNT_DIGITS_BY_TYPE[value.type].includes(value.digits) ||
 		(Object.hasOwn(value, 'searchFamily') &&
 			(typeof value.searchFamily !== 'string' || value.searchFamily.trim().length === 0 || value.searchFamily.length > 200)) ||
 		(Object.hasOwn(value, 'searchFamilyKind') && value.searchFamilyKind !== 'other')

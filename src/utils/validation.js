@@ -47,7 +47,7 @@ class Schema {
 			// 可选字段且未提供值，使用默认值
 			if (!rules.required && (value === undefined || value === null)) {
 				if (rules.default !== undefined) {
-					validated[field] = rules.default;
+					validated[field] = typeof rules.default === 'function' ? rules.default(data) : rules.default;
 				}
 				continue;
 			}
@@ -187,28 +187,50 @@ export const addSecretSchema = new Schema({
 		type: 'string',
 		default: 'TOTP',
 		transform: (v) => v.toUpperCase(),
-		validator: (v) => ['TOTP', 'HOTP'].includes(v.toUpperCase()) || '不支持的OTP类型，仅支持TOTP或HOTP',
+		validator: (v) => ['TOTP', 'HOTP', 'STEAM'].includes(v.toUpperCase()) || '不支持的OTP类型，仅支持TOTP、HOTP或STEAM',
 	},
 	digits: {
 		required: false,
 		type: 'number',
-		default: 6,
+		// Steam Guard 固定 5 位字符，其余类型默认 6 位
+		default: (data) => (String(data?.type || 'TOTP').toUpperCase() === 'STEAM' ? 5 : 6),
 		transform: (v) => parseInt(v, 10),
-		validator: (v) => [6, 8].includes(parseInt(v, 10)) || '验证码位数仅支持6位或8位',
+		validator: (v, data) => {
+			const type = String(data?.type || 'TOTP').toUpperCase();
+			const digits = parseInt(v, 10);
+			if (type === 'STEAM') {
+				return digits === 5 || 'Steam 验证码固定为5位字符';
+			}
+			return [6, 8].includes(digits) || '验证码位数仅支持6位或8位';
+		},
 	},
 	period: {
 		required: false,
 		type: 'number',
 		default: 30,
 		transform: (v) => parseInt(v, 10),
-		validator: (v) => [30, 60, 120].includes(parseInt(v, 10)) || 'TOTP周期仅支持30、60或120秒',
+		validator: (v, data) => {
+			const type = String(data?.type || 'TOTP').toUpperCase();
+			const period = parseInt(v, 10);
+			if (type === 'STEAM') {
+				return period === 30 || 'Steam 验证码的刷新周期固定为30秒';
+			}
+			return [30, 60, 120].includes(period) || 'TOTP周期仅支持30、60或120秒';
+		},
 	},
 	algorithm: {
 		required: false,
 		type: 'string',
 		default: 'SHA1',
 		transform: (v) => v.toUpperCase(),
-		validator: (v) => ['SHA1', 'SHA256', 'SHA512'].includes(v.toUpperCase()) || '哈希算法仅支持SHA1、SHA256或SHA512',
+		validator: (v, data) => {
+			const type = String(data?.type || 'TOTP').toUpperCase();
+			const algorithm = v.toUpperCase();
+			if (type === 'STEAM') {
+				return algorithm === 'SHA1' || 'Steam 验证码固定使用SHA1算法';
+			}
+			return ['SHA1', 'SHA256', 'SHA512'].includes(algorithm) || '哈希算法仅支持SHA1、SHA256或SHA512';
+		},
 	},
 	counter: {
 		required: false,
@@ -301,11 +323,19 @@ function mergeStoredSecretFields(data, existingSecret) {
 			merged[field] = stored;
 		}
 	};
-	['account', 'type', 'digits', 'algorithm'].forEach((field) => keep(field));
+	['account', 'type'].forEach((field) => keep(field));
 
 	const storedType = String(existingSecret.type || 'TOTP').toUpperCase();
 	const requestedType = typeof merged.type === 'string' ? merged.type.toUpperCase() : isOmittedField(merged.type) ? 'TOTP' : null;
-	if (requestedType === storedType && storedType === 'TOTP') {
+	// STEAM 固定 5 位、30 秒、SHA1，与 TOTP/HOTP 互相切换时省略的字段走新类型默认值，不沿用旧类型不兼容的参数
+	const crossesSteamBoundary = requestedType !== storedType && (requestedType === 'STEAM' || storedType === 'STEAM');
+	if (!crossesSteamBoundary) {
+		keep('digits');
+		keep('algorithm');
+	} else if (requestedType !== 'STEAM') {
+		keep('algorithm');
+	}
+	if (requestedType === storedType && (storedType === 'TOTP' || storedType === 'STEAM')) {
 		keep('period');
 	}
 	if (requestedType === storedType && storedType === 'HOTP') {
@@ -817,18 +847,22 @@ export function validateSecretData(secretData) {
  */
 export function validateOTPParams({ type = 'TOTP', digits = 6, period = 30, algorithm = 'SHA1', counter = 0 }) {
 	// 验证OTP类型
-	const validTypes = ['TOTP', 'HOTP'];
+	const validTypes = ['TOTP', 'HOTP', 'STEAM'];
 	const normalizedType = type.toUpperCase();
 
 	if (!validTypes.includes(normalizedType)) {
 		return {
 			valid: false,
-			error: `不支持的OTP类型"${type}"，请选择以下类型之一：TOTP（时间基准）或HOTP（计数器基准）`,
+			error: `不支持的OTP类型"${type}"，请选择以下类型之一：TOTP（时间基准）、HOTP（计数器基准）或STEAM（Steam Guard）`,
 		};
 	}
 
-	// 验证验证码位数
-	if (![6, 8].includes(digits)) {
+	// 验证验证码位数：Steam Guard 固定 5 位字符
+	if (normalizedType === 'STEAM') {
+		if (digits !== 5) {
+			return { valid: false, error: 'Steam 验证码固定为5位字符' };
+		}
+	} else if (![6, 8].includes(digits)) {
 		return {
 			valid: false,
 			error: `验证码位数设置为${digits}位无效，仅支持6位或8位数字验证码`,
@@ -843,6 +877,11 @@ export function validateOTPParams({ type = 'TOTP', digits = 6, period = 30, algo
 		};
 	}
 
+	// Steam Guard 固定 30 秒周期
+	if (normalizedType === 'STEAM' && period !== 30) {
+		return { valid: false, error: 'Steam 验证码的刷新周期固定为30秒' };
+	}
+
 	// 验证哈希算法
 	const validAlgorithms = ['SHA1', 'SHA256', 'SHA512'];
 	const normalizedAlgorithm = algorithm.toUpperCase();
@@ -852,6 +891,11 @@ export function validateOTPParams({ type = 'TOTP', digits = 6, period = 30, algo
 			valid: false,
 			error: `哈希算法"${algorithm}"不受支持，请选择SHA1、SHA256或SHA512算法`,
 		};
+	}
+
+	// Steam Guard 固定使用 SHA1
+	if (normalizedType === 'STEAM' && normalizedAlgorithm !== 'SHA1') {
+		return { valid: false, error: 'Steam 验证码固定使用SHA1算法' };
 	}
 
 	// 验证HOTP计数器
@@ -952,11 +996,11 @@ export function checkDuplicateSecret(secrets, name, account, secret = '', exclud
  */
 export function hasSameOtpParameters(existing, requested) {
 	const type = String(existing?.type || 'TOTP').toUpperCase();
-	const digits = Number(existing?.digits || 6);
+	const digits = Number(existing?.digits || (type === 'STEAM' ? 5 : 6));
 	const algorithm = String(existing?.algorithm || 'SHA1')
 		.toUpperCase()
 		.replace('-', '');
 	const sameParameters = type === requested.type && digits === requested.digits && algorithm === requested.algorithm;
 
-	return sameParameters && (type !== 'TOTP' || Number(existing?.period || 30) === requested.period);
+	return sameParameters && (type === 'HOTP' || Number(existing?.period || 30) === requested.period);
 }
