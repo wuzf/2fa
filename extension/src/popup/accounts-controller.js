@@ -15,7 +15,6 @@ export function createAccountsController({
 	send,
 	isBusy,
 	isClockPending,
-	onInteraction,
 	onFill,
 	onPreviewState,
 	onError,
@@ -93,14 +92,10 @@ export function createAccountsController({
 	}
 
 	function trackPointerInput() {
-		onInteraction();
 		document.documentElement.setAttribute('data-card-input', 'pointer');
 	}
 
 	function trackKeyboardInput(event) {
-		if (event.target === elements.search || event.target.closest?.('.account-card')) {
-			onInteraction();
-		}
 		if (!event.ctrlKey && !event.metaKey && !event.altKey) {
 			document.documentElement.removeAttribute('data-card-input');
 		}
@@ -629,7 +624,6 @@ export function createAccountsController({
 		elements.accountSection.hidden = false;
 	}
 	async function toggleFavorite(card) {
-		onInteraction();
 		if (isBusy() || !isCurrentView() || card.pinning || accountCards.get(card.account.id) !== card) {
 			return;
 		}
@@ -674,7 +668,6 @@ export function createAccountsController({
 			return;
 		}
 		event.preventDefault();
-		onInteraction();
 		if (searchTimer !== null) {
 			cancelSearchFilter();
 			renderAccounts();
@@ -707,7 +700,6 @@ export function createAccountsController({
 		searchTimer = null;
 	}
 	function scheduleSearchFilter() {
-		onInteraction();
 		cancelSearchFilter();
 		if (!isCurrentView() || isBusy()) {
 			return;
@@ -744,7 +736,6 @@ export function createAccountsController({
 		}
 	}
 	async function copyCard(card, next = false) {
-		onInteraction();
 		if (isBusy() || !isCurrentView() || card.copying || !card.controller) {
 			return;
 		}
@@ -809,7 +800,6 @@ export function createAccountsController({
 		rememberChoice = { checked: elements.remember.checked };
 	});
 	listen(elements.searchClear, 'click', () => {
-		onInteraction();
 		if (isCurrentView() && !isBusy()) {
 			cancelSearchFilter();
 			elements.search.value = '';
@@ -822,7 +812,6 @@ export function createAccountsController({
 		[elements.scopeAll, 'all'],
 	]) {
 		listen(element, 'click', () => {
-			onInteraction();
 			if (isCurrentView() && !isBusy()) {
 				cancelSearchFilter();
 				accountScope = scope;

@@ -11,8 +11,6 @@ export function createSourceController({
 	session,
 	send,
 	isBusy,
-	isAutomaticEligible,
-	onInteraction,
 	onSettingsInvalidated,
 	onClockChanged,
 	onSourceError,
@@ -60,7 +58,6 @@ export function createSourceController({
 		if (areaName === 'local' && [STORAGE_KEYS.SETTINGS, STORAGE_KEYS.OFFLINE_INSTANCES].some((key) => changes[key])) {
 			invalidateIconReads();
 			sourceConfigurationVersion += 1;
-			onInteraction();
 			clearTimeout(sourceRefreshTimer);
 			sourceRefreshTimer = null;
 			pendingSourceRefresh = null;
@@ -100,7 +97,6 @@ export function createSourceController({
 			}
 			void onRefresh({
 				refreshSource: request.refreshSource,
-				skipAutomatic: !request.allowAutomatic,
 				preserveView: true,
 				expectedFlow: request.expectedFlow || session.flow,
 			});
@@ -113,7 +109,6 @@ export function createSourceController({
 		clockRevision = renderedClockRevision,
 		refreshSource = false,
 		force = false,
-		allowAutomatic = false,
 		expectedFlow = null,
 	} = {}) {
 		if (
@@ -134,13 +129,12 @@ export function createSourceController({
 			clockRevision,
 			refreshSource: refreshSource || Boolean(pendingSourceRefresh?.refreshSource),
 			force: force || Boolean(pendingSourceRefresh?.force),
-			allowAutomatic: allowAutomatic || Boolean(pendingSourceRefresh?.allowAutomatic),
 			expectedFlow: expectedFlow || pendingSourceRefresh?.expectedFlow,
 		};
 		scheduleSourceRefresh();
 	}
 
-	async function refreshSourceInBackground({ allowAutomatic = false, clockOnly = false } = {}) {
+	async function refreshSourceInBackground({ clockOnly = false } = {}) {
 		if (closed || backgroundSourceRefresh || session.flow?.authMode !== 'offline') {
 			return;
 		}
@@ -163,14 +157,12 @@ export function createSourceController({
 			// Read its verification state even when no change notice was broadcast.
 			queueSourceRefresh({
 				force: true,
-				allowAutomatic: allowAutomatic && isAutomaticEligible(),
 				expectedFlow: request.expectedFlow,
 			});
 		} catch (error) {
 			if (closed || request.configurationVersion !== sourceConfigurationVersion || !sameFlowTarget(request.expectedFlow, session.flow)) {
 				return;
 			}
-			onInteraction();
 			if (!clockOnly && !['SOURCE_OFFLINE', 'SOURCE_UNAVAILABLE', 'REQUEST_TIMEOUT'].includes(error.code)) {
 				onSourceError(error);
 			} else {
@@ -229,7 +221,7 @@ export function createSourceController({
 		pendingIconRefresh = false;
 		try {
 			// This endpoint reads sanitized image data only; it never syncs accounts
-			// or requests codes, so a late favicon cannot replay automatic filling.
+			// or requests codes.
 			const response = await send({ type: MESSAGE.OFFLINE_ICONS });
 			if (
 				closed ||
@@ -326,7 +318,7 @@ export function createSourceController({
 		},
 		retry() {
 			// Detach the old continuation without cancelling a source request shared
-			// with another popup. An explicit retry gets its own automatic opportunity.
+			// with another popup.
 			sourceConfigurationVersion += 1;
 			backgroundSourceRefresh = null;
 			clearTimeout(sourceRefreshTimer);

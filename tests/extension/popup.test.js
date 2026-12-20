@@ -378,24 +378,14 @@ describe('Popup manual fill ownership', () => {
 		}
 	});
 
-	it('never advertises a manual nonce while automatically filling', async () => {
+	it('does not auto-fill or advertise a manual nonce when opening on a bound autofill site', async () => {
 		const sendMessage = installChromeMock({ boundAccountIds: [ACCOUNT.id], autoFillAccountId: ACCOUNT.id });
-		const original = sendMessage.getMockImplementation();
-		const pending = deferred();
-		sendMessage.mockImplementation((message) => {
-			if (message.type !== 'FILL_ACCOUNT') {
-				return original(message);
-			}
-			expect(message.automatic).toBe(true);
-			expect(document.documentElement.dataset.manualFillNonce).toBeUndefined();
-			return pending.promise;
-		});
+		const close = vi.spyOn(window, 'close').mockImplementation(() => {});
 		await loadPopup();
-		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(1);
+		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
 		expect(document.documentElement.dataset.manualFillNonce).toBeUndefined();
-		pending.resolve({ ok: false, error: { code: 'NO_INPUT', message: '未找到输入框' } });
-		await flushPromises();
-		expect(document.documentElement.dataset.manualFillNonce).toBeUndefined();
+		vi.advanceTimersByTime(1000);
+		expect(close).not.toHaveBeenCalled();
 	});
 });
 
@@ -696,16 +686,17 @@ describe('Popup cache-first startup', () => {
 		});
 	});
 
-	it('rechecks unchanged account data after background verification and attempts automatic filling only once', async () => {
+	it('rechecks unchanged account data after background verification without automatically filling', async () => {
 		const pending = pendingOffline();
 		await loadPopup();
 		expect(messages(pending.sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
 		await completeRefresh(pending, { autoFillAccountId: ACCOUNT.id });
-		expect(messages(pending.sendMessage, 'FILL_ACCOUNT')).toEqual([expect.objectContaining({ automatic: true, account: ACCOUNT })]);
+		expect(messages(pending.sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
+		expect(field('preview-code').textContent).toBe('012345');
 		notifyAccountsChanged('new-notice', 'https://twofa.example', {}, 'cached-clock');
 		await vi.advanceTimersByTimeAsync(100);
 		await vi.advanceTimersByTimeAsync(5020);
-		expect(messages(pending.sendMessage, 'FILL_ACCOUNT')).toHaveLength(1);
+		expect(messages(pending.sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
 		expect(messages(pending.sendMessage, 'REFRESH_OFFLINE_ACCOUNTS')).toHaveLength(1);
 	});
 
@@ -717,7 +708,7 @@ describe('Popup cache-first startup', () => {
 		expect(messages(pending.sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
 	});
 
-	it.each(['success', 'failure'])('ignores an old background %s after retry starts a new automatic attempt', async (outcome) => {
+	it.each(['success', 'failure'])('ignores an old background %s after retry starts a fresh reload', async (outcome) => {
 		const pending = pendingOffline();
 		await loadPopup();
 		inputSearch('user');
@@ -742,105 +733,32 @@ describe('Popup cache-first startup', () => {
 		retryRefresh.resolve({ ok: true, data: {} });
 		await vi.advanceTimersByTimeAsync(100);
 		await flushPromises();
-		expect(messages(pending.sendMessage, 'FILL_ACCOUNT')).toEqual([expect.objectContaining({ automatic: true, account: ACCOUNT })]);
-		await vi.advanceTimersByTimeAsync(5020);
-		expect(messages(pending.sendMessage, 'FILL_ACCOUNT')).toHaveLength(1);
+		expect(messages(pending.sendMessage, 'START_FLOW').length).toBeGreaterThan(reads);
+		expect(messages(pending.sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
+		expect(field('preview-code').textContent).toBe('012345');
 	});
 
-	it('restores unique-account automatic filling after a failed automatic attempt when explicitly retried', async () => {
+	it('reloads accounts on explicit retry without automatically filling', async () => {
 		const sendMessage = installChromeMock({ autoFillAccountId: ACCOUNT.id });
 		await loadPopup();
-		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(1);
-		expect(document.getElementById('status').textContent).toContain('未找到');
+		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
+		const starts = messages(sendMessage, 'START_FLOW').length;
 		inputSearch('user');
 		document.getElementById('retry').click();
 		await flushPromises();
-		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(2);
-		expect(messages(sendMessage, 'FILL_ACCOUNT').every((message) => message.automatic)).toBe(true);
-		await vi.advanceTimersByTimeAsync(5020);
-		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(2);
+		expect(messages(sendMessage, 'START_FLOW')).toHaveLength(starts + 1);
+		expect(document.getElementById('account-search').value).toBe('');
+		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
 	});
 
-	describe('automatic fill expired by a clock change', () => {
-		const expiring = (times) => {
-			const sendMessage = installChromeMock({ autoFillAccountId: ACCOUNT.id });
-			const original = sendMessage.getMockImplementation();
-			let left = times;
-			sendMessage.mockImplementation((message) => {
-				if (message.type === 'FILL_ACCOUNT' && left > 0) {
-					left -= 1;
-					return Promise.resolve({ ok: false, error: { code: 'REQUEST_EXPIRED', message: '校时已变化' } });
-				}
-				return original(message);
-			});
-			return sendMessage;
-		};
-
-		it('retries the first automatic fill once with a renewed flow', async () => {
-			const sendMessage = expiring(1);
-			await loadPopup();
-			const starts = messages(sendMessage, 'START_FLOW').length;
-			await vi.advanceTimersByTimeAsync(100);
-			await flushPromises();
-			expect(messages(sendMessage, 'START_FLOW').length).toBeGreaterThan(starts);
-			expect(messages(sendMessage, 'FILL_ACCOUNT')).toEqual([
-				expect.objectContaining({ automatic: true, account: ACCOUNT }),
-				expect.objectContaining({ automatic: true, account: ACCOUNT }),
-			]);
-		});
-
-		it('does not retry a second expiration', async () => {
-			const sendMessage = expiring(2);
-			await loadPopup();
-			await vi.advanceTimersByTimeAsync(100);
-			await flushPromises();
-			await vi.advanceTimersByTimeAsync(5020);
-			expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(2);
-			expect(document.getElementById('status').hidden).toBe(false);
-		});
-
-		it('does not retry after the user interacts with the popup', async () => {
-			const sendMessage = expiring(1);
-			await loadPopup();
-			inputSearch('user');
-			await vi.advanceTimersByTimeAsync(5020);
-			await flushPromises();
-			expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(1);
-		});
-	});
-
-	it.each(['search', 'scope', 'keyboard', 'remember', 'copy'])(
-		'cancels delayed automatic fill after %s interaction',
-		async (interaction) => {
-			const pending = pendingOffline();
-			installClipboard();
-			await loadPopup();
-			if (interaction === 'search') {
-				inputSearch('user');
-			}
-			if (interaction === 'scope') {
-				document.getElementById('scope-all').click();
-			}
-			if (interaction === 'keyboard') {
-				card().dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-			}
-			if (interaction === 'remember') {
-				document.getElementById('remember-binding').dispatchEvent(new Event('change'));
-			}
-			if (interaction === 'copy') {
-				field('preview-code').click();
-			}
-			await completeRefresh(pending, { autoFillAccountId: ACCOUNT.id });
-			expect(messages(pending.sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
-		},
-	);
-
-	it('checks an empty cache in the background and may fill its first fresh account', async () => {
+	it('checks an empty cache in the background and renders its first fresh account without auto-filling', async () => {
 		const pending = pendingOffline({ accounts: [] });
 		await loadPopup();
 		expect(messages(pending.sendMessage, 'REFRESH_OFFLINE_ACCOUNTS')).toHaveLength(1);
 		await completeRefresh(pending, { sourceRevision: 'first-account', accounts: [ACCOUNT], autoFillAccountId: ACCOUNT.id });
-		expect(messages(pending.sendMessage, 'FILL_ACCOUNT')).toHaveLength(1);
+		expect(renderedAccountIds()).toEqual([ACCOUNT.id]);
+		expect(field('preview-code').textContent).toBe('012345');
+		expect(messages(pending.sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
 	});
 
 	it('keeps cached codes after a transient network error without retrying or replaying automatic fill', async () => {
@@ -906,7 +824,7 @@ describe('Popup cache-first startup', () => {
 		}
 	});
 
-	it('combines an early account notice with completion without losing the initial automatic opportunity', async () => {
+	it('combines an early account notice with completion without triggering automatic fill', async () => {
 		const pending = pendingOffline();
 		await loadPopup();
 		pending.state.sourceRevision = 'updated-accounts';
@@ -914,7 +832,7 @@ describe('Popup cache-first startup', () => {
 		await vi.advanceTimersByTimeAsync(100);
 		expect(messages(pending.sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
 		await completeRefresh(pending, { autoFillAccountId: ACCOUNT.id });
-		expect(messages(pending.sendMessage, 'FILL_ACCOUNT')).toHaveLength(1);
+		expect(messages(pending.sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
 		expect(messages(pending.sendMessage, 'REFRESH_OFFLINE_ACCOUNTS')).toHaveLength(1);
 	});
 
@@ -1013,7 +931,7 @@ describe('Popup cached icon updates', () => {
 		expect(search.selectionEnd).toBe(4);
 		expect(document.activeElement).toBe(search);
 		expect(document.getElementById('accounts').scrollTop).toBe(35);
-		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(1);
+		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
 	});
 
 	it('catches up locally when icons finish before the first account response', async () => {
@@ -1466,18 +1384,18 @@ describe('Popup per-site automatic fill authorization', () => {
 			expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(1);
 		},
 	);
-	it('does not revive delayed popup autofill after the same document changes its route', async () => {
+	it('rejects manual fill after the same document changes its route', async () => {
 		const state = { targetPath: '/mfa', autoFillAccountId: ACCOUNT.id };
 		const sendMessage = installChromeMock(state);
 		await loadPopup();
-		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(1);
+		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
 		state.targetPath = '/another-mfa';
 		await vi.advanceTimersByTimeAsync(5020);
 		await flushPromises();
 		expect(field('preview-status').textContent).toContain('网站或账户已发生变化');
 		field('account-fill').click();
 		await flushPromises();
-		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(1);
+		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
 	});
 	it('hands the authorization intent to the worker before requesting permission and keeps the pending checkbox selected', async () => {
 		const sendMessage = installChromeMock();
@@ -1953,7 +1871,7 @@ describe('Popup per-site automatic fill authorization', () => {
 		'http://169.254.1.1',
 		'http://172.16.0.10.evil.example',
 		'http://insecure.example',
-	])('automatically fills an already authorized HTTP page at %s', async (targetOrigin) => {
+	])('shows an already authorized HTTP page at %s without auto-filling on popup open', async (targetOrigin) => {
 		const sendMessage = installChromeMock({
 			targetOrigin,
 			autoFillAccountId: ACCOUNT.id,
@@ -1967,7 +1885,7 @@ describe('Popup per-site automatic fill authorization', () => {
 		expect(checkbox.checked).toBe(true);
 		expect(label.title).toBe(LOCALES['zh-CN'].popupAutofillHint);
 		expect(document.getElementById('autofill-description').textContent).toBe(LOCALES['zh-CN'].popupAutofillDescription);
-		expect(messages(sendMessage, 'FILL_ACCOUNT')).toEqual([expect.objectContaining({ automatic: true, account: ACCOUNT })]);
+		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
 		expect(messages(sendMessage, 'GET_AUTOFILL_SITES')).toHaveLength(1);
 		expect(chrome.permissions.request).not.toHaveBeenCalled();
 		expect(messages(sendMessage, 'BEGIN_AUTOFILL_AUTHORIZATION')).toHaveLength(0);
@@ -2658,10 +2576,10 @@ describe('Popup account remembering choices', () => {
 		await loadPopup();
 		expect(remember().closest('label').hidden).toBe(true);
 		expect(remember().checked).toBe(false);
-		expect(messages(sendMessage, 'FILL_ACCOUNT')).toEqual([expect.objectContaining({ remember: false, automatic: true })]);
+		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
 		field('account-fill').click();
 		await flushPromises();
-		expect(messages(sendMessage, 'FILL_ACCOUNT').at(-1)).toEqual(expect.objectContaining({ remember: false }));
+		expect(messages(sendMessage, 'FILL_ACCOUNT')).toEqual([expect.objectContaining({ remember: false })]);
 	});
 
 	it('keeps the choice for multiple candidates even when search shows only one', async () => {
@@ -2724,12 +2642,12 @@ describe('Popup account remembering choices', () => {
 		await loadPopup();
 		expect(remember().closest('label').hidden).toBe(false);
 		expect(remember().checked).toBe(true);
-		expect(messages(sendMessage, 'FILL_ACCOUNT')[0]).toEqual(expect.objectContaining({ remember: true }));
+		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
 		remember().click();
 		expect(remember().checked).toBe(false);
 		field('account-fill').click();
 		await flushPromises();
-		expect(messages(sendMessage, 'FILL_ACCOUNT').at(-1)).toEqual(expect.objectContaining({ remember: false }));
+		expect(messages(sendMessage, 'FILL_ACCOUNT')).toEqual([expect.objectContaining({ remember: false })]);
 	});
 
 	describe('for the account being filled', () => {
@@ -3593,29 +3511,43 @@ const autoPopupSetups = [
 	],
 	['explicit binding', () => installChromeMock({ boundAccountIds: [ACCOUNT.id], autoFillAccountId: ACCOUNT.id })],
 ];
-it.each(autoPopupSetups)('fills a unique %s account only on its authorized path before starting previews', async (_name, install) => {
-	const sendMessage = install();
-	const original = sendMessage.getMockImplementation();
-	sendMessage.mockImplementation((message) =>
-		message.type === 'FILL_ACCOUNT' ? Promise.resolve({ ok: true, data: {} }) : original(message),
-	);
-	const close = vi.spyOn(window, 'close').mockImplementation(() => {});
-	await loadPopup();
-	expect(messages(sendMessage, 'FILL_ACCOUNT')).toEqual([
-		expect.objectContaining({ account: expect.objectContaining({ id: ACCOUNT.id }), automatic: true }),
-	]);
-	expect(messages(sendMessage, 'COPY_ACCOUNT_CODE')).toHaveLength(0);
-	vi.advanceTimersByTime(450);
-	expect(close).toHaveBeenCalledOnce();
-});
-it('still closes after automatic success on an already authorized site', async () => {
-	const sendMessage = installGooglePopup();
-	await sendMessage({
-		type: 'SET_AUTOFILL_SITE',
-		instanceOrigin: 'https://twofa.example',
-		targetOrigin: 'https://accounts.google.com',
-		targetPath: '/',
-		enabled: true,
+it.each(autoPopupSetups)(
+	'keeps the popup open with previews for a unique %s account on an authorized path so the user can correct or disable autofill',
+	async (_name, install) => {
+		const sendMessage = install();
+		const original = sendMessage.getMockImplementation();
+		sendMessage.mockImplementation((message) =>
+			message.type === 'FILL_ACCOUNT' ? Promise.resolve({ ok: true, data: {} }) : original(message),
+		);
+		const close = vi.spyOn(window, 'close').mockImplementation(() => {});
+		await loadPopup();
+		expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
+		expect(field('preview-code').textContent).toBe('012345');
+		expect(document.getElementById('autofill-site').checked).toBe(true);
+		expect(document.getElementById('autofill-site').disabled).toBe(false);
+		vi.advanceTimersByTime(1000);
+		expect(close).not.toHaveBeenCalled();
+
+		// Clicking Fill manually still fills and closes the popup afterwards.
+		field('account-fill').click();
+		await flushPromises();
+		expect(messages(sendMessage, 'FILL_ACCOUNT')).toEqual([
+			expect.objectContaining({ account: expect.objectContaining({ id: ACCOUNT.id }) }),
+		]);
+		expect(messages(sendMessage, 'FILL_ACCOUNT')[0]).not.toHaveProperty('automatic');
+		vi.advanceTimersByTime(450);
+		expect(close).toHaveBeenCalledOnce();
+	},
+);
+it('lets the user switch away from a wrongly bound autofill account or turn off autofill without closing the popup', async () => {
+	const wrongAccount = { ...ACCOUNT, id: 'wrong', name: 'GitHub', account: 'wrong@example.com' };
+	const rightAccount = { ...ACCOUNT, id: 'right', name: 'GitHub', account: 'right@example.com' };
+	const sendMessage = installChromeMock({
+		targetOrigin: 'https://github.com',
+		accounts: [wrongAccount, rightAccount],
+		boundAccountIds: [wrongAccount.id],
+		autoFillAccountId: wrongAccount.id,
+		initialAutofillSites: [{ instanceOrigin: 'https://twofa.example', targetOrigin: 'https://github.com', targetPath: '*' }],
 	});
 	const original = sendMessage.getMockImplementation();
 	sendMessage.mockImplementation((message) =>
@@ -3623,10 +3555,51 @@ it('still closes after automatic success on an already authorized site', async (
 	);
 	const close = vi.spyOn(window, 'close').mockImplementation(() => {});
 	await loadPopup();
-	expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(1);
-	expect(messages(sendMessage, 'COPY_ACCOUNT_CODE')).toHaveLength(0);
+	vi.advanceTimersByTime(1000);
+	expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
+	expect(close).not.toHaveBeenCalled();
+
+	// User can pick the right account and replace the wrong binding.
+	const rightCard = document.querySelector('.account-card[data-account-id="right"]');
+	rightCard.querySelector('.account-fill').dispatchEvent(new window.Event('pointerover', { bubbles: true }));
+	const rememberCheckbox = document.getElementById('remember-binding');
+	expect(rememberCheckbox.checked).toBe(false);
+	rememberCheckbox.click();
+	expect(rememberCheckbox.checked).toBe(true);
+	rightCard.querySelector('.account-fill').click();
+	await flushPromises();
+	expect(messages(sendMessage, 'FILL_ACCOUNT')).toEqual([
+		expect.objectContaining({
+			account: expect.objectContaining({ id: rightAccount.id }),
+			remember: true,
+		}),
+	]);
 	vi.advanceTimersByTime(450);
 	expect(close).toHaveBeenCalledOnce();
+});
+it('lets the user disable site autofill on a wrongly bound site without auto-filling or closing', async () => {
+	const wrongAccount = { ...ACCOUNT, id: 'wrong', name: 'GitHub', account: 'wrong@example.com' };
+	const sendMessage = installChromeMock({
+		targetOrigin: 'https://github.com',
+		accounts: [wrongAccount],
+		boundAccountIds: [wrongAccount.id],
+		autoFillAccountId: wrongAccount.id,
+		initialAutofillSites: [{ instanceOrigin: 'https://twofa.example', targetOrigin: 'https://github.com', targetPath: '*' }],
+	});
+	const close = vi.spyOn(window, 'close').mockImplementation(() => {});
+	await loadPopup();
+	const toggle = document.getElementById('autofill-site');
+	expect(toggle.checked).toBe(true);
+	expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
+	toggle.click();
+	await flushPromises();
+	expect(messages(sendMessage, 'SET_AUTOFILL_SITE')).toEqual([
+		expect.objectContaining({ targetOrigin: 'https://github.com', targetPath: '*', enabled: false }),
+	]);
+	expect(toggle.checked).toBe(false);
+	expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
+	vi.advanceTimersByTime(1000);
+	expect(close).not.toHaveBeenCalled();
 });
 it('still closes after an explicitly chosen account fills without site authorization', async () => {
 	const sendMessage = installChromeMock();
@@ -3643,9 +3616,12 @@ it('still closes after an explicitly chosen account fills without site authoriza
 	expect(close).toHaveBeenCalledOnce();
 	expect(chrome.permissions.request).not.toHaveBeenCalled();
 });
-it.each(autoPopupSetups)('retains manual choice and copying after one automatic %s fill fails', async (_name, install) => {
+it.each(autoPopupSetups)('retains manual choice and copying when a manual %s fill fails', async (_name, install) => {
 	const sendMessage = install();
 	await loadPopup();
+	expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(0);
+	field('account-fill').click();
+	await flushPromises();
 	expect(messages(sendMessage, 'FILL_ACCOUNT')).toHaveLength(1);
 	expect(field('preview-code').textContent).toBe('012345');
 	expect(document.getElementById('status').textContent).toContain('未找到');

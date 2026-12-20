@@ -31,18 +31,7 @@ function localizedError(key) {
 
 // Owns the permission UI intent. request() is called in the original click
 // stack, and dispose never cancels an intent already handed to the worker.
-export function createAutofillController({
-	elements,
-	session,
-	accounts,
-	send,
-	isBusy,
-	setBusy,
-	setStatus,
-	onInteraction,
-	onRestart,
-	onStateChange,
-}) {
+export function createAutofillController({ elements, session, accounts, send, isBusy, setBusy, setStatus, onRestart, onStateChange }) {
 	let closed = false;
 	let autofillState = null;
 	let pendingAutofill = null;
@@ -207,7 +196,6 @@ export function createAutofillController({
 		};
 	}
 	async function toggleAutofillSite() {
-		onInteraction();
 		const expectedFlow = currentTarget();
 		const version = session.version;
 		const currentStateVersion = stateVersion;
@@ -270,7 +258,7 @@ export function createAutofillController({
 				autofillState = result;
 				if (enabled) {
 					// The worker owns the immediate attempt; do not fill twice from here.
-					const refreshed = await onRestart({ skipAutomatic: true, expectedFlow });
+					const refreshed = await onRestart({ expectedFlow });
 					if (refreshed && !closed) {
 						setStatus(() => t('popupAutofillEnabled'), 'success');
 					}

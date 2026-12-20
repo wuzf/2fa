@@ -47,10 +47,6 @@ let failedAccount = null;
 let busy = false;
 let closed = false;
 let sourceRecoveryError = null;
-let initialAutomaticEligible = true;
-// The first automatic fill can lose its nonce to a time check that replaced the
-// correction meanwhile. It gets one more attempt with the renewed flow.
-let automaticExpiredRetried = false;
 let closeTimer = null;
 let clockVerificationPending = false;
 const SOURCE_RECOVERY_CODES = new Set([
@@ -147,9 +143,6 @@ function renderAccountWarning(retranslate = false) {
 		: '';
 }
 
-function cancelInitialAutomatic() {
-	initialAutomaticEligible = false;
-}
 function boundAccountIds() {
 	return session.flow?.boundAccountIds || (session.flow?.boundAccountId ? [session.flow.boundAccountId] : []);
 }
@@ -176,7 +169,6 @@ const accounts = createAccountsController({
 	send,
 	isBusy: () => busy,
 	isClockPending: () => source.clockRefreshPending,
-	onInteraction: cancelInitialAutomatic,
 	onFill: fill,
 	onPreviewState,
 	onError: (error) => setStatus(error, 'error'),
@@ -187,8 +179,6 @@ const source = createSourceController({
 	session,
 	send,
 	isBusy: () => busy,
-	isAutomaticEligible: () => initialAutomaticEligible,
-	onInteraction: cancelInitialAutomatic,
 	onSettingsInvalidated() {
 		autofill.reset();
 		autofill.render();
@@ -221,7 +211,6 @@ const autofill = createAutofillController({
 	isBusy: () => busy,
 	setBusy,
 	setStatus,
-	onInteraction: cancelInitialAutomatic,
 	onRestart: start,
 	onStateChange: () => accounts.renderRemember(),
 });
@@ -250,8 +239,7 @@ function renderPageHint(viewOnly = false, retranslate = false) {
 	}
 }
 
-async function start({ skipAutomatic = false, expectedFlow = null, refreshSource = true, preserveView = false } = {}) {
-	let automaticAccount = null;
+async function start({ expectedFlow = null, refreshSource = true, preserveView = false } = {}) {
 	let refreshInBackground = false;
 	let verifyClockInBackground = false;
 	if (closed) {
@@ -352,26 +340,14 @@ async function start({ skipAutomatic = false, expectedFlow = null, refreshSource
 		if (session.flow.offlineStatus?.clockStatus === 'unavailable') {
 			showSourceRecovery({ code: 'CLOCK_UNAVAILABLE', i18nKey: 'popupClockRetry' });
 		}
-		if (
-			!skipAutomatic &&
-			initialAutomaticEligible &&
-			elements.autofill.checked &&
-			!session.flow.sourceRefreshPending &&
-			session.flow.offlineStatus?.clockStatus !== 'unavailable' &&
-			session.flow.canFill !== false &&
-			session.flow.autoFillAccountId
-		) {
-			automaticAccount = session.flow.accounts.find((account) => account.id === session.flow.autoFillAccountId) || null;
-		}
-		if (!skipAutomatic && !session.flow.sourceRefreshPending) {
-			cancelInitialAutomatic();
-		}
+		// Clicking the toolbar icon always keeps the popup open so the user can
+		// inspect codes, switch accounts, fix a wrong binding, or disable autofill.
+		// Page autofill is handled by the content script and Ctrl+Shift+U.
 		return true;
 	} catch (error) {
 		if (closed || version !== session.version || configurationVersion !== source.configurationVersion) {
 			return;
 		}
-		cancelInitialAutomatic();
 		accounts.invalidate();
 		accounts.clear();
 		if (error.code === 'NOT_CONFIGURED') {
@@ -390,9 +366,7 @@ async function start({ skipAutomatic = false, expectedFlow = null, refreshSource
 			if (!keepingView) {
 				setBusy(false);
 			}
-			if (automaticAccount) {
-				void fill(automaticAccount, false, { automatic: true });
-			} else if (!busy && !elements.accountSection.hidden) {
+			if (!busy && !elements.accountSection.hidden) {
 				accounts.resume();
 				if (view) {
 					accounts.restore(view);
@@ -401,25 +375,21 @@ async function start({ skipAutomatic = false, expectedFlow = null, refreshSource
 				}
 			}
 			if (refreshInBackground) {
-				void source.refreshInBackground({ allowAutomatic: !skipAutomatic && initialAutomaticEligible });
+				void source.refreshInBackground();
 			} else if (verifyClockInBackground) {
 				void source.refreshInBackground({ clockOnly: true });
 			}
 		}
 	}
 }
-async function fill(account, confirmFocused = false, { automatic = false } = {}) {
-	if (!automatic) {
-		cancelInitialAutomatic();
-	}
+async function fill(account, confirmFocused = false) {
 	if (busy || closed || source.clockRefreshPending || session.flow?.canFill === false) {
 		return;
 	}
 	// "Autofill this account on this website" on a page without a grant asks
 	// for one now, before the first await: the browser only opens its
 	// permission prompt within this click.
-	const authorization =
-		!automatic && !confirmFocused && accounts.authorizesAutofill(account.id) ? autofill.authorizeWithFill(account) : null;
+	const authorization = !confirmFocused && accounts.authorizesAutofill(account.id) ? autofill.authorizeWithFill(account) : null;
 	accounts.pause();
 	accounts.hideToast();
 	setBusy(true);
@@ -428,7 +398,6 @@ async function fill(account, confirmFocused = false, { automatic = false } = {})
 	setStatus(() => t('popupFilling'), 'loading');
 	let filled = false;
 	let keepOpenForAuthorization = false;
-	let retryAutomatic = false;
 	try {
 		await session.serialize(async () => {
 			if (closed) {
@@ -450,11 +419,9 @@ async function fill(account, confirmFocused = false, { automatic = false } = {})
 					: rememberChoice;
 			session.consume();
 			const nonce = session.flow.nonce;
-			if (!automatic) {
-				// The background can verify the visible Android popup owns this
-				// manual request while its full-screen view covers the target page.
-				document.documentElement.dataset.manualFillNonce = nonce;
-			}
+			// The background can verify the visible Android popup owns this
+			// manual request while its full-screen view covers the target page.
+			document.documentElement.dataset.manualFillNonce = nonce;
 			try {
 				await send({
 					type: MESSAGE.FILL_ACCOUNT,
@@ -462,10 +429,9 @@ async function fill(account, confirmFocused = false, { automatic = false } = {})
 					account,
 					remember,
 					...(confirmFocused ? { confirmFocused: true } : {}),
-					...(automatic ? { automatic: true } : {}),
 				});
 			} finally {
-				if (!automatic && document.documentElement.dataset.manualFillNonce === nonce) {
+				if (document.documentElement.dataset.manualFillNonce === nonce) {
 					delete document.documentElement.dataset.manualFillNonce;
 				}
 			}
@@ -474,7 +440,6 @@ async function fill(account, confirmFocused = false, { automatic = false } = {})
 			return;
 		}
 		filled = true;
-		keepOpenForAuthorization = automatic && canAuthorizeAutofill(session.flow) && !elements.autofill.checked;
 		setStatus(() => t('popupFilled'), 'success');
 		if (authorization) {
 			keepOpenForAuthorization = await reportFillAuthorization(authorization);
@@ -488,11 +453,6 @@ async function fill(account, confirmFocused = false, { automatic = false } = {})
 		}
 	} catch (error) {
 		if (closed) {
-			return;
-		}
-		if (automatic && error.code === 'REQUEST_EXPIRED' && !automaticExpiredRetried) {
-			automaticExpiredRetried = true;
-			retryAutomatic = true;
 			return;
 		}
 		if (['NO_INPUT', 'AMBIGUOUS_INPUT'].includes(error.code) && !confirmFocused) {
@@ -510,11 +470,6 @@ async function fill(account, confirmFocused = false, { automatic = false } = {})
 			if (session.flow && !elements.accountSection.hidden) {
 				accounts.render();
 				accounts.resume();
-			}
-			if (retryAutomatic) {
-				// Reload the flow after the pending clock change; any interaction meanwhile cancels it.
-				initialAutomaticEligible = true;
-				source.queueRefresh({ force: true, allowAutomatic: true });
 			}
 		}
 	}
@@ -538,7 +493,6 @@ async function reportFillAuthorization(authorization) {
 	return true;
 }
 async function openSource() {
-	cancelInitialAutomatic();
 	if (busy || closed) {
 		return;
 	}
@@ -570,7 +524,6 @@ function listen(target, type, handler) {
 }
 for (const button of [elements.options, elements.setupOptions]) {
 	listen(button, 'click', () => {
-		cancelInitialAutomatic();
 		void chrome.runtime.openOptionsPage();
 	});
 }
@@ -579,11 +532,8 @@ listen(elements.retry, 'click', () => {
 		return;
 	}
 	source.retry();
-	initialAutomaticEligible = true;
-	automaticExpiredRetried = false;
 	void start();
 });
-listen(elements.remember, 'change', cancelInitialAutomatic);
 listen(elements.fillFocused, 'click', () => {
 	if (failedAccount && !busy) {
 		elements.fillFocused.hidden = true;
