@@ -43,7 +43,7 @@ describe('all workspace panels and translation contracts', () => {
 	});
 	it('renders every static dialog and accessibility attribute in English without leftover Chinese', () => {
 		harness('en');
-		expect(document.querySelectorAll('[role="dialog"]').length).toBe(24);
+		expect(document.querySelectorAll('[role="dialog"]').length).toBe(25);
 		const failures = [];
 		const walker = document.createTreeWalker(document.body, window.NodeFilter.SHOW_TEXT);
 		let node;

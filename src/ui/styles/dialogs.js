@@ -351,6 +351,13 @@ export function getDialogStyles() {
     .modal .format-ext, .modal .format-compat { color: var(--dialog-muted); font-size: var(--dialog-caption-size); background: transparent; padding: 0; white-space: normal; }
     .modal .format-section-title { color: var(--dialog-muted); font-size: var(--dialog-caption-size); letter-spacing: 0; text-transform: none; }
     .modal .export-summary { padding: 0; background: transparent; flex-wrap: wrap; gap: 12px; }
+    .modal .export-encrypt-toggle { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: var(--dialog-caption-size); color: var(--dialog-text); cursor: pointer; user-select: none; }
+    .modal .export-encrypt-toggle input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--dialog-brand); cursor: pointer; }
+    .modal .export-security-note { margin: 8px 0 0; padding: 10px 12px; background: var(--dialog-subtle); border: 1px solid var(--dialog-line); border-radius: 4px; color: var(--dialog-muted); font-size: var(--dialog-caption-size); line-height: 18px; }
+    .modal .export-security-note.is-encrypted { border-color: var(--dialog-brand); color: var(--dialog-text); }
+    .modal .export-format-pill { display: inline-block; margin-left: 6px; padding: 1px 8px; border: 1px solid var(--dialog-line); border-radius: 999px; font-size: var(--dialog-caption-size); color: var(--dialog-muted); vertical-align: middle; }
+    .modal .dialog-decrypted-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 10px; background: var(--dialog-subtle); border: 1px solid var(--dialog-line); border-radius: 4px; font-size: var(--dialog-caption-size); color: var(--dialog-text); }
+    .modal .dialog-decrypted-banner > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
     .modal .export-count { white-space: nowrap; }
     .modal .export-sort-wrapper { margin-left: auto; }
     .modal #exportUseDefaultBtn { flex-basis: 100%; }

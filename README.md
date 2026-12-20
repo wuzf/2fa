@@ -157,23 +157,23 @@ Choose **+ → Batch Import** and upload a file or paste the exported text.
 
 **Compatible Formats:**
 
-| Source                 | Format                                                      |
-| ---------------------- | ----------------------------------------------------------- |
-| Universal              | `otpauth://` URI text (TXT), CSV, HTML                      |
-| Google Authenticator   | Migration QR code (`otpauth-migration://`)                  |
-| Aegis                  | JSON export file                                            |
-| 2FAS                   | `.2fas` export file                                         |
-| Bitwarden              | JSON or Authenticator CSV export                            |
-| LastPass Authenticator | JSON export file                                            |
-| andOTP                 | JSON export file                                            |
-| Ente Auth              | Export file                                                 |
-| Watt Toolkit (Steam++) | `.mpo` (password-protected or older unprotected), `.mafile` |
+| Source                 | Format                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------ |
+| Universal              | `otpauth://` URI text (TXT), JSON, CSV, HTML (plaintext or password-encrypted) |
+| Google Authenticator   | Migration QR code (`otpauth-migration://`)                                     |
+| Aegis                  | JSON export file                                                               |
+| 2FAS                   | `.2fas` export file                                                            |
+| Bitwarden              | JSON or Authenticator CSV export                                               |
+| LastPass Authenticator | JSON export file                                                               |
+| andOTP                 | JSON export file                                                               |
+| Ente Auth              | Export file                                                                    |
+| Watt Toolkit (Steam++) | `.mpo` (password-protected or older unprotected), `.mafile`                    |
 
 <a name="bulk-export"></a>
 
 ### Batch Export
 
-Choose **+ → Batch Export** to save a TXT, JSON, CSV or HTML file, or generate a migration QR code that Google Authenticator can scan.
+Choose **+ → Batch Export** to save a TXT, JSON, CSV, HTML or third-party authenticator file, or generate a migration QR code that Google Authenticator can scan. Exports stay plaintext by default for easy migration; enable the optional password encryption checkbox (`AES-256-GCM + PBKDF2-SHA256`) to protect any exported file (including backup exports) and decrypt or download the original file on import.
 Standard TXT / JSON / CSV / HTML exports prefer the unified backend format while online, and automatically fall back to a compatible local export when offline or when the request body is too large.
 
 ### Backup & Restore

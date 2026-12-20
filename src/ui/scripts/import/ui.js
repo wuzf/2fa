@@ -46,25 +46,42 @@ export function getImportUICode() {
     // 自动预览防抖计时器
     let autoPreviewTimer = null;
 
-    // 自动预览导入（带防抖）
+    // 同步清理导入预览 DOM、在途解密状态与敏感密码输入值
+    function clearImportPreviewAndSensitiveInputs() {
+      ['encryptedJsonPassword', 'mpoPassword', 'freeotpPassword', 'totpAuthPassword'].forEach(id => {
+        const input = document.getElementById(id);
+        if (input) input.value = '';
+      });
+      const previewList = document.getElementById('importPreviewList');
+      if (previewList) {
+        previewList.innerHTML = '';
+      }
+      importPreviewRenderers = [];
+      importPreviewData = [];
+      if (typeof resetMpoPending === 'function') resetMpoPending();
+      if (typeof resetEncryptedJsonPending === 'function') resetEncryptedJsonPending();
+    }
+
+    // 自动预览导入（带防抖；入口处立即作废旧解密载荷，消除防抖窗口内的旧明文操作）
     function autoPreviewImport() {
       // 清除之前的计时器
       if (autoPreviewTimer) {
         clearTimeout(autoPreviewTimer);
       }
 
+      const previewDiv = document.getElementById('importPreview');
+      const executeBtn = document.getElementById('executeImportBtn');
+      if (previewDiv) previewDiv.style.display = 'none';
+      if (executeBtn) executeBtn.disabled = true;
+      clearImportPreviewAndSensitiveInputs();
+      resetImportRetryState();
+      resetImportProgress();
+
       // 设置新的计时器，500ms 后触发预览
       autoPreviewTimer = setTimeout(() => {
         const text = document.getElementById('importText').value.trim();
         if (text) {
           previewImport();
-        } else {
-          // 如果文本为空，隐藏预览区域并重置按钮
-          document.getElementById('importPreview').style.display = 'none';
-          document.getElementById('executeImportBtn').disabled = true;
-          importPreviewData = [];
-          resetImportRetryState();
-          resetImportProgress();
         }
       }, 500);
     }
@@ -126,11 +143,10 @@ export function getImportUICode() {
         textarea.classList.remove('has-content');
       }
 
-      // 隐藏预览并禁用导入按钮
+      // 隐藏预览并禁用导入按钮，同时同步清零密码框与在途解密状态
       document.getElementById('importPreview').style.display = 'none';
       document.getElementById('executeImportBtn').disabled = true;
-      importPreviewData = [];
-      if (typeof resetMpoPending === 'function') resetMpoPending();
+      clearImportPreviewAndSensitiveInputs();
       resetImportRetryState();
       resetImportProgress();
     }
@@ -151,6 +167,19 @@ export function getImportUICode() {
     // 处理导入文件（统一处理拖拽和选择）
     function processImportFile(file) {
       if (!file) return;
+
+      // 切换新文件时立即同步作废旧的解密载荷与预览，防止文件读取期间误操作旧明文
+      if (autoPreviewTimer) {
+        clearTimeout(autoPreviewTimer);
+        autoPreviewTimer = null;
+      }
+      const previewDiv = document.getElementById('importPreview');
+      const executeBtn = document.getElementById('executeImportBtn');
+      if (previewDiv) previewDiv.style.display = 'none';
+      if (executeBtn) executeBtn.disabled = true;
+      clearImportPreviewAndSensitiveInputs();
+      resetImportRetryState();
+      resetImportProgress();
 
       // 检查文件类型
       // 支持 .html.txt (Ente Auth 导出格式)、.mafile/.mafiles/.mpo (Watt Toolkit / Steam++)
@@ -321,9 +350,8 @@ export function getImportUICode() {
         // 重置统计信息
         updateImportStats(0, 0, 0);
         resetImportProgress();
-        // 清空预览数据
-        importPreviewData = [];
-        if (typeof resetMpoPending === 'function') resetMpoPending();
+        // 清空预览数据、预览 DOM 及敏感密码输入
+        clearImportPreviewAndSensitiveInputs();
         resetImportRetryState();
       });
     }
@@ -336,6 +364,9 @@ export function getImportUICode() {
         autoPreviewTimer = null;
       }
 
+      // 立即同步作废在途解密并清零敏感密码输入框，避免等待 300ms 动画回调
+      clearImportPreviewAndSensitiveInputs();
+
       hideModal('importModal', () => {
         // 清空文本输入框并重置状态
         const textarea = document.getElementById('importText');
@@ -345,18 +376,11 @@ export function getImportUICode() {
         }
         // 隐藏预览区域
         document.getElementById('importPreview').style.display = 'none';
-        // 清空预览列表内容
-        const previewList = document.getElementById('importPreviewList');
-        if (previewList) {
-          previewList.innerHTML = '';
-        }
         // 重置导入按钮
         const executeBtn = document.getElementById('executeImportBtn');
         executeBtn.disabled = true;
         setTranslatedText(executeBtn, 'transferImport');
-        // 清空预览数据数组
-        importPreviewData = [];
-        if (typeof resetMpoPending === 'function') resetMpoPending();
+        clearImportPreviewAndSensitiveInputs();
         resetImportRetryState();
         // 重置文件输入框，确保下次可以选择同一个文件
         const fileInput = document.getElementById('importFileInput');

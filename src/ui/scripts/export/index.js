@@ -6,6 +6,7 @@
 import { getExportUICode } from './ui.js';
 import { getExportConfigCode } from './config.js';
 import { getStandardFormatsCode } from './formats.js';
+import { getEncryptedExportCode } from './encryptedExport.js';
 
 /**
  * 获取所有导出相关代码（向后兼容）
@@ -19,4 +20,4 @@ export function getExportCode() {
 }
 
 // 导出子模块函数，支持按需加载
-export { getExportUICode, getExportConfigCode, getStandardFormatsCode };
+export { getExportUICode, getExportConfigCode, getStandardFormatsCode, getEncryptedExportCode };

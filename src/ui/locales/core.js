@@ -79,6 +79,7 @@ export const CORE_LOCALES = {
 		coreCopiedLinkService: '{name} 验证码链接已复制到剪贴板',
 		pageFreeotpCount: '导出 <span id="freeotpExportCount">{count}</span> 个密钥到 FreeOTP',
 		pageTotpAuthCount: '导出 <span id="totpAuthExportCount">{count}</span> 个密钥到 TOTP Authenticator',
+		pageEncryptedExportCount: '加密导出 <span id="encryptedExportCount">{count}</span> 个密钥',
 		pageDescription: '安全的两步验证密钥管理器，支持 TOTP、HOTP 验证码生成',
 	},
 	'zh-TW': {
@@ -161,6 +162,7 @@ export const CORE_LOCALES = {
 		coreCopiedLinkService: '{name} 驗證碼連結已複製到剪貼簿',
 		pageFreeotpCount: '匯出 <span id="freeotpExportCount">{count}</span> 個金鑰至 FreeOTP',
 		pageTotpAuthCount: '匯出 <span id="totpAuthExportCount">{count}</span> 個金鑰至 TOTP Authenticator',
+		pageEncryptedExportCount: '加密匯出 <span id="encryptedExportCount">{count}</span> 個金鑰',
 		pageDescription: '安全的兩步驟驗證金鑰管理器，支援 TOTP、HOTP 驗證碼產生',
 	},
 	en: {
@@ -246,6 +248,7 @@ export const CORE_LOCALES = {
 		coreCopiedLinkService: '{name} code link copied to clipboard',
 		pageFreeotpCount: 'Export <span id="freeotpExportCount">{count}</span> keys to FreeOTP',
 		pageTotpAuthCount: 'Export <span id="totpAuthExportCount">{count}</span> keys to TOTP Authenticator',
+		pageEncryptedExportCount: 'Encrypt and export <span id="encryptedExportCount">{count}</span> keys',
 		pageDescription: 'Secure two-factor authentication key manager with TOTP and HOTP verification codes',
 	},
 };

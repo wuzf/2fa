@@ -129,6 +129,7 @@ describe('complete host component appearance', () => {
 					'exportFormatModal',
 					'freeotpExportModal',
 					'totpAuthExportModal',
+					'encryptedExportModal',
 					'webdavModal',
 					's3Modal',
 					'oneDriveModal',
@@ -137,7 +138,7 @@ describe('complete host component appearance', () => {
 					'loginModal',
 				]),
 			);
-			expect(modalIds.length).toBe(24);
+			expect(modalIds.length).toBe(25);
 			const parts = [
 				'#settingsModal .theme-option',
 				'#encodedResult',
@@ -150,6 +151,7 @@ describe('complete host component appearance', () => {
 				'#googleDriveOauthWarning',
 				'#freeotpExportModal .dialog-export-help',
 				'#totpAuthExportModal .dialog-export-help',
+				'#encryptedExportModal .dialog-export-help',
 				'#generatedQRCode',
 				'#decodeQRCode',
 			];

@@ -700,8 +700,20 @@ export function getBackupCode() {
         }
     }
 
+    function syncBackupExportSecurityNote() {
+      const note = document.getElementById('backupExportSecurityNote');
+      if (!note) return;
+      const toggle = document.getElementById('backupExportEncryptToggle');
+      const encrypted = Boolean(toggle && toggle.checked);
+      const key = encrypted ? 'pageExportEncryptedNotice' : 'pageExportPlaintextWarning';
+      note.setAttribute('data-i18n', key);
+      note.textContent = t(key);
+      note.classList.toggle('is-encrypted', encrypted);
+    }
+
     function refreshBackupTranslations() {
       if (typeof getCachedDefaultExportFormat === 'function') updateBackupDefaultExportButton();
+      syncBackupExportSecurityNote();
       updateBackupListPagination();
       if (backupListErrorRenderer) backupListErrorRenderer();
       if (backupPreviewErrorRenderer) backupPreviewErrorRenderer();
@@ -801,6 +813,9 @@ export function getBackupCode() {
 
     function showBackupExportFormatModal() {
       showModal('backupExportFormatModal', () => {
+        const encryptToggle = document.getElementById('backupExportEncryptToggle');
+        if (encryptToggle) encryptToggle.checked = false;
+        syncBackupExportSecurityNote();
         syncBackupDefaultExportButton();
       });
     }
@@ -817,30 +832,74 @@ export function getBackupCode() {
     // 选择备份导出格式并执行导出
     async function selectBackupExportFormat(format) {
       backupExportFormat = format;
+      const encryptToggle = document.getElementById('backupExportEncryptToggle');
+      const shouldEncrypt = Boolean(encryptToggle && encryptToggle.checked);
       hideBackupExportFormatModal();
 
-      await executeBackupExport(format);
+      if (shouldEncrypt) {
+        if (!selectedBackup) {
+          showCenterToast('❌', t('restoreChooseFirst'));
+          return false;
+        }
+        const targetBackup = selectedBackup;
+        if (typeof showEncryptedExportModal !== 'function' && typeof loadModule === 'function') {
+          try {
+            await loadModule('export');
+          } catch (error) {
+            console.error('加载导出模块失败:', error);
+            showCenterToast('❌', t('transferExportFailedPrefixASCII') + (error.message || t('transferExportFailed')));
+            return false;
+          }
+        }
+        if (typeof showEncryptedExportModal !== 'function' || typeof finalizeExportFile !== 'function') {
+          showCenterToast('❌', t('transferExportFailedPrefixASCII') + t('transferExportFailed'));
+          return false;
+        }
+        showEncryptedExportModal({
+          mode: 'backup',
+          format: format,
+          count: Number.isInteger(targetBackup.count) ? targetBackup.count : 0,
+          onConfirm: (password, opts) =>
+            executeBackupExport(format, {
+              encryptPassword: password,
+              shouldAbort: opts && opts.shouldAbort,
+              targetBackup: targetBackup
+            })
+        });
+        return true;
+      }
+
+      return await executeBackupExport(format);
     }
 
-    async function executeBackupExport(format) {
-      if (!selectedBackup) {
+    async function executeBackupExport(format, options = {}) {
+      const exportedBackup = options.targetBackup || selectedBackup;
+      if (!exportedBackup) {
         showCenterToast('❌', t('restoreChooseFirst'));
-        return;
+        return false;
       }
-      const exportedBackup = selectedBackup;
+
+      if (options.encryptPassword && typeof finalizeExportFile !== 'function') {
+        showCenterToast('❌', t('transferExportFailedPrefixASCII') + t('transferExportFailed'));
+        return false;
+      }
 
       try {
         showCenterToast('ℹ️', t('transferExportingBackup'));
 
-        const exportUrl = '/api/backup/export/' + selectedBackup.key + '?format=' + format + '&language=' + encodeURIComponent(getLanguage());
+        const exportUrl = '/api/backup/export/' + exportedBackup.key + '?format=' + format + '&language=' + encodeURIComponent(getLanguage());
         const response = await authenticatedFetch(exportUrl);
+
+        if (typeof options.shouldAbort === 'function' && options.shouldAbort()) {
+          return false;
+        }
 
         if (!response.ok) {
           throw await readBackupErrorResponse(response);
         }
 
         const contentDisposition = response.headers.get('Content-Disposition');
-        let filename = selectedBackup.key;
+        let filename = exportedBackup.key;
         if (contentDisposition) {
           const filenameMatch = contentDisposition.match(/filename="(.+)"/);
           if (filenameMatch) {
@@ -849,6 +908,38 @@ export function getBackupCode() {
         }
 
         const blob = await response.blob();
+        if (typeof options.shouldAbort === 'function' && options.shouldAbort()) {
+          return false;
+        }
+
+        const formatNames = {
+          'txt': t('transferOTPAuthText'),
+          'json': t('transferJSONData'),
+          'csv': t('transferCSVTable'),
+          'html': 'HTML'
+        };
+        const baseFormatName = formatNames[format] || format.toUpperCase();
+
+        if (options.encryptPassword) {
+          const saved = await finalizeExportFile(
+            blob,
+            filename,
+            blob.type || response.headers.get('Content-Type') || 'text/plain;charset=utf-8',
+            {
+              ...options,
+              secretCount: Number.isInteger(exportedBackup.count) ? exportedBackup.count : 0,
+              payloadFormat: format
+            }
+          );
+          if (saved) {
+            const label = typeof formatExportSuccessLabel === 'function'
+              ? formatExportSuccessLabel(baseFormatName, options)
+              : baseFormatName;
+            showCenterToast('✅', t('transferBackupExported', { format: label }));
+          }
+          return saved;
+        }
+
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -858,20 +949,18 @@ export function getBackupCode() {
         document.body.removeChild(a);
         window.URL.revokeObjectURL(url);
 
-        const formatNames = {
-          'txt': t('transferOTPAuthText'),
-          'json': t('transferJSONData'),
-          'csv': t('transferCSVTable'),
-          'html': 'HTML'
-        };
-        const formatName = formatNames[format] || format.toUpperCase();
-        showCenterToast('✅', t('transferBackupExported', { format: formatName }));
+        showCenterToast('✅', t('transferBackupExported', { format: baseFormatName }));
+        return true;
       } catch (error) {
+        if (typeof options.shouldAbort === 'function' && options.shouldAbort()) {
+          return false;
+        }
         console.error('导出备份失败:', error);
         showCenterToast('❌', t('transferExportFailedPrefixASCII') + localizeBackupMessage(error.message));
         if (Array.isArray(error.warnings) && error.warnings.length) {
           showBackupActionIssues(exportedBackup, () => t('transferExportFailedPrefixASCII'), error);
         }
+        return false;
       }
     }
 `;

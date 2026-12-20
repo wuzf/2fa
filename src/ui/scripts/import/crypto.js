@@ -769,3 +769,252 @@ export function getFreeOTPDecryptCode() {
     }
 `;
 }
+
+/**
+ * 获取 2FA 原生加密导出（支持所有导出格式及兼容旧版 2fa-encrypted-json）解密代码
+ * @returns {string} JavaScript 代码
+ */
+export function getEncryptedJsonDecryptCode() {
+	return String.raw`
+    // ========== 2FA 加密导出解密 ==========
+
+    const ENCRYPTED_IMPORT_MIN_ITERATIONS = 10000;
+    const ENCRYPTED_IMPORT_MAX_ITERATIONS = 2000000;
+
+    function isEncryptedAppExport(data) {
+      return !!(
+        data &&
+        typeof data === 'object' &&
+        !Array.isArray(data) &&
+        (data.format === '2fa-encrypted-export' || data.format === '2fa-encrypted-json') &&
+        data.encrypted === true &&
+        data.kdf &&
+        typeof data.kdf === 'object' &&
+        data.cipher &&
+        typeof data.cipher === 'object' &&
+        typeof data.ciphertext === 'string'
+      );
+    }
+
+    // 向后兼容别名
+    function isEncryptedAppJson(data) {
+      return isEncryptedAppExport(data);
+    }
+
+    function isEncryptedAegisJson(data) {
+      return !!(
+        data &&
+        typeof data === 'object' &&
+        !Array.isArray(data) &&
+        data.header &&
+        Array.isArray(data.header.slots) &&
+        data.header.slots.length > 0 &&
+        typeof data.db === 'string'
+      );
+    }
+
+    function sanitizeDecryptedExportFilename(rawName, payloadFormat) {
+      const extMap = {
+        txt: '.txt',
+        json: '.json',
+        csv: '.csv',
+        html: '.html',
+        '2fas': '.2fas',
+        aegis: '.json',
+        'aegis-txt': '.txt',
+        andotp: '.json',
+        authpro: '.authpro',
+        'authenticator-txt': '.txt',
+        'bitwarden-auth-csv': '.csv',
+        'bitwarden-auth-json': '.json',
+        'ente-auth': '.txt',
+        'freeotp-plus': '.json',
+        'freeotp-txt': '.txt',
+        lastpass: '.json',
+        proton: '.json',
+        winauth: '.txt'
+      };
+      const fallbackExt = extMap[String(payloadFormat || '').toLowerCase()] || '.txt';
+      const fallbackName = '2FA-secrets-decrypted' + fallbackExt;
+      if (typeof rawName !== 'string') return fallbackName;
+
+      const base = rawName.split(/[\\/]/).pop() || '';
+      const cleaned = base
+        .replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '')
+        .trim()
+        .replace(/^\.+/, '')
+        .trim();
+      return cleaned || fallbackName;
+    }
+
+    function decodeEncryptedExportBase64(value) {
+      if (typeof value !== 'string') {
+        throw new Error(t('transferEncryptedExportInvalid'));
+      }
+      const cleaned = value.trim().replace(/\s+/g, '');
+      if (!cleaned || cleaned.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(cleaned)) {
+        throw new Error(t('transferEncryptedExportInvalid'));
+      }
+      const binary = atob(cleaned);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes;
+    }
+
+    function validateEncryptedAppExportEnvelope(envelope) {
+      if (!isEncryptedAppExport(envelope)) {
+        throw new Error(t('transferEncryptedExportInvalid'));
+      }
+
+      if (envelope.version !== 1) {
+        throw new Error(t('transferEncryptedExportUnsupportedVersion'));
+      }
+
+      const kdf = envelope.kdf;
+      const cipher = envelope.cipher;
+      if (
+        kdf.name !== 'PBKDF2' ||
+        kdf.hash !== 'SHA-256' ||
+        !Number.isInteger(kdf.iterations) ||
+        kdf.iterations < ENCRYPTED_IMPORT_MIN_ITERATIONS ||
+        kdf.iterations > ENCRYPTED_IMPORT_MAX_ITERATIONS ||
+        cipher.name !== 'AES-GCM'
+      ) {
+        throw new Error(t('transferEncryptedExportInvalid'));
+      }
+
+      const salt = decodeEncryptedExportBase64(kdf.salt);
+      const iv = decodeEncryptedExportBase64(cipher.iv);
+      const ciphertext = decodeEncryptedExportBase64(envelope.ciphertext);
+
+      if (salt.length < 8 || salt.length > 64 || iv.length !== 12 || ciphertext.length < 16) {
+        throw new Error(t('transferEncryptedExportInvalid'));
+      }
+
+      return {
+        iterations: kdf.iterations,
+        salt: salt,
+        iv: iv,
+        ciphertext: ciphertext
+      };
+    }
+
+    function validateEncryptedAppJsonEnvelope(envelope) {
+      return validateEncryptedAppExportEnvelope(envelope);
+    }
+
+    async function decryptEncryptedAppExport(envelope, password) {
+      const { iterations, salt, iv, ciphertext } = validateEncryptedAppExportEnvelope(envelope);
+
+      const encoder = new TextEncoder();
+      const baseKey = await crypto.subtle.importKey(
+        'raw',
+        encoder.encode(password),
+        'PBKDF2',
+        false,
+        ['deriveKey']
+      );
+
+      const aesKey = await crypto.subtle.deriveKey(
+        {
+          name: 'PBKDF2',
+          salt: salt,
+          iterations: iterations,
+          hash: 'SHA-256'
+        },
+        baseKey,
+        {
+          name: 'AES-GCM',
+          length: 256
+        },
+        false,
+        ['decrypt']
+      );
+
+      const decryptParams = {
+        name: 'AES-GCM',
+        iv: iv
+      };
+      if (envelope.format === '2fa-encrypted-export') {
+        decryptParams.additionalData = encoder.encode(
+          JSON.stringify([
+            String(envelope.format),
+            Number(envelope.version),
+            String(envelope.payloadFormat || 'unknown'),
+            String(envelope.payloadFilename || '2FA-secrets.txt'),
+            String(envelope.payloadMimeType || 'text/plain;charset=utf-8')
+          ])
+        );
+      }
+
+      const decryptedBuffer = await crypto.subtle.decrypt(
+        decryptParams,
+        aesKey,
+        ciphertext
+      );
+
+      const decryptedText = new TextDecoder('utf-8', { ignoreBOM: true }).decode(decryptedBuffer);
+      const trimmed = decryptedText.replace(/^\uFEFF/, '').trim();
+      if (!trimmed) {
+        throw new Error(t('transferEncryptedExportInvalid'));
+      }
+
+      if (envelope.format === '2fa-encrypted-json') {
+        let payload;
+        try {
+          payload = JSON.parse(trimmed);
+        } catch {
+          throw new Error(t('transferEncryptedExportInvalid'));
+        }
+        if (!payload || typeof payload !== 'object' || !Array.isArray(payload.secrets)) {
+          throw new Error(t('transferEncryptedExportInvalid'));
+        }
+        return {
+          envelopeFormat: '2fa-encrypted-json',
+          payloadFormat: 'json',
+          payloadFilename: sanitizeDecryptedExportFilename(envelope.payloadFilename, 'json'),
+          payloadMimeType: 'application/json;charset=utf-8',
+          text: decryptedText,
+          jsonPayload: payload
+        };
+      }
+
+      // 防嵌套加密套娃
+      if (trimmed.startsWith('{')) {
+        try {
+          const maybeNested = JSON.parse(trimmed);
+          if (isEncryptedAppExport(maybeNested)) {
+            throw new Error(t('transferEncryptedExportInvalid'));
+          }
+        } catch (nestedErr) {
+          if (nestedErr && nestedErr.message === t('transferEncryptedExportInvalid')) {
+            throw nestedErr;
+          }
+        }
+      }
+
+      const payloadFormat = typeof envelope.payloadFormat === 'string' && envelope.payloadFormat.trim()
+        ? envelope.payloadFormat.trim()
+        : 'txt';
+      const payloadMimeType = typeof envelope.payloadMimeType === 'string' && envelope.payloadMimeType.trim()
+        ? envelope.payloadMimeType.trim()
+        : 'text/plain;charset=utf-8';
+
+      return {
+        envelopeFormat: '2fa-encrypted-export',
+        payloadFormat: payloadFormat,
+        payloadFilename: sanitizeDecryptedExportFilename(envelope.payloadFilename, payloadFormat),
+        payloadMimeType: payloadMimeType,
+        text: decryptedText,
+        jsonPayload: null
+      };
+    }
+
+    async function decryptEncryptedAppJson(envelope, password) {
+      const result = await decryptEncryptedAppExport(envelope, password);
+      return result.jsonPayload || result;
+    }
+`;
+}

@@ -25,6 +25,9 @@ export function getExportUICode() {
       showModal('exportFormatModal', () => {
         const exportCount = document.getElementById('exportCount');
         exportCount.textContent = secrets.length;
+        const encryptToggle = document.getElementById('exportEncryptToggle');
+        if (encryptToggle) encryptToggle.checked = false;
+        if (typeof syncExportSecurityNote === 'function') syncExportSecurityNote();
       });
     }
 
@@ -69,6 +72,7 @@ export function getExportUICode() {
     }
 
     function refreshExportTranslations() {
+      if (typeof syncExportSecurityNote === 'function') syncExportSecurityNote();
       if (currentSubFormatId && document.getElementById('subFormatModal')?.classList.contains('show')) {
         showSubFormatModal(currentSubFormatId, true);
       }

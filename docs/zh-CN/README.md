@@ -159,21 +159,21 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 **兼容格式：**
 
-| 来源                    | 格式                                      |
-| ----------------------- | ----------------------------------------- |
-| 通用                    | `otpauth://` URI 文本（TXT）、CSV、HTML   |
-| Google Authenticator    | 迁移二维码（`otpauth-migration://`）      |
-| Aegis                   | JSON 导出文件                             |
-| 2FAS                    | `.2fas` 导出文件                          |
-| Bitwarden               | JSON、Authenticator CSV 导出文件          |
-| LastPass Authenticator  | JSON 导出文件                             |
-| andOTP                  | JSON 导出文件                             |
-| Ente Auth               | 导出文件                                  |
-| Watt Toolkit（Steam++） | `.mpo`（密码保护或旧版无密码）、`.mafile` |
+| 来源                    | 格式                                                                |
+| ----------------------- | ------------------------------------------------------------------- |
+| 通用                    | `otpauth://` URI 文本（TXT）、JSON、CSV、HTML（支持明文或密码加密） |
+| Google Authenticator    | 迁移二维码（`otpauth-migration://`）                                |
+| Aegis                   | JSON 导出文件                                                       |
+| 2FAS                    | `.2fas` 导出文件                                                    |
+| Bitwarden               | JSON、Authenticator CSV 导出文件                                    |
+| LastPass Authenticator  | JSON 导出文件                                                       |
+| andOTP                  | JSON 导出文件                                                       |
+| Ente Auth               | 导出文件                                                            |
+| Watt Toolkit（Steam++） | `.mpo`（密码保护或旧版无密码）、`.mafile`                           |
 
 ### 批量导出
 
-点击悬浮按钮 → **📤 批量导出**，支持 TXT、JSON、CSV、HTML 格式，以及生成 **Google Authenticator 迁移二维码**（可直接扫码导入）。
+点击悬浮按钮 → **📤 批量导出**，支持 TXT、JSON、CSV、HTML 及多种验证器应用格式，以及生成 **Google Authenticator 迁移二维码**（可直接扫码导入）。导出默认保持明文以便跨工具迁移；勾选顶部的可选密码加密开关（`AES-256-GCM + PBKDF2-SHA256`）即可对任意文件导出格式（含历史备份导出）加密保护，并可在批量导入中解密恢复或下载原文件。
 标准 TXT / JSON / CSV / HTML 导出在在线时优先使用统一后端格式；离线或请求体过大时会自动回退到本地兼容导出，继续保证 PWA 可用性。
 
 ### 备份与还原

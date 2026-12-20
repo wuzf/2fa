@@ -520,12 +520,13 @@ function getHTMLBody(appearance = null) {
         <div class="import-format-help">
           <p><strong>TXT</strong> Aegis、Ente Auth、WinAuth</p>
           <p><strong>2FAS</strong> 2FAS</p>
-          <p><strong>JSON</strong> Aegis、Bitwarden Auth、andOTP、FreeOTP+、LastPass、Proton</p>
+          <p><strong>JSON</strong> <span data-i18n="pageImportJsonApps">本应用（明文/加密）、Aegis、Bitwarden Auth、andOTP、FreeOTP+、LastPass、Proton</span></p>
           <p><strong>CSV</strong> Bitwarden Authenticator</p>
           <p><strong>HTML</strong> Aegis/Ente Auth（.html.txt）、Authenticator Pro</p>
           <p><strong>XML</strong> <span data-i18n="pageFreeOtpEncrypted">FreeOTP（加密备份）</span></p>
           <p><strong>AuthPro</strong> Authenticator Pro (Stratum)</p>
           <p><strong>Encrypt</strong> <span data-i18n="pageTotpAuthEncrypted">TOTP Authenticator（加密备份）</span></p>
+          <p><strong data-i18n="pageEncryptedExportTag">2FA 加密导出</strong> <span data-i18n="pageImportEncryptedExportHelp">支持解密本应用导出的任意加密格式（TXT / JSON / CSV / HTML / 第三方格式）</span></p>
         </div>
       </details>
 
@@ -1470,6 +1471,13 @@ function getHTMLBody(appearance = null) {
         <button id="exportUseDefaultBtn" class="btn btn-sm" onclick="exportUsingDefaultFormat()" data-i18n="exportUseDefaultBtn">按默认格式导出</button>
       </div>
 
+      <label class="export-encrypt-toggle">
+        <input type="checkbox" id="exportEncryptToggle" onchange="syncExportSecurityNote()">
+        <span data-i18n="pageExportEncryptToggle">使用密码加密导出文件（AES-256-GCM，可选）</span>
+      </label>
+
+      <p id="exportSecurityNote" class="export-security-note" role="note" data-i18n="pageExportPlaintextWarning">提示：明文导出文件包含未加密密钥，迁移后请妥善保管或及时删除；如需长期存档或云盘保存，可勾选上方密码加密。</p>
+
       <!-- 通用格式 -->
       <div class="format-section">
         <div class="format-section-title" data-i18n="formatSectionGeneral">通用格式</div>
@@ -1592,6 +1600,7 @@ function getHTMLBody(appearance = null) {
         <div class="format-help-content">
           <p><strong>OTPAuth</strong> <span data-i18n="pageFormatUriHelp">标准 URI 格式 → Google/Microsoft/Authy/Aegis/2FAS/andOTP/FreeOTP/Ente Auth/WinAuth 等</span></p>
           <p><strong>JSON</strong> <span data-i18n="pageFormatJsonHelp">结构化数据 → 本应用、程序处理</span></p>
+          <p><strong data-i18n="pageEncryptedExportTag">2FA 加密导出</strong> <span data-i18n="pageFormatEncryptedExportHelp">勾选顶部密码加密后，所有文件导出格式均以 AES-256-GCM 保护，可在导入页解密或下载原文件</span></p>
           <p><strong>CSV</strong> <span data-i18n="pageFormatCsvHelp">表格格式 → Excel/Numbers/Google Sheets、本应用</span></p>
           <p><strong>HTML</strong> <span data-i18n="pageFormatHtmlHelp">优先内嵌二维码 → 浏览器查看、打印存档、扫码导入；大批量时会保留表格与可恢复数据但不嵌入二维码</span></p>
           <p><strong>Google</strong> <span data-i18n="pageFormatGoogleHelp">迁移二维码 → Google Authenticator、支持扫码的验证器</span></p>
@@ -1688,6 +1697,44 @@ function getHTMLBody(appearance = null) {
     </div>
   </div>
 
+  <!-- 通用加密导出密码模态框 -->
+  <div id="encryptedExportModal" class="modal fab-modal-sm" data-dialog-kind="form" role="dialog" aria-modal="true" aria-labelledby="encryptedExportModalTitle">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="encryptedExportModalTitle" data-i18n="pageEncryptedExportTitle">密码加密导出</h2>
+        <button class="close-btn" type="button" aria-label="关闭弹窗" data-dialog-dismiss onclick="hideEncryptedExportModal()" data-i18n-aria-label="pageCloseDialog">${dialogIcon('close')}</button>
+      </div>
+
+      <div class="dialog-export-help">
+        <p style="margin: 0 0 10px 0; color: var(--text-primary);">
+          <strong data-i18n-html="pageEncryptedExportCount" data-i18n-count-id="encryptedExportCount">加密导出 <span id="encryptedExportCount">0</span> 个密钥</strong>
+          <span class="export-format-pill" id="encryptedExportFormatLabel">JSON</span>
+        </p>
+        <p style="margin: 0; font-size: var(--dialog-caption-size); color: var(--text-secondary);">
+          <span data-i18n="pageEncryptedExportHelp">使用 AES-256-GCM + PBKDF2-SHA256 加密您的导出文件，支持在批量导入中解密还原或下载原文件。</span><br>
+          <span data-i18n="pageEncryptedExportWarning">请妥善保存密码，忘记密码将无法解密恢复。</span>
+        </p>
+      </div>
+
+      <form onsubmit="event.preventDefault(); executeEncryptedExport();">
+        <div class="form-group">
+          <label for="encryptedExportPassword" data-i18n="pageEncryptionPassword">加密密码</label>
+          <input type="password" id="encryptedExportPassword" class="form-control" placeholder="输入加密密码" autocomplete="new-password" data-i18n-placeholder="pageEncryptionPlaceholder">
+        </div>
+
+        <div class="form-group">
+          <label for="encryptedExportConfirmPassword" data-i18n="pageConfirmEncryptionPassword">确认密码</label>
+          <input type="password" id="encryptedExportConfirmPassword" class="form-control" placeholder="再次输入加密密码" autocomplete="new-password" data-i18n-placeholder="pageConfirmEncryptionPlaceholder">
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" data-dialog-dismiss onclick="hideEncryptedExportModal()" data-i18n="cancel">取消</button>
+          <button type="submit" id="encryptedExportSubmitBtn" class="btn btn-primary" data-i18n="pageEncryptedExport">加密导出</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 备份导出格式选择模态框 -->
   <div id="backupExportFormatModal" class="modal fab-modal" data-dialog-kind="passive" role="dialog" aria-modal="true" aria-labelledby="backupExportFormatModalTitle">
     <div class="modal-content">
@@ -1705,6 +1752,13 @@ function getHTMLBody(appearance = null) {
           <button id="backupUseDefaultBtn" class="btn btn-sm" onclick="exportSelectedBackupUsingDefaultFormat()" data-i18n="exportUseDefaultBtn">按默认格式导出</button>
         </div>
       </div>
+
+      <label class="export-encrypt-toggle">
+        <input type="checkbox" id="backupExportEncryptToggle" onchange="syncBackupExportSecurityNote()">
+        <span data-i18n="pageExportEncryptToggle">使用密码加密导出文件（AES-256-GCM，可选）</span>
+      </label>
+
+      <p id="backupExportSecurityNote" class="export-security-note" role="note" data-i18n="pageExportPlaintextWarning">提示：明文导出文件包含未加密密钥，迁移后请妥善保管或及时删除；如需长期存档或云盘保存，可勾选上方密码加密。</p>
 
       <div class="dialog-backup-formats">
         <button type="button" class="dialog-backup-format" onclick="selectBackupExportFormat('txt')">

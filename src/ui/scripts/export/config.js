@@ -75,6 +75,27 @@ export function getExportConfigCode() {
             compat: t('transferUniversal')
           }
         ]
+      },
+      'bitwarden-auth-multi': {
+        title: t('transferBitwardenFormat'),
+        options: [
+          {
+            id: 'bitwarden-auth-csv',
+            icon: '🔓',
+            name: t('transferCSVFormat'),
+            ext: '.csv',
+            desc: t('transferCSVDesc'),
+            compat: 'Bitwarden Authenticator'
+          },
+          {
+            id: 'bitwarden-auth-json',
+            icon: '🔓',
+            name: t('transferJSONFormat'),
+            ext: '.json',
+            desc: t('transferJSONDesc'),
+            compat: 'Bitwarden Authenticator'
+          }
+        ]
       }
     }; }
 
@@ -119,6 +140,12 @@ export function getExportConfigCode() {
     function selectExportFormat(format) {
       // 隐藏格式选择模态框
       hideExportFormatModal();
+
+      if (typeof isExportEncryptionEnabled === 'function' && isExportEncryptionEnabled() &&
+          typeof isBuiltInEncryptedOrQrFormat === 'function' && !isBuiltInEncryptedOrQrFormat(format)) {
+        showEncryptedExportModal({ mode: 'secrets', format: format });
+        return;
+      }
 
       try {
         // 获取排序选项

@@ -7,7 +7,7 @@ describe('backup module code generation', () => {
 		const code = getBackupCode();
 
 		expect(code).toContain(
-			"const exportUrl = '/api/backup/export/' + selectedBackup.key + '?format=' + format + '&language=' + encodeURIComponent(getLanguage());",
+			"const exportUrl = '/api/backup/export/' + exportedBackup.key + '?format=' + format + '&language=' + encodeURIComponent(getLanguage());",
 		);
 		expect(code).not.toContain("if (format === 'html')");
 		expect(code).not.toContain('function exportBackupAsHTML()');
