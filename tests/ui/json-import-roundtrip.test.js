@@ -79,9 +79,9 @@ function harness() {
 		loadSecrets: vi.fn(),
 		setTimeout: globalThis.setTimeout,
 		clearTimeout: globalThis.clearTimeout,
-		getDateString: () => '2026-12-20',
 	});
 	runInContext(getUtilsCode() + getImportCode() + getExportCode(), api);
+	api.getDateString = () => '2026-12-20';
 	api.downloadFile = vi.fn(async () => true);
 	api.showExportSuccess = vi.fn();
 	return {
