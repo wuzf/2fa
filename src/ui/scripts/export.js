@@ -911,7 +911,7 @@ ${getEncryptedExportCode()}
           info: {
             secret: secret.secret.replace(/[\\s\\-+]/g, '').toUpperCase(),
             algo: algo,
-            digits: secret.digits || 6,
+            digits: secret.digits || (type === 'steam' ? 5 : 6),
             period: secret.period || 30
           }
         };
@@ -979,7 +979,7 @@ ${getEncryptedExportCode()}
             label: secret.account || '',
             account: secret.account || '',
             issuer: secret.name || '',
-            digits: secret.digits || 6,
+            digits: secret.digits || (tokenType === 'STEAM' ? 5 : 6),
             period: secret.period || 30,
             algorithm: algorithm,
             tokenType: tokenType,
@@ -1038,7 +1038,7 @@ ${getEncryptedExportCode()}
           secret: secret.secret.replace(/[\\s\\-+]/g, '').toUpperCase(),
           issuer: secret.name || '',
           label: secret.account || '',
-          digits: secret.digits || 6,
+          digits: secret.digits || (type === 'STEAM' ? 5 : 6),
           type: type,
           algorithm: algorithm,
           thumbnail: 'Default',
@@ -1117,7 +1117,7 @@ ${getEncryptedExportCode()}
         const token = {
           algo: algo,
           counter: type === 'HOTP' ? (secret.counter || 0) : 0,
-          digits: secret.digits || 6,
+          digits: secret.digits || (type === 'STEAM' ? 5 : 6),
           issuerExt: secret.name || '',
           label: secret.account || '',
           period: secret.period || 30,
@@ -1251,7 +1251,7 @@ ${getEncryptedExportCode()}
           secret: secret.secret.replace(/[\\s\\-+]/g, '').toUpperCase(),
           issuer: serviceName,
           algorithm: algo,
-          digits: (secret.digits || 6).toString(),
+          digits: (secret.digits || (type === 'steam' ? 5 : 6)).toString(),
           period: (secret.period || 30).toString()
         });
 
@@ -1361,7 +1361,7 @@ ${getEncryptedExportCode()}
         const accountName = secret.account ? secret.account.trim() : '';
         const type = (secret.type || 'TOTP').toLowerCase();
         const algo = (secret.algorithm || 'SHA1').toUpperCase();
-        const digits = secret.digits || 6;
+        const digits = secret.digits || (type === 'steam' ? 5 : 6);
         const period = secret.period || 30;
 
         // 构建 otpauth:// URI
@@ -1437,7 +1437,7 @@ ${getEncryptedExportCode()}
         const accountName = secret.account ? secret.account.trim() : '';
         const type = (secret.type || 'TOTP').toLowerCase();
         const algo = (secret.algorithm || 'SHA1').toUpperCase();
-        const digits = secret.digits || 6;
+        const digits = secret.digits || (type === 'steam' ? 5 : 6);
         const period = secret.period || 30;
 
         // 构建 otpauth:// URI
@@ -1670,7 +1670,7 @@ ${getEncryptedExportCode()}
         // Token 元数据 (明文)
         const tokenMeta = {
           algo: algo,
-          digits: secret.digits || 6,
+          digits: secret.digits || (type === 'STEAM' ? 5 : 6),
           issuerExt: secret.name || '',
           label: secret.account || '',
           period: secret.period || 30,

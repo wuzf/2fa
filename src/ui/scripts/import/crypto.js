@@ -710,12 +710,13 @@ export function getFreeOTPDecryptCode() {
           const params = new URLSearchParams();
           params.set('secret', secret);
           if (issuer) params.set('issuer', issuer);
-          if (meta.digits && meta.digits !== 6) params.set('digits', meta.digits);
+          const resolvedDigits = meta.digits || (type === 'steam' ? 5 : 6);
+          if (resolvedDigits !== 6) params.set('digits', resolvedDigits);
           if (meta.period && meta.period !== 30) params.set('period', meta.period);
           if (meta.algo && meta.algo !== 'SHA1') params.set('algorithm', meta.algo);
           if (type === 'hotp' && meta.counter != null) params.set('counter', meta.counter);
 
-          const protocol = type === 'hotp' ? 'hotp' : 'totp';
+          const protocol = type === 'hotp' ? 'hotp' : type === 'steam' ? 'steam' : 'totp';
           otpauthUrls.push('otpauth://' + protocol + '/' + label + '?' + params.toString());
         } catch (error) {
           console.warn('FreeOTP token 解密失败，已跳过:', uuid, error);

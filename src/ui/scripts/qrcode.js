@@ -654,10 +654,14 @@ export function getQRCodeCode() {
         counter: options.counter || 0
       };
 
-      const sessionGeneration = typeof getSecretSessionGeneration === 'function' ? getSecretSessionGeneration() : null;
+      const sessionGeneration = typeof secretSessionGeneration === 'number' ? secretSessionGeneration : null;
+      if (sessionGeneration !== null && typeof isSecretSessionCurrent === 'function' && !isSecretSessionCurrent(sessionGeneration)) {
+        return { status: 'session-invalidated' };
+      }
+
       const runSave = async () => {
         if (sessionGeneration !== null && typeof isSecretSessionCurrent === 'function' && !isSecretSessionCurrent(sessionGeneration)) {
-          return;
+          return { status: 'session-invalidated' };
         }
         try {
           showCenterToast('⏳', t('saving'));
@@ -671,21 +675,25 @@ export function getQRCodeCode() {
           });
 
           if (sessionGeneration !== null && typeof isSecretSessionCurrent === 'function' && !isSecretSessionCurrent(sessionGeneration)) {
-            return;
+            return { status: 'session-invalidated' };
           }
 
           if (response.status === 401 || response.status === 403) {
             hideQRScanner();
             if (typeof handleUnauthorized === 'function') {
-              handleUnauthorized(sessionGeneration);
+              if (sessionGeneration !== null) {
+                handleUnauthorized(sessionGeneration);
+              } else {
+                handleUnauthorized();
+              }
             }
-            return;
+            return { status: 'session-invalidated' };
           }
 
           if (response.ok) {
             const result = await response.json();
             if (sessionGeneration !== null && typeof isSecretSessionCurrent === 'function' && !isSecretSessionCurrent(sessionGeneration)) {
-              return;
+              return { status: 'session-invalidated' };
             }
             if (result && result.queued && result.offline) {
               // 离线时只进入本机队列，联网后才真正添加
@@ -714,6 +722,9 @@ export function getQRCodeCode() {
             }
           } else {
             const errorText = await response.text();
+            if (sessionGeneration !== null && typeof isSecretSessionCurrent === 'function' && !isSecretSessionCurrent(sessionGeneration)) {
+              return { status: 'session-invalidated' };
+            }
             console.error('保存密钥失败:', response.status, errorText);
             // 解析错误信息，只显示简短提示
             let errorMsg = t('transferSaveFailed');
@@ -734,6 +745,9 @@ export function getQRCodeCode() {
             }
           }
         } catch (error) {
+          if (sessionGeneration !== null && typeof isSecretSessionCurrent === 'function' && !isSecretSessionCurrent(sessionGeneration)) {
+            return { status: 'session-invalidated' };
+          }
           console.error('保存密钥出错:', error);
           showCenterToast('❌', t('transferSaveError') + localizeQRCodeMessage(error.message));
           // 出错时也继续扫描（如果是连续模式）
@@ -743,8 +757,14 @@ export function getQRCodeCode() {
         }
       };
 
-      if (typeof queueSecretWrite === 'function') {
-        return queueSecretWrite(runSave);
+      if (typeof queueSecretWrite === 'function' && sessionGeneration !== null) {
+        const queued = queueSecretWrite('add', null, sessionGeneration, runSave).catch(error => {
+          console.error('保存密钥队列执行出错:', error);
+        });
+        if (typeof saveQueue !== 'undefined') {
+          saveQueue = queued;
+        }
+        return queued;
       }
       return runSave();
     }

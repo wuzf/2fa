@@ -220,7 +220,7 @@ export function getJSONParserCode() {
       account = '',
       secret = '',
       type = 'TOTP',
-      digits = 6,
+      digits,
       period = 30,
       algorithm = 'SHA1',
       counter = 0,

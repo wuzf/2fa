@@ -505,11 +505,12 @@ export function getGoogleMigrationCode() {
           '</div>' +
           '<div class="export-secret-list dialog-transfer-list">' +
             secrets.map(function(s, i) {
-              return '<div class="export-secret-item" style="padding: 12px; border-bottom: 1px solid var(--border-primary); display: flex; align-items: center; gap: 10px;">' +
-                '<input type="checkbox" id="export-' + i + '" checked style="width: 18px; height: 18px;">' +
+              const isSteam = String(s.type || 'TOTP').toUpperCase() === 'STEAM';
+              return '<div class="export-secret-item" style="padding: 12px; border-bottom: 1px solid var(--border-primary); display: flex; align-items: center; gap: 10px;' + (isSteam ? ' opacity: 0.65;' : '') + '">' +
+                '<input type="checkbox" id="export-' + i + '" ' + (isSteam ? 'disabled' : 'checked') + ' style="width: 18px; height: 18px;">' +
                 '<div style="flex: 1; min-width: 0;">' +
                   '<div style="font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + escapeHTML(googleExportDisplayName(s)) + '</div>' +
-                  '<div style="font-size: var(--dialog-caption-size); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + escapeHTML(s.account || '') + '</div>' +
+                  '<div style="font-size: var(--dialog-caption-size); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + escapeHTML(isSteam ? t('hiddenSecretUnsupported') : (s.account || '')) + '</div>' +
                 '</div>' +
                 '<span class="dialog-token-chip">' + escapeHTML(s.type || 'TOTP') + '</span>' +
               '</div>';
@@ -541,7 +542,9 @@ export function getGoogleMigrationCode() {
     function selectAllExportSecrets(selectAll) {
       const checkboxes = document.querySelectorAll('[id^="export-"]');
       checkboxes.forEach(function(cb) {
-        cb.checked = selectAll;
+        if (!cb.disabled) {
+          cb.checked = selectAll;
+        }
       });
     }
 
@@ -549,10 +552,11 @@ export function getGoogleMigrationCode() {
      * 生成导出二维码
      */
     async function generateExportQRCodes() {
-      // 获取选中的密钥
+      // 获取选中的密钥（Google 迁移协议不支持 Steam Guard）
       const selectedSecrets = secrets.filter(function(s, i) {
+        if (String(s.type || 'TOTP').toUpperCase() === 'STEAM') return false;
         const checkbox = document.getElementById('export-' + i);
-        return checkbox && checkbox.checked;
+        return checkbox && !checkbox.disabled && checkbox.checked;
       });
 
       if (selectedSecrets.length === 0) {
@@ -922,7 +926,24 @@ export function getGoogleMigrationCode() {
       const results = [];
       const chunks = splitGoogleMigrationImportItems(items, GOOGLE_MIGRATION_IMPORT_CHUNK_SIZE);
 
+      const sessionGeneration = typeof secretSessionGeneration === 'number' ? secretSessionGeneration : null;
+      const isSessionStale = function() {
+        return sessionGeneration !== null && typeof isSecretSessionCurrent === 'function' && !isSecretSessionCurrent(sessionGeneration);
+      };
+
       for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
+        if (isSessionStale()) {
+          throw createGoogleMigrationImportError(t('loginExpired'), {
+            partialSuccessCount: successCount,
+            partialFailCount: failCount,
+            partialQueuedCount: queuedCount,
+            processedItems: successCount + failCount + queuedCount,
+            results: results.slice(),
+            chunkIndex: chunkIndex + 1,
+            chunkCount: chunks.length,
+            authExpired: true
+          });
+        }
         const chunk = chunks[chunkIndex];
         const startIndex = chunkIndex * GOOGLE_MIGRATION_IMPORT_CHUNK_SIZE;
         // Covers the response body too. The server may still save a batch whose
@@ -943,8 +964,34 @@ export function getGoogleMigrationCode() {
             signal: controller.signal
           });
 
+          if (isSessionStale()) {
+            throw createGoogleMigrationImportError(t('loginExpired'), {
+              partialSuccessCount: successCount,
+              partialFailCount: failCount,
+              partialQueuedCount: queuedCount,
+              processedItems: successCount + failCount + queuedCount,
+              results: results.slice(),
+              chunkIndex: chunkIndex + 1,
+              chunkCount: chunks.length,
+              authExpired: true
+            });
+          }
+
           if (response.ok) {
             const result = await response.json();
+
+            if (isSessionStale()) {
+              throw createGoogleMigrationImportError(t('loginExpired'), {
+                partialSuccessCount: successCount,
+                partialFailCount: failCount,
+                partialQueuedCount: queuedCount,
+                processedItems: successCount + failCount + queuedCount,
+                results: results.slice(),
+                chunkIndex: chunkIndex + 1,
+                chunkCount: chunks.length,
+                authExpired: true
+              });
+            }
 
             // 离线时 Service Worker 只把这一片放进本机队列（202），联网后才真正导入
             if (result && result.queued && result.offline) {
@@ -971,7 +1018,11 @@ export function getGoogleMigrationCode() {
 
           if (response.status === 401 || response.status === 403) {
             if (typeof handleUnauthorized === 'function') {
-              handleUnauthorized();
+              if (sessionGeneration !== null) {
+                handleUnauthorized(sessionGeneration);
+              } else {
+                handleUnauthorized();
+              }
             }
             throw createGoogleMigrationImportError(t('transferBatchFailed', { index: (chunkIndex + 1), count: chunks.length, error: await readGoogleMigrationImportErrorMessage(response) }), {
               partialSuccessCount: successCount,
@@ -1018,6 +1069,9 @@ export function getGoogleMigrationCode() {
           });
 
         } catch (error) {
+          if (error && error.authExpired) {
+            throw error;
+          }
           throw createGoogleMigrationImportError(
             error instanceof Error && !controller.signal.aborted
               ? error.message
@@ -1136,6 +1190,9 @@ export function getGoogleMigrationCode() {
         }
       } catch (error) {
         console.error('Google 迁移批量导入出错:', error);
+        if (error && error.authExpired) {
+          return;
+        }
         const partialSuccessCount = typeof error?.partialSuccessCount === 'number' ? error.partialSuccessCount : 0;
         const partialFailCount = typeof error?.partialFailCount === 'number' ? error.partialFailCount : 0;
         const processedItems = Math.min(

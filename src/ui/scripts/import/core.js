@@ -897,6 +897,12 @@ export function getExecuteImportCode() {
         });
       } catch (error) {
         console.error('导入过程出错:', error);
+        if (error && error.authExpired) {
+          executeBtn.disabled = false;
+          setTranslatedText(executeBtn, isRetryingPendingItems ? 'transferContinueImport' : 'transferImport');
+          hideImportModal();
+          return;
+        }
         await loadSecrets();
         const partialSuccessCount = typeof error?.partialSuccessCount === 'number' ? error.partialSuccessCount : 0;
         const partialFailCount = typeof error?.partialFailCount === 'number' ? error.partialFailCount : 0;
@@ -995,11 +1001,28 @@ export function getExecuteImportCode() {
       let processedItems = 0;
       const chunks = splitBatchImportItems(items, BULK_IMPORT_CHUNK_SIZE);
       const chunkCount = chunks.length;
+      const sessionGeneration = typeof secretSessionGeneration === 'number' ? secretSessionGeneration : null;
+      const isSessionStale = function() {
+        return sessionGeneration !== null && typeof isSecretSessionCurrent === 'function' && !isSecretSessionCurrent(sessionGeneration);
+      };
 
       for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
         const chunk = chunks[chunkIndex];
         const startIndex = chunkIndex * BULK_IMPORT_CHUNK_SIZE;
         const currentChunkNumber = chunkIndex + 1;
+
+        if (isSessionStale()) {
+          throw createChunkImportError(t('loginExpired'), {
+            partialSuccessCount: successCount,
+            partialFailCount: failCount,
+            partialQueuedCount: queuedCount,
+            processedItems: processedItems,
+            results: results.slice(),
+            chunkIndex: currentChunkNumber,
+            chunkCount: chunkCount,
+            authExpired: true
+          });
+        }
 
         reportImportProgress(onProgress, {
           titleKey: 'transferBulkImporting',
@@ -1029,8 +1052,34 @@ export function getExecuteImportCode() {
             })
           });
 
+          if (isSessionStale()) {
+            throw createChunkImportError(t('loginExpired'), {
+              partialSuccessCount: successCount,
+              partialFailCount: failCount,
+              partialQueuedCount: queuedCount,
+              processedItems: processedItems,
+              results: results.slice(),
+              chunkIndex: currentChunkNumber,
+              chunkCount: chunkCount,
+              authExpired: true
+            });
+          }
+
           if (response.ok) {
             const result = await response.json();
+
+            if (isSessionStale()) {
+              throw createChunkImportError(t('loginExpired'), {
+                partialSuccessCount: successCount,
+                partialFailCount: failCount,
+                partialQueuedCount: queuedCount,
+                processedItems: processedItems,
+                results: results.slice(),
+                chunkIndex: currentChunkNumber,
+                chunkCount: chunkCount,
+                authExpired: true
+              });
+            }
 
             // 离线时 Service Worker 只把这一片放进本机队列（202），联网后才真正导入
             if (result && result.queued && result.offline) {
@@ -1073,8 +1122,25 @@ export function getExecuteImportCode() {
           // 由 catch 统一附加 partial 进度元数据，避免在多处重复组装同样的 meta
           if (response.status === 401 || response.status === 403) {
             if (typeof handleUnauthorized === 'function') {
-              handleUnauthorized();
+              if (sessionGeneration !== null) {
+                handleUnauthorized(sessionGeneration);
+              } else {
+                handleUnauthorized();
+              }
             }
+            throw createChunkImportError(
+              t('transferBatchFailed', { index: currentChunkNumber, count: chunkCount, error: await readBatchImportErrorMessage(response) }),
+              {
+                partialSuccessCount: successCount,
+                partialFailCount: failCount,
+                partialQueuedCount: queuedCount,
+                processedItems: processedItems,
+                results: results.slice(),
+                chunkIndex: currentChunkNumber,
+                chunkCount: chunkCount,
+                authExpired: true
+              }
+            );
           }
           let errorMessage;
           if (response.status === 429) {
@@ -1087,6 +1153,9 @@ export function getExecuteImportCode() {
           throw new Error(errorMessage);
 
         } catch (error) {
+          if (error && error.authExpired) {
+            throw error;
+          }
           throw createChunkImportError(
             (error && error.message) || (t('transferBatchRequestError', { index: currentChunkNumber, count: chunkCount })),
             {
