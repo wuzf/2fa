@@ -48,7 +48,7 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
-      # scripts/release.js runs these same lint, test, build, and packaging commands before creating the tag.
+      # scripts/release.js runs these same lint, test, build, release smoke E2E, and packaging commands before creating the tag.
       - name: Lint
         run: npm run lint
 
@@ -57,6 +57,22 @@ jobs:
 
       - name: Build Worker release assets
         run: npm run build
+
+      # The smoke suite runs in the runner's Google Chrome when available, otherwise in this Chromium.
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+
+      - name: Release smoke E2E
+        run: npm run test:release-smoke
+
+      - name: Save release smoke failure diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-smoke-e2e-${{ github.ref_name }}
+          path: test-results/release-smoke/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Package browser extensions
         run: npm run package:extension

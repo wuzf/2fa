@@ -17,8 +17,8 @@
  * 发版流程：
  *   1. 检查 tag 未存在、发布说明已准备，且工作区除本次发布说明和未暂存的本地 wrangler.toml 外没有任何改动
  *      （含未跟踪文件）；发布说明以外的已暂存内容一律拒绝
- *   2. 按 Publish release 工作流的顺序运行 lint、全量测试（--skip-tests 跳过）、Worker 构建和扩展打包；
- *      任一失败即中止，此时尚未改动版本号，也没有提交或 tag
+ *   2. 按 Publish release 工作流的顺序运行 lint、全量测试（--skip-tests 跳过）、Worker 构建、
+ *      发版冒烟 E2E（--skip-tests 跳过）和扩展打包；任一失败即中止，此时尚未改动版本号，也没有提交或 tag
  *   3. 复查工作区，确认上述检查没有产生需要提交的文件（构建产物位于被忽略的 dist/）
  *   4. bump package.json + package-lock.json
  *   5. 同步 version.js 和 README 徽章
@@ -62,7 +62,7 @@ const SYNC_TARGETS = [
 const RELEASE_FILES = ['package.json', 'package-lock.json', ...SYNC_TARGETS.map((t) => t.file)];
 
 /**
- * 打 tag 前在本地重跑的检查，命令和顺序与 .github/workflows/release.yml 的 Lint、Test、Build 步骤一致
+ * 打 tag 前在本地重跑的检查，命令和顺序与 .github/workflows/release.yml 的 Lint、Test、Build、Release smoke E2E、Package 步骤一致
  * （tests/scripts/release.test.js 校验两边不漂移）。tag 推送后工作流才失败时，前端版本检测已能看到新 tag，
  * 却没有对应的 Release，所以必须在本地先拦住。
  */
@@ -70,6 +70,7 @@ export const RELEASE_CHECKS = Object.freeze([
 	Object.freeze({ label: 'ESLint 检查', command: 'npm run lint', skippable: false }),
 	Object.freeze({ label: '全量测试', command: 'npm test -- --run', skippable: true }),
 	Object.freeze({ label: 'Worker 构建', command: 'npm run build', skippable: false }),
+	Object.freeze({ label: '发版冒烟 E2E', command: 'npm run test:release-smoke', skippable: true }),
 	Object.freeze({ label: '扩展打包', command: 'npm run package:extension', skippable: false }),
 ]);
 

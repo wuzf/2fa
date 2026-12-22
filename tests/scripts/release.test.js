@@ -179,11 +179,11 @@ describe('release checks before any version change', () => {
 		vi.spyOn(console, 'log').mockImplementation(() => {});
 	});
 
-	it('runs the same lint, test, build and packaging commands as the tag-triggered workflow, in the same order', () => {
+	it('runs the same lint, test, build, smoke E2E and packaging commands as the tag-triggered workflow, in the same order', () => {
 		const steps = [
-			...workflow.matchAll(/^ {6}- name: (Lint|Test|Build Worker release assets|Package browser extensions)\n {8}run: (.+)$/gm),
+			...workflow.matchAll(/^ {6}- name: (Lint|Test|Build Worker release assets|Release smoke E2E|Package browser extensions)\n {8}run: (.+)$/gm),
 		].map((match) => match[2]);
-		expect(steps).toHaveLength(4);
+		expect(steps).toHaveLength(5);
 		expect(RELEASE_CHECKS.map(({ command }) => command)).toEqual(steps);
 	});
 
@@ -194,11 +194,12 @@ describe('release checks before any version change', () => {
 			{ command: 'npm run lint', options: { stdio: 'inherit' } },
 			{ command: 'npm test -- --run', options: { stdio: 'inherit' } },
 			{ command: 'npm run build', options: { stdio: 'inherit' } },
+			{ command: 'npm run test:release-smoke', options: { stdio: 'inherit' } },
 			{ command: 'npm run package:extension', options: { stdio: 'inherit' } },
 		]);
 	});
 
-	it('skips only the test suite with --skip-tests', () => {
+	it('skips only the unit and smoke test suites with --skip-tests', () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const { calls, runCommand } = recordRuns();
 		runReleaseChecks({ skipTests: true }, runCommand);
@@ -209,7 +210,16 @@ describe('release checks before any version change', () => {
 		['npm run lint', ['npm run lint'], 'ESLint 检查未通过'],
 		['npm test -- --run', ['npm run lint', 'npm test -- --run'], '全量测试未通过'],
 		['npm run build', ['npm run lint', 'npm test -- --run', 'npm run build'], 'Worker 构建未通过'],
-		['npm run package:extension', ['npm run lint', 'npm test -- --run', 'npm run build', 'npm run package:extension'], '扩展打包未通过'],
+		[
+			'npm run test:release-smoke',
+			['npm run lint', 'npm test -- --run', 'npm run build', 'npm run test:release-smoke'],
+			'发版冒烟 E2E未通过',
+		],
+		[
+			'npm run package:extension',
+			['npm run lint', 'npm test -- --run', 'npm run build', 'npm run test:release-smoke', 'npm run package:extension'],
+			'扩展打包未通过',
+		],
 	])('stops at the first failing check %s', (failing, expected, message) => {
 		const { calls, runCommand } = recordRuns(failing);
 		expect(() => runReleaseChecks({}, runCommand)).toThrow(message);
@@ -232,6 +242,7 @@ describe('release script aborts on a failed check without leaving changes', () =
 					lint: 'node check.js lint',
 					test: 'node check.js test',
 					build: 'node check.js build',
+					'test:release-smoke': 'node check.js smoke',
 					'package:extension': 'node check.js package',
 				},
 			}),
@@ -282,7 +293,8 @@ describe('release script aborts on a failed check without leaving changes', () =
 		['test', [], ['lint', 'test'], '全量测试未通过'],
 		['build', [], ['lint', 'test', 'build'], 'Worker 构建未通过'],
 		['build', ['--skip-tests'], ['lint', 'build'], 'Worker 构建未通过'],
-		['package', [], ['lint', 'test', 'build', 'package'], '扩展打包未通过'],
+		['smoke', [], ['lint', 'test', 'build', 'smoke'], '发版冒烟 E2E未通过'],
+		['package', [], ['lint', 'test', 'build', 'smoke', 'package'], '扩展打包未通过'],
 		['package', ['--skip-tests'], ['lint', 'build', 'package'], '扩展打包未通过'],
 	])(
 		'stops when %s fails (%j) before bumping, committing or tagging',
@@ -298,7 +310,7 @@ describe('release script aborts on a failed check without leaving changes', () =
 
 	it('stops when a passing check leaves a change that the release commit would not contain', () => {
 		const result = release({ RELEASE_FIXTURE_DIRTY: 'build' });
-		expect(result.log).toEqual(['lint', 'test', 'build', 'package']);
+		expect(result.log).toEqual(['lint', 'test', 'build', 'smoke', 'package']);
 		expect(result.stderr).toContain('工作区出现了新的改动');
 		expect(result.stderr).toContain('src/work file.js');
 	}, 30000);

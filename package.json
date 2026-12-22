@@ -21,6 +21,7 @@
     "test:extension": "vitest run tests/extension",
     "test:extension:coverage": "vitest run --config vitest.extension.config.js --coverage",
     "test:extension:e2e": "npm run build:extension && playwright test --config tests/extension/playwright.config.js",
+    "test:release-smoke": "playwright test --config tests/e2e/release-smoke.config.js",
     "test:watch": "vitest --watch",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest --coverage",
