@@ -2027,5 +2027,13 @@
 	"Malformed JSON request body": "Некорректное тело JSON-запроса",
 	"A password change is in progress. Please try again shortly.": "Выполняется смена пароля. Повторите попытку чуть позже.",
 	"The HOTP counter state changed externally; refresh and retry with a new idempotency key": "Состояние счётчика HOTP изменилось извне; обновите данные и повторите попытку с новым ключом идемпотентности",
-	"Keep current expiration": "Сохранить текущий срок действия"
+	"Keep current expiration": "Сохранить текущий срок действия",
+	"Allow managing 2FA accounts: add / update / delete (off by default)": "Разрешить управление аккаунтами 2FA: добавление / изменение / удаление (выкл. по умолчанию)",
+	"Allow batch import and triggering backups (off by default, all-account scope only)": "Разрешить пакетный импорт и резервное копирование (выкл. по умолчанию, только все аккаунты)",
+	"Allow reading raw Base32 secrets, otpauth:// URIs & exports (high risk, off by default)": "Разрешить чтение исходных ключей Base32, URI otpauth:// и экспорт (высокий риск, выкл.)",
+	"Allow managing Agent Tokens & pairings (high risk, off by default)": "Разрешить управление Agent-токенами и сопряжением (высокий риск, выкл. по умолчанию)",
+	"Account R/W": "Аккаунты Ч/З",
+	"Import/Backup": "Импорт/Бэкап",
+	"Raw Secret/Export": "Ключ/Экспорт",
+	"Token Admin": "Упр. токенами"
 }

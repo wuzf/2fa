@@ -2027,5 +2027,13 @@
 	"Malformed JSON request body": "잘못된 형식의 JSON 요청 본문입니다",
 	"A password change is in progress. Please try again shortly.": "비밀번호 변경이 진행 중입니다. 잠시 후 다시 시도하세요.",
 	"The HOTP counter state changed externally; refresh and retry with a new idempotency key": "HOTP 카운터 상태가 외부에서 변경되었습니다. 새로고침 후 새 멱등성 키로 다시 시도하세요",
-	"Keep current expiration": "현재 만료일 유지"
+	"Keep current expiration": "현재 만료일 유지",
+	"Allow managing 2FA accounts: add / update / delete (off by default)": "2FA 계정 관리 허용: 추가 / 수정 / 삭제 (기본 비활성화)",
+	"Allow batch import and triggering backups (off by default, all-account scope only)": "일괄 가져오기 및 백업 실행 허용 (기본 비활성화, 전체 계정 범위 전용)",
+	"Allow reading raw Base32 secrets, otpauth:// URIs & exports (high risk, off by default)": "원본 Base32 시크릿, otpauth:// URI 읽기 및 내보내기 허용 (고위험, 기본 비활성화)",
+	"Allow managing Agent Tokens & pairings (high risk, off by default)": "Agent 토큰 및 페어링 관리 허용 (고위험, 기본 비활성화)",
+	"Account R/W": "계정 관리",
+	"Import/Backup": "가져오기/백업",
+	"Raw Secret/Export": "원본 키/내보내기",
+	"Token Admin": "토큰 관리"
 }

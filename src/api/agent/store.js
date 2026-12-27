@@ -9,11 +9,86 @@
 import { KV_KEYS } from '../../utils/constants.js';
 import { decryptData, encryptData, isEncrypted } from '../../utils/encryption.js';
 import { AGENT_PAIRING_PREFIX, AGENT_TOKEN_PREFIX, sha256Hex, timingSafeEqualBytes } from '../../utils/auth.js';
-import { getAllSecrets } from '../secrets/shared.js';
-import { getHOTPCounterEpoch, readRawHOTPCounterState, saveHOTPCounterState } from '../secrets/counter-state.js';
+import { getAllSecrets, saveSecretsToKV } from '../secrets/shared.js';
+import { deleteHOTPCounterState, getHOTPCounterEpoch, readRawHOTPCounterState, saveHOTPCounterState } from '../secrets/counter-state.js';
+import { handleBatchAddSecrets } from '../secrets/batch.js';
+import { handleBackupSecrets, handleGetBackups } from '../secrets/backup.js';
+import { addSecretSchema, createEditSecretSchema, findDuplicateSecret, hasSameOtpParameters } from '../../utils/validation.js';
+import { buildDownloadContent, normalizeBackupSecrets } from '../../utils/backup-format.js';
 import { generateOTP } from '../../otp/generator.js';
 import { isUsableSecretRecordForAgent, matchAccounts, normalizeId, toPublicAccountMetadata } from '../../shared/account-matcher.js';
 import { validateAutofillOrigins } from './responses.js';
+
+export const AGENT_CAPABILITY_KEYS = Object.freeze([
+	'allowHotpAdvance',
+	'allowAccountWrite',
+	'allowAccountImportBackup',
+	'allowSecretRead',
+	'allowTokenManage',
+]);
+
+function readTokenCapabilities(record) {
+	return {
+		allowHotpAdvance: record?.allowHotpAdvance === true,
+		allowAccountWrite: record?.allowAccountWrite === true,
+		allowAccountImportBackup: record?.allowAccountImportBackup === true,
+		allowSecretRead: record?.allowSecretRead === true,
+		allowTokenManage: record?.allowTokenManage === true,
+	};
+}
+
+function parseCapabilityFlagsStrict(payload) {
+	const caps = {};
+	for (const key of AGENT_CAPABILITY_KEYS) {
+		if (Object.prototype.hasOwnProperty.call(payload || {}, key)) {
+			if (typeof payload[key] !== 'boolean') {
+				return { ok: false, error: `${key} 必须是布尔值` };
+			}
+			caps[key] = payload[key];
+		} else {
+			caps[key] = false;
+		}
+	}
+	return { ok: true, caps };
+}
+
+function buildOtpAuthUri(secret) {
+	const type = String(secret.type || 'TOTP').toLowerCase() === 'hotp' ? 'hotp' : 'totp';
+	const name = String(secret.name || '');
+	const account = String(secret.account || '');
+	const label = account ? `${encodeURIComponent(name)}:${encodeURIComponent(account)}` : encodeURIComponent(name);
+	const params = new URLSearchParams();
+	params.set(
+		'secret',
+		String(secret.secret || '')
+			.replace(/\s+/g, '')
+			.toUpperCase(),
+	);
+	if (name) {
+		params.set('issuer', name);
+	}
+	const rawType = String(secret.type || 'TOTP').toUpperCase();
+	if (rawType === 'STEAM') {
+		params.set('algorithm', 'SHA1');
+		params.set('digits', '5');
+		params.set('period', '30');
+		params.set('encoder', 'steam');
+	} else {
+		params.set(
+			'algorithm',
+			String(secret.algorithm || 'SHA1')
+				.toUpperCase()
+				.replace('-', ''),
+		);
+		params.set('digits', String(Number(secret.digits) || 6));
+		if (type === 'hotp') {
+			params.set('counter', String(Number(secret.counter) || 0));
+		} else {
+			params.set('period', String(Number(secret.period) || 30));
+		}
+	}
+	return `otpauth://${type}/${label}?${params.toString()}`;
+}
 
 export const AGENT_STORAGE_PREFIXES = Object.freeze({
 	USAGE: 'agent_token_usage:',
@@ -153,6 +228,10 @@ function validateStoredTokenRecord(record) {
 		!/^[0-9a-f]{64}$/.test(record.tokenHash) ||
 		!isValidAllowedAccountsValue(record.allowedAccounts) ||
 		typeof record.allowHotpAdvance !== 'boolean' ||
+		(record.allowAccountWrite !== undefined && typeof record.allowAccountWrite !== 'boolean') ||
+		(record.allowAccountImportBackup !== undefined && typeof record.allowAccountImportBackup !== 'boolean') ||
+		(record.allowSecretRead !== undefined && typeof record.allowSecretRead !== 'boolean') ||
+		(record.allowTokenManage !== undefined && typeof record.allowTokenManage !== 'boolean') ||
 		!(record.expiresAt === null || (typeof record.expiresAt === 'string' && Number.isFinite(Date.parse(record.expiresAt)))) ||
 		typeof record.createdAt !== 'string' ||
 		!Number.isFinite(Date.parse(record.createdAt))
@@ -201,13 +280,14 @@ export async function saveAgentTokensStrict(env, tokens) {
 }
 
 function toPublicTokenRecord(record, lastUsedAt = null, now = Date.now()) {
+	const caps = readTokenCapabilities(record);
 	return {
 		id: record.id,
 		name: record.name,
 		tokenPrefix: record.tokenPrefix,
 		allowedAccountIds: record.allowedAccounts === null ? null : record.allowedAccounts.map((item) => item.id),
 		scopeMode: record.allowedAccounts === null ? 'all' : 'whitelist',
-		allowHotpAdvance: record.allowHotpAdvance,
+		...caps,
 		expiresAt: record.expiresAt,
 		expired: Boolean(record.expiresAt && Date.parse(record.expiresAt) <= now),
 		createdAt: record.createdAt,
@@ -755,11 +835,68 @@ function parseExpiryInput({ expiresAt, expiresInDays }, now = Date.now()) {
 // Admin Token CRUD & Pairing Creation (Inside DO)
 // =============================================================================
 
-export async function listAgentTokensInStore(storage, env, { verifiedPasswordDigest, clientIp = 'unknown' }) {
+async function authorizeAdminOrTokenManager(storage, env, { verifiedPasswordDigest, bearerToken, clientIp = 'unknown', mutating = false }) {
 	await ensurePendingRevokeCompleted(storage, env);
-	const adminCheck = await resolveAdminPasswordDigest(storage, verifiedPasswordDigest, { mutating: false });
-	if (!adminCheck.ok) {
-		return adminCheck;
+	if (verifiedPasswordDigest) {
+		const adminCheck = await resolveAdminPasswordDigest(storage, verifiedPasswordDigest, { mutating });
+		if (!adminCheck.ok) {
+			return adminCheck;
+		}
+		return { ok: true, kind: 'admin', adminState: adminCheck.adminState, callerToken: null };
+	}
+	const auth = await authenticateAgentToken(storage, env, { clientIp, bearerToken, rateCost: 1, chargeRate: false });
+	if (!auth.ok) {
+		return auth;
+	}
+	if (!readTokenCapabilities(auth.token).allowTokenManage) {
+		return { ok: false, status: 403, code: 'TOKEN_MANAGE_FORBIDDEN', message: '当前 Agent Token 未授予 Token 管理权限' };
+	}
+	return { ok: true, kind: 'token', adminState: null, callerToken: auth.token };
+}
+
+function checkTokenPrivilegeEscalation(callerToken, targetCaps, targetAllowedAccounts) {
+	if (!callerToken) {
+		return { ok: true };
+	}
+	const callerCaps = readTokenCapabilities(callerToken);
+	for (const key of AGENT_CAPABILITY_KEYS) {
+		if (targetCaps[key] === true && callerCaps[key] !== true) {
+			return {
+				ok: false,
+				status: 403,
+				code: 'CAPABILITY_ESCALATION',
+				message: `无法授予超出当前 Token 权限的开关: ${key}`,
+			};
+		}
+	}
+	if (callerToken.allowedAccounts !== null) {
+		if (targetAllowedAccounts === null) {
+			return {
+				ok: false,
+				status: 403,
+				code: 'SCOPE_ESCALATION',
+				message: '白名单 Token 不能创建或修改为全部账户范围',
+			};
+		}
+		const callerAllowed = new Map(callerToken.allowedAccounts.map((item) => [item.id, item.fingerprint]));
+		for (const entry of targetAllowedAccounts) {
+			if (callerAllowed.get(entry.id) !== entry.fingerprint) {
+				return {
+					ok: false,
+					status: 403,
+					code: 'SCOPE_ESCALATION',
+					message: `白名单包含超出当前 Token 权限的账户: ${entry.id}`,
+				};
+			}
+		}
+	}
+	return { ok: true };
+}
+
+export async function listAgentTokensInStore(storage, env, { verifiedPasswordDigest, bearerToken, clientIp = 'unknown' }) {
+	const actor = await authorizeAdminOrTokenManager(storage, env, { verifiedPasswordDigest, bearerToken, clientIp, mutating: false });
+	if (!actor.ok) {
+		return actor;
 	}
 	const rate = await consumeRateLimitBucket(storage, `admin-read:${clientIp}`, 60, AGENT_LIMITS.ADMIN_OP_WINDOW_MS);
 	if (!rate.allowed) {
@@ -775,11 +912,10 @@ export async function listAgentTokensInStore(storage, env, { verifiedPasswordDig
 	return { ok: true, status: 200, data: { ok: true, tokens: result, total: result.length, maxTokens: AGENT_LIMITS.MAX_TOKENS } };
 }
 
-export async function createAgentTokenInStore(storage, env, { verifiedPasswordDigest, clientIp, payload }) {
-	await ensurePendingRevokeCompleted(storage, env);
-	const adminCheck = await resolveAdminPasswordDigest(storage, verifiedPasswordDigest, { mutating: true });
-	if (!adminCheck.ok) {
-		return adminCheck;
+export async function createAgentTokenInStore(storage, env, { verifiedPasswordDigest, bearerToken, clientIp, payload }) {
+	const actor = await authorizeAdminOrTokenManager(storage, env, { verifiedPasswordDigest, bearerToken, clientIp, mutating: true });
+	if (!actor.ok) {
+		return actor;
 	}
 	const rate = await consumeRateLimitBucket(storage, `admin:${clientIp}`, AGENT_LIMITS.ADMIN_OP_MAX, AGENT_LIMITS.ADMIN_OP_WINDOW_MS);
 	if (!rate.allowed) {
@@ -805,7 +941,16 @@ export async function createAgentTokenInStore(storage, env, { verifiedPasswordDi
 		return { ok: false, status: 400, code: 'INVALID_SCOPE', message: scope.error };
 	}
 
-	const allowHotpAdvance = payload?.allowHotpAdvance === true;
+	const capsCheck = parseCapabilityFlagsStrict(payload);
+	if (!capsCheck.ok) {
+		return { ok: false, status: 400, code: 'INVALID_PARAM', message: capsCheck.error };
+	}
+	const caps = capsCheck.caps;
+	const escalation = checkTokenPrivilegeEscalation(actor.callerToken, caps, scope.allowedAccounts);
+	if (!escalation.ok) {
+		return escalation;
+	}
+
 	const tokens = await loadAgentTokensStrict(env);
 	if (tokens.length >= AGENT_LIMITS.MAX_TOKENS) {
 		return { ok: false, status: 400, code: 'TOKEN_LIMIT_REACHED', message: `Agent Token 数量已达上限（${AGENT_LIMITS.MAX_TOKENS}）` };
@@ -818,7 +963,7 @@ export async function createAgentTokenInStore(storage, env, { verifiedPasswordDi
 		tokenPrefix: buildTokenPrefix(plainToken),
 		tokenHash: await sha256Hex(plainToken),
 		allowedAccounts: scope.allowedAccounts,
-		allowHotpAdvance,
+		...caps,
 		expiresAt: expiry.expiresAt,
 		createdAt: new Date().toISOString(),
 	};
@@ -835,11 +980,10 @@ export async function createAgentTokenInStore(storage, env, { verifiedPasswordDi
 	};
 }
 
-export async function updateAgentTokenInStore(storage, env, { verifiedPasswordDigest, clientIp, tokenId, payload }) {
-	await ensurePendingRevokeCompleted(storage, env);
-	const adminCheck = await resolveAdminPasswordDigest(storage, verifiedPasswordDigest, { mutating: true });
-	if (!adminCheck.ok) {
-		return adminCheck;
+export async function updateAgentTokenInStore(storage, env, { verifiedPasswordDigest, bearerToken, clientIp, tokenId, payload }) {
+	const actor = await authorizeAdminOrTokenManager(storage, env, { verifiedPasswordDigest, bearerToken, clientIp, mutating: true });
+	if (!actor.ok) {
+		return actor;
 	}
 	const rate = await consumeRateLimitBucket(storage, `admin:${clientIp}`, AGENT_LIMITS.ADMIN_OP_MAX, AGENT_LIMITS.ADMIN_OP_WINDOW_MS);
 	if (!rate.allowed) {
@@ -853,7 +997,12 @@ export async function updateAgentTokenInStore(storage, env, { verifiedPasswordDi
 	}
 
 	const current = tokens[idx];
-	const next = { ...current };
+	// Prevent weaker delegated allowTokenManage tokens from modifying stronger or out-of-scope tokens
+	const currentCheck = checkTokenPrivilegeEscalation(actor.callerToken, readTokenCapabilities(current), current.allowedAccounts);
+	if (!currentCheck.ok) {
+		return currentCheck;
+	}
+	const next = { ...current, ...readTokenCapabilities(current) };
 
 	if (Object.prototype.hasOwnProperty.call(payload || {}, 'name')) {
 		const name = typeof payload.name === 'string' ? payload.name.trim() : '';
@@ -883,11 +1032,18 @@ export async function updateAgentTokenInStore(storage, env, { verifiedPasswordDi
 		}
 		next.allowedAccounts = scope.allowedAccounts;
 	}
-	if (Object.prototype.hasOwnProperty.call(payload || {}, 'allowHotpAdvance')) {
-		if (typeof payload.allowHotpAdvance !== 'boolean') {
-			return { ok: false, status: 400, code: 'INVALID_PARAM', message: 'allowHotpAdvance 必须是布尔值' };
+	for (const key of AGENT_CAPABILITY_KEYS) {
+		if (Object.prototype.hasOwnProperty.call(payload || {}, key)) {
+			if (typeof payload[key] !== 'boolean') {
+				return { ok: false, status: 400, code: 'INVALID_PARAM', message: `${key} 必须是布尔值` };
+			}
+			next[key] = payload[key];
 		}
-		next.allowHotpAdvance = payload.allowHotpAdvance;
+	}
+
+	const escalation = checkTokenPrivilegeEscalation(actor.callerToken, readTokenCapabilities(next), next.allowedAccounts);
+	if (!escalation.ok) {
+		return escalation;
 	}
 
 	const updatedTokens = tokens.slice();
@@ -905,11 +1061,10 @@ export async function updateAgentTokenInStore(storage, env, { verifiedPasswordDi
 	};
 }
 
-export async function deleteAgentTokenInStore(storage, env, { verifiedPasswordDigest, clientIp, tokenId, revokeAll = false }) {
-	await ensurePendingRevokeCompleted(storage, env);
-	const adminCheck = await resolveAdminPasswordDigest(storage, verifiedPasswordDigest, { mutating: true });
-	if (!adminCheck.ok) {
-		return adminCheck;
+export async function deleteAgentTokenInStore(storage, env, { verifiedPasswordDigest, bearerToken, clientIp, tokenId, revokeAll = false }) {
+	const actor = await authorizeAdminOrTokenManager(storage, env, { verifiedPasswordDigest, bearerToken, clientIp, mutating: true });
+	if (!actor.ok) {
+		return actor;
 	}
 	const rate = await consumeRateLimitBucket(storage, `admin:${clientIp}`, AGENT_LIMITS.ADMIN_OP_MAX, AGENT_LIMITS.ADMIN_OP_WINDOW_MS);
 	if (!rate.allowed) {
@@ -917,6 +1072,9 @@ export async function deleteAgentTokenInStore(storage, env, { verifiedPasswordDi
 	}
 
 	if (revokeAll) {
+		if (actor.callerToken) {
+			return { ok: false, status: 403, code: 'ADMIN_REQUIRED', message: '清空全部 Token 仅限管理员会话执行' };
+		}
 		await saveAgentTokensStrict(env, []);
 		await deleteStorageByPrefix(storage, AGENT_STORAGE_PREFIXES.USAGE);
 		await deleteStorageByPrefix(storage, AGENT_STORAGE_PREFIXES.PAIRING);
@@ -926,10 +1084,15 @@ export async function deleteAgentTokenInStore(storage, env, { verifiedPasswordDi
 	}
 
 	const tokens = await loadAgentTokensStrict(env);
-	const nextTokens = tokens.filter((item) => item.id !== tokenId);
-	if (nextTokens.length === tokens.length) {
+	const targetToken = tokens.find((item) => item.id === tokenId);
+	if (!targetToken) {
 		return { ok: false, status: 404, code: 'TOKEN_NOT_FOUND', message: '找不到指定的 Agent Token' };
 	}
+	const targetCheck = checkTokenPrivilegeEscalation(actor.callerToken, readTokenCapabilities(targetToken), targetToken.allowedAccounts);
+	if (!targetCheck.ok) {
+		return targetCheck;
+	}
+	const nextTokens = tokens.filter((item) => item.id !== tokenId);
 	await saveAgentTokensStrict(env, nextTokens);
 	await storage.delete(`${AGENT_STORAGE_PREFIXES.USAGE}${tokenId}`);
 	await storage.delete(`${AGENT_STORAGE_PREFIXES.WAIT_LEASE}${tokenId}`);
@@ -937,11 +1100,10 @@ export async function deleteAgentTokenInStore(storage, env, { verifiedPasswordDi
 	return { ok: true, status: 200, data: { ok: true, success: true, id: tokenId } };
 }
 
-export async function createPairingInStore(storage, env, { verifiedPasswordDigest, clientIp, instanceOrigin, payload }) {
-	await ensurePendingRevokeCompleted(storage, env);
-	const adminCheck = await resolveAdminPasswordDigest(storage, verifiedPasswordDigest, { mutating: true });
-	if (!adminCheck.ok) {
-		return adminCheck;
+export async function createPairingInStore(storage, env, { verifiedPasswordDigest, bearerToken, clientIp, instanceOrigin, payload }) {
+	const actor = await authorizeAdminOrTokenManager(storage, env, { verifiedPasswordDigest, bearerToken, clientIp, mutating: true });
+	if (!actor.ok) {
+		return actor;
 	}
 	const rate = await consumeRateLimitBucket(storage, `admin:${clientIp}`, AGENT_LIMITS.ADMIN_OP_MAX, AGENT_LIMITS.ADMIN_OP_WINDOW_MS);
 	if (!rate.allowed) {
@@ -970,6 +1132,16 @@ export async function createPairingInStore(storage, env, { verifiedPasswordDiges
 		return { ok: false, status: 400, code: 'INVALID_SCOPE', message: scope.error };
 	}
 
+	const capsCheck = parseCapabilityFlagsStrict(payload);
+	if (!capsCheck.ok) {
+		return { ok: false, status: 400, code: 'INVALID_PARAM', message: capsCheck.error };
+	}
+	const caps = capsCheck.caps;
+	const escalation = checkTokenPrivilegeEscalation(actor.callerToken, caps, scope.allowedAccounts);
+	if (!escalation.ok) {
+		return escalation;
+	}
+
 	const originsCheck = validateAutofillOrigins(payload?.autofillOrigins, instanceOrigin);
 	if (!originsCheck.valid) {
 		return { ok: false, status: 400, code: 'INVALID_ORIGINS', message: originsCheck.error };
@@ -984,17 +1156,18 @@ export async function createPairingInStore(storage, env, { verifiedPasswordDiges
 	const codeHash = await sha256Hex(pairingCode);
 	const now = Date.now();
 	const expiresAt = now + AGENT_LIMITS.PAIRING_TTL_MS;
+	const adminStateForPairing = actor.adminState || (await loadAdminState(storage));
 
 	await storage.put(`${AGENT_STORAGE_PREFIXES.PAIRING}${codeHash}`, {
 		template: {
 			name,
 			allowedAccounts: scope.allowedAccounts,
-			allowHotpAdvance: payload?.allowHotpAdvance === true,
+			...caps,
 			tokenExpiresAt: expiry.expiresAt,
 			autofillOrigins: originsCheck.origins,
 		},
 		instanceOrigin,
-		passwordDigest: adminCheck.adminState.activePasswordDigest,
+		passwordDigest: adminStateForPairing?.activePasswordDigest || null,
 		createdAt: now,
 		expiresAt,
 	});
@@ -1079,7 +1252,7 @@ export async function exchangePairingInStore(storage, env, { clientIp, requestOr
 		tokenPrefix: buildTokenPrefix(plainToken),
 		tokenHash: await sha256Hex(plainToken),
 		allowedAccounts: liveAllowedAccounts,
-		allowHotpAdvance: pairing.template.allowHotpAdvance === true,
+		...readTokenCapabilities(pairing.template),
 		expiresAt: pairing.template.tokenExpiresAt ?? null,
 		createdAt: new Date(now).toISOString(),
 	};
@@ -1241,7 +1414,7 @@ export async function inspectTokenCapabilitiesInStore(storage, env, { clientIp, 
 		status: 200,
 		data: {
 			tokenId: auth.token.id,
-			allowHotpAdvance: auth.token.allowHotpAdvance,
+			...readTokenCapabilities(auth.token),
 		},
 	};
 }
@@ -1890,4 +2063,354 @@ export async function advanceAgentHotpInStore(storage, env, { clientIp, bearerTo
 			serverTimeMs: now,
 		},
 	};
+}
+
+// =============================================================================
+// Opt-In Agent Management Operations (Account Write, Secret Read/Export, Batch/Backup)
+// =============================================================================
+
+export async function agentAddAccountInStore(storage, env, { clientIp, bearerToken, payload }) {
+	const now = Date.now();
+	const auth = await authenticateAgentToken(storage, env, { clientIp, bearerToken, rateCost: 1, chargeRate: true, now });
+	if (!auth.ok) {
+		return auth;
+	}
+	if (!readTokenCapabilities(auth.token).allowAccountWrite) {
+		return { ok: false, status: 403, code: 'ACCOUNT_WRITE_FORBIDDEN', message: '当前 Agent Token 未授予账户管理权限' };
+	}
+	if (auth.token.allowedAccounts !== null) {
+		return { ok: false, status: 403, code: 'GLOBAL_SCOPE_REQUIRED', message: '新增账户仅限全部账户范围的 Token 调用' };
+	}
+	if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+		return { ok: false, status: 400, code: 'INVALID_BODY', message: '请求体必须是 JSON 对象' };
+	}
+	const validation = addSecretSchema.validate(payload);
+	if (!validation.valid) {
+		return { ok: false, status: 400, code: 'INVALID_SECRET', message: validation.errors.join('; ') };
+	}
+	const validated = validation.data;
+	const normalizedName = validated.name.trim();
+	const normalizedAccount = validated.account ? validated.account.trim() : '';
+	const normalizedSecret = validated.secret.replace(/\s+/g, '').toUpperCase();
+	const secrets = await getAllSecrets(env);
+	const dup = findDuplicateSecret(secrets, normalizedName, normalizedAccount, normalizedSecret, -1);
+	if (dup) {
+		return {
+			ok: false,
+			status: 409,
+			code: 'DUPLICATE_ACCOUNT',
+			message: `该密钥已存在，服务名称为"${dup.name}"`,
+			details: { existingId: normalizeId(dup.id) },
+		};
+	}
+	const created = {
+		id: crypto.randomUUID(),
+		name: normalizedName,
+		account: normalizedAccount,
+		secret: normalizedSecret,
+		type: validated.type || 'TOTP',
+		digits: validated.digits || (validated.type === 'STEAM' ? 5 : 6),
+		period: validated.period || 30,
+		algorithm: validated.algorithm || 'SHA1',
+		counter: validated.counter ?? 0,
+		createdAt: new Date(now).toISOString(),
+	};
+	await saveSecretsToKV(env, [...secrets, created], 'agent-secret-added');
+	await touchTokenUsageIfNeeded(storage, auth.token.id, now);
+	return {
+		ok: true,
+		status: 201,
+		data: {
+			ok: true,
+			success: true,
+			account: toPublicAccountMetadata(created, { allowHotpAdvance: auth.token.allowHotpAdvance }),
+		},
+	};
+}
+
+export async function agentUpdateAccountInStore(storage, env, { clientIp, bearerToken, accountId, payload }) {
+	const now = Date.now();
+	const auth = await authenticateAgentToken(storage, env, { clientIp, bearerToken, rateCost: 1, chargeRate: true, now });
+	if (!auth.ok) {
+		return auth;
+	}
+	if (!readTokenCapabilities(auth.token).allowAccountWrite) {
+		return { ok: false, status: 403, code: 'ACCOUNT_WRITE_FORBIDDEN', message: '当前 Agent Token 未授予账户管理权限' };
+	}
+	const targetId = normalizeId(accountId);
+	if (!targetId) {
+		return { ok: false, status: 400, code: 'INVALID_ID', message: '无效的账户 ID' };
+	}
+	const { authorized } = await getAuthorizedSecrets(auth.token, env);
+	if (!authorized.some((item) => normalizeId(item.id) === targetId)) {
+		return { ok: false, status: 404, code: 'ACCOUNT_NOT_FOUND', message: '未找到匹配的授权账户' };
+	}
+	const secrets = await getAllSecrets(env);
+	const idx = secrets.findIndex((item) => normalizeId(item.id) === targetId);
+	if (idx === -1) {
+		return { ok: false, status: 404, code: 'ACCOUNT_NOT_FOUND', message: '未找到匹配的授权账户' };
+	}
+	const current = secrets[idx];
+	const merged = {
+		name: payload?.name !== undefined ? payload.name : current.name,
+		account: payload?.account !== undefined ? payload.account : current.account || '',
+		secret: payload?.secret !== undefined ? payload.secret : current.secret,
+		type: payload?.type !== undefined ? payload.type : current.type || 'TOTP',
+		digits: payload?.digits !== undefined ? payload.digits : current.digits || 6,
+		period: payload?.period !== undefined ? payload.period : current.period || 30,
+		algorithm: payload?.algorithm !== undefined ? payload.algorithm : current.algorithm || 'SHA1',
+		counter: payload?.counter !== undefined ? payload.counter : (current.counter ?? 0),
+	};
+	const schema = createEditSecretSchema(current);
+	const validation = schema.validate(merged);
+	if (!validation.valid) {
+		return { ok: false, status: 400, code: 'INVALID_SECRET', message: validation.errors.join('; ') };
+	}
+	const validated = validation.data;
+	const normalizedName = validated.name.trim();
+	const normalizedAccount = validated.account ? validated.account.trim() : '';
+	const normalizedSecret = validated.secret.replace(/\s+/g, '').toUpperCase();
+	const dup = findDuplicateSecret(secrets, normalizedName, normalizedAccount, normalizedSecret, idx);
+	if (dup && !hasSameOtpParameters(dup, validated)) {
+		const isDupAuthorized = authorized.some((item) => normalizeId(item.id) === normalizeId(dup.id));
+		return {
+			ok: false,
+			status: 409,
+			code: 'DUPLICATE_ACCOUNT',
+			message: isDupAuthorized ? `该密钥已存在，服务名称为"${dup.name}"` : '存在冲突的账户记录',
+		};
+	}
+	const updatedType = validated.type || current.type || 'TOTP';
+	const hotpParamsChanged =
+		String(updatedType).toUpperCase() === 'HOTP' &&
+		(String(current.type || '').toUpperCase() !== 'HOTP' ||
+			String(current.secret || '')
+				.replace(/\s+/g, '')
+				.toUpperCase() !== normalizedSecret ||
+			Number(current.digits || 6) !== Number(validated.digits || 6) ||
+			String(current.algorithm || 'SHA1').toUpperCase() !== String(validated.algorithm || 'SHA1').toUpperCase());
+	const updated = {
+		...current,
+		name: normalizedName,
+		account: normalizedAccount,
+		secret: normalizedSecret,
+		type: updatedType,
+		digits: validated.digits || (validated.type === 'STEAM' ? 5 : 6),
+		period: validated.period || 30,
+		algorithm: validated.algorithm || 'SHA1',
+		counter: validated.counter ?? 0,
+		...(hotpParamsChanged ? { hotpCounterNamespace: crypto.randomUUID() } : {}),
+		updatedAt: new Date(now).toISOString(),
+	};
+	const nextSecrets = secrets.slice();
+	nextSecrets[idx] = updated;
+	await saveSecretsToKV(env, nextSecrets, 'agent-secret-updated');
+	try {
+		await pruneTokenWhitelistsForSecrets(env);
+	} catch {
+		// Best effort; read-path fingerprint check enforces fail-closed
+	}
+	await touchTokenUsageIfNeeded(storage, auth.token.id, now);
+	return {
+		ok: true,
+		status: 200,
+		data: {
+			ok: true,
+			success: true,
+			account: toPublicAccountMetadata(updated, { allowHotpAdvance: auth.token.allowHotpAdvance }),
+		},
+	};
+}
+
+export async function agentDeleteAccountInStore(storage, env, { clientIp, bearerToken, accountId }) {
+	const now = Date.now();
+	const auth = await authenticateAgentToken(storage, env, { clientIp, bearerToken, rateCost: 1, chargeRate: true, now });
+	if (!auth.ok) {
+		return auth;
+	}
+	if (!readTokenCapabilities(auth.token).allowAccountWrite) {
+		return { ok: false, status: 403, code: 'ACCOUNT_WRITE_FORBIDDEN', message: '当前 Agent Token 未授予账户管理权限' };
+	}
+	const targetId = normalizeId(accountId);
+	if (!targetId) {
+		return { ok: false, status: 400, code: 'INVALID_ID', message: '无效的账户 ID' };
+	}
+	const { authorized } = await getAuthorizedSecrets(auth.token, env);
+	if (!authorized.some((item) => normalizeId(item.id) === targetId)) {
+		return { ok: false, status: 404, code: 'ACCOUNT_NOT_FOUND', message: '未找到匹配的授权账户' };
+	}
+	const secrets = await getAllSecrets(env);
+	const idx = secrets.findIndex((item) => normalizeId(item.id) === targetId);
+	if (idx === -1) {
+		return { ok: false, status: 404, code: 'ACCOUNT_NOT_FOUND', message: '未找到匹配的授权账户' };
+	}
+	const removed = secrets[idx];
+	const nextSecrets = secrets.filter((_, i) => i !== idx);
+	await saveSecretsToKV(env, nextSecrets, 'agent-secret-deleted');
+	if (String(removed.type || '').toUpperCase() === 'HOTP') {
+		try {
+			await deleteHOTPCounterState(env, removed);
+		} catch {
+			// Counter cleanup is also handled by scheduled job
+		}
+	}
+	try {
+		await pruneTokenWhitelistsForSecrets(env);
+	} catch {
+		// Best effort
+	}
+	await touchTokenUsageIfNeeded(storage, auth.token.id, now);
+	return {
+		ok: true,
+		status: 200,
+		data: {
+			ok: true,
+			success: true,
+			deletedId: targetId,
+		},
+	};
+}
+
+export async function agentGetAccountSecretInStore(storage, env, { clientIp, bearerToken, accountId }) {
+	const now = Date.now();
+	const auth = await authenticateAgentToken(storage, env, { clientIp, bearerToken, rateCost: 1, chargeRate: true, now });
+	if (!auth.ok) {
+		return auth;
+	}
+	if (!readTokenCapabilities(auth.token).allowSecretRead) {
+		return { ok: false, status: 403, code: 'SECRET_READ_FORBIDDEN', message: '当前 Agent Token 未授予读取原始密钥与导出权限' };
+	}
+	const targetId = normalizeId(accountId);
+	if (!targetId) {
+		return { ok: false, status: 400, code: 'INVALID_ID', message: '无效的账户 ID' };
+	}
+	const { authorized } = await getAuthorizedSecrets(auth.token, env);
+	const secret = authorized.find((item) => normalizeId(item.id) === targetId);
+	if (!secret) {
+		return { ok: false, status: 404, code: 'ACCOUNT_NOT_FOUND', message: '未找到匹配的授权账户' };
+	}
+	await touchTokenUsageIfNeeded(storage, auth.token.id, now);
+	return {
+		ok: true,
+		status: 200,
+		data: {
+			ok: true,
+			account: toPublicAccountMetadata(secret, { allowHotpAdvance: auth.token.allowHotpAdvance }),
+			secret: String(secret.secret || '')
+				.replace(/\s+/g, '')
+				.toUpperCase(),
+			otpauthUri: buildOtpAuthUri(secret),
+		},
+	};
+}
+
+export async function agentExportAccountsInStore(
+	storage,
+	env,
+	{ clientIp, bearerToken, format = 'json', filter = {}, language = 'zh-CN' },
+) {
+	const now = Date.now();
+	const auth = await authenticateAgentToken(storage, env, { clientIp, bearerToken, rateCost: 2, chargeRate: true, now });
+	if (!auth.ok) {
+		return auth;
+	}
+	if (!readTokenCapabilities(auth.token).allowSecretRead) {
+		return { ok: false, status: 403, code: 'SECRET_READ_FORBIDDEN', message: '当前 Agent Token 未授予读取原始密钥与导出权限' };
+	}
+	const normalizedFormat = String(format || 'json').toLowerCase();
+	if (!['json', 'txt', 'csv', 'html'].includes(normalizedFormat)) {
+		return { ok: false, status: 400, code: 'INVALID_FORMAT', message: '导出格式仅支持 json、txt、csv 或 html' };
+	}
+	const { authorized } = await getAuthorizedSecrets(auth.token, env);
+	const matched = Object.keys(filter || {}).length > 0 ? matchAccounts(authorized, filter) : authorized;
+	const normalized = normalizeBackupSecrets(matched, new Date(now).toISOString(), { strict: false });
+	const exported = await buildDownloadContent(normalized, normalizedFormat, { language });
+	await touchTokenUsageIfNeeded(storage, auth.token.id, now);
+	return {
+		ok: true,
+		status: 200,
+		data: {
+			ok: true,
+			format: normalizedFormat,
+			count: normalized.length,
+			filename: exported.filename,
+			contentType: exported.contentType,
+			content: exported.content,
+		},
+	};
+}
+
+export async function agentBatchAddAccountsInStore(storage, env, { clientIp, bearerToken, payload }, ctx = null) {
+	const now = Date.now();
+	const auth = await authenticateAgentToken(storage, env, { clientIp, bearerToken, rateCost: 2, chargeRate: true, now });
+	if (!auth.ok) {
+		return auth;
+	}
+	if (!readTokenCapabilities(auth.token).allowAccountImportBackup) {
+		return { ok: false, status: 403, code: 'IMPORT_BACKUP_FORBIDDEN', message: '当前 Agent Token 未授予批量导入与备份权限' };
+	}
+	if (auth.token.allowedAccounts !== null) {
+		return { ok: false, status: 403, code: 'GLOBAL_SCOPE_REQUIRED', message: '批量导入与备份仅限全部账户范围的 Token 调用' };
+	}
+	const req = new Request('https://agent.internal/api/secrets/batch', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': clientIp },
+		body: JSON.stringify(payload || {}),
+	});
+	const resp = await handleBatchAddSecrets(req, env, ctx);
+	const body = await resp.json().catch(() => ({}));
+	if (resp.ok) {
+		try {
+			await pruneTokenWhitelistsForSecrets(env);
+		} catch {
+			// Best effort
+		}
+	}
+	await touchTokenUsageIfNeeded(storage, auth.token.id, now);
+	return { ok: resp.ok, status: resp.status, data: { ok: resp.ok, ...body } };
+}
+
+export async function agentListBackupsInStore(storage, env, { clientIp, bearerToken, queryString = '' }) {
+	const now = Date.now();
+	const auth = await authenticateAgentToken(storage, env, { clientIp, bearerToken, rateCost: 1, chargeRate: true, now });
+	if (!auth.ok) {
+		return auth;
+	}
+	if (!readTokenCapabilities(auth.token).allowAccountImportBackup) {
+		return { ok: false, status: 403, code: 'IMPORT_BACKUP_FORBIDDEN', message: '当前 Agent Token 未授予批量导入与备份权限' };
+	}
+	if (auth.token.allowedAccounts !== null) {
+		return { ok: false, status: 403, code: 'GLOBAL_SCOPE_REQUIRED', message: '批量导入与备份仅限全部账户范围的 Token 调用' };
+	}
+	const req = new Request(`https://agent.internal/api/backup${queryString ? `?${queryString}` : ''}`, {
+		method: 'GET',
+		headers: { 'CF-Connecting-IP': clientIp },
+	});
+	const resp = await handleGetBackups(req, env);
+	const body = await resp.json().catch(() => ({}));
+	await touchTokenUsageIfNeeded(storage, auth.token.id, now);
+	return { ok: resp.ok, status: resp.status, data: { ok: resp.ok, ...body } };
+}
+
+export async function agentTriggerBackupInStore(storage, env, { clientIp, bearerToken }, ctx = null) {
+	const now = Date.now();
+	const auth = await authenticateAgentToken(storage, env, { clientIp, bearerToken, rateCost: 2, chargeRate: true, now });
+	if (!auth.ok) {
+		return auth;
+	}
+	if (!readTokenCapabilities(auth.token).allowAccountImportBackup) {
+		return { ok: false, status: 403, code: 'IMPORT_BACKUP_FORBIDDEN', message: '当前 Agent Token 未授予批量导入与备份权限' };
+	}
+	if (auth.token.allowedAccounts !== null) {
+		return { ok: false, status: 403, code: 'GLOBAL_SCOPE_REQUIRED', message: '批量导入与备份仅限全部账户范围的 Token 调用' };
+	}
+	const req = new Request('https://agent.internal/api/backup', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': clientIp },
+		body: '{}',
+	});
+	const resp = await handleBackupSecrets(req, env, ctx);
+	const body = await resp.json().catch(() => ({}));
+	await touchTokenUsageIfNeeded(storage, auth.token.id, now);
+	return { ok: resp.ok, status: resp.status, data: { ok: resp.ok, ...body } };
 }

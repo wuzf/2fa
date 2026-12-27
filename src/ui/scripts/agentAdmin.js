@@ -351,7 +351,12 @@ export function getAgentAdminCode() {
         const usedText = item.lastUsedAt
           ? t('agentTokenLastUsed', { date: formatI18nDate(item.lastUsedAt) })
           : t('agentTokenNeverUsed');
-        meta.textContent = [scopeText, hotpText, expiryText, usedText].join(' · ');
+        const caps = [hotpText];
+        if (item.allowAccountWrite) caps.push(t('agentCapAccountWriteBadge'));
+        if (item.allowAccountImportBackup) caps.push(t('agentCapImportBackupBadge'));
+        if (item.allowSecretRead) caps.push(t('agentCapSecretReadBadge'));
+        if (item.allowTokenManage) caps.push(t('agentCapTokenManageBadge'));
+        meta.textContent = [scopeText, ...caps, expiryText, usedText].join(' · ');
 
         const actions = createAgentElement('div', { className: 'agent-token-actions' });
         const editBtn = createAgentElement('button', {
@@ -405,6 +410,11 @@ export function getAgentAdminCode() {
       populateAgentAccountChecklist('agentTokenAccountList', item.allowedAccountIds || []);
       setAgentTokenExpiryKeepOption(true);
       if (hotpInput) hotpInput.checked = Boolean(item.allowHotpAdvance);
+      const setChecked = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
+      setChecked('agentTokenAllowAccountWrite', item.allowAccountWrite);
+      setChecked('agentTokenAllowImportBackup', item.allowAccountImportBackup);
+      setChecked('agentTokenAllowSecretRead', item.allowSecretRead);
+      setChecked('agentTokenAllowTokenManage', item.allowTokenManage);
       if (submitBtn) submitBtn.textContent = t('agentUpdateTokenBtn');
       if (cancelBtn) cancelBtn.hidden = false;
       nameInput?.focus();
@@ -425,6 +435,10 @@ export function getAgentAdminCode() {
       populateAgentAccountChecklist('agentTokenAccountList', []);
       setAgentTokenExpiryKeepOption(false);
       if (hotpInput) hotpInput.checked = false;
+      ['agentTokenAllowAccountWrite', 'agentTokenAllowImportBackup', 'agentTokenAllowSecretRead', 'agentTokenAllowTokenManage'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.checked = false;
+      });
       if (submitBtn) submitBtn.textContent = t('agentCreateTokenBtn');
       if (cancelBtn) cancelBtn.hidden = true;
     }
@@ -466,11 +480,23 @@ export function getAgentAdminCode() {
       const scopeMode = document.getElementById('agentTokenScopeMode')?.value || 'all';
       const allowedAccounts = scopeMode === 'whitelist' ? collectSelectedAccountIds('agentTokenAccountList') : null;
       const allowHotpAdvance = Boolean(document.getElementById('agentTokenAllowHotp')?.checked);
+      const allowAccountWrite = Boolean(document.getElementById('agentTokenAllowAccountWrite')?.checked);
+      const allowAccountImportBackup = Boolean(document.getElementById('agentTokenAllowImportBackup')?.checked);
+      const allowSecretRead = Boolean(document.getElementById('agentTokenAllowSecretRead')?.checked);
+      const allowTokenManage = Boolean(document.getElementById('agentTokenAllowTokenManage')?.checked);
       const expiryValue = document.getElementById('agentTokenExpiry')?.value || 'never';
       const isEdit = Boolean(agentAdminState.editingId);
       const url = isEdit ? '/api/agent/tokens/' + encodeURIComponent(agentAdminState.editingId) : '/api/agent/tokens';
       const method = isEdit ? 'PUT' : 'POST';
-      const payload = { name, allowedAccounts, allowHotpAdvance };
+      const payload = {
+        name,
+        allowedAccounts,
+        allowHotpAdvance,
+        allowAccountWrite,
+        allowAccountImportBackup,
+        allowSecretRead,
+        allowTokenManage
+      };
       if (!(isEdit && expiryValue === 'keep')) {
         payload.expiresAt = parseExpirySelection(expiryValue);
       }
@@ -571,6 +597,10 @@ export function getAgentAdminCode() {
       const scopeMode = document.getElementById('agentPairingScopeMode')?.value || 'all';
       const allowedAccounts = scopeMode === 'whitelist' ? collectSelectedAccountIds('agentPairingAccountList') : null;
       const allowHotpAdvance = Boolean(document.getElementById('agentPairingAllowHotp')?.checked);
+      const allowAccountWrite = Boolean(document.getElementById('agentPairingAllowAccountWrite')?.checked);
+      const allowAccountImportBackup = Boolean(document.getElementById('agentPairingAllowImportBackup')?.checked);
+      const allowSecretRead = Boolean(document.getElementById('agentPairingAllowSecretRead')?.checked);
+      const allowTokenManage = Boolean(document.getElementById('agentPairingAllowTokenManage')?.checked);
       const tokenExpiresAt = parseExpirySelection(document.getElementById('agentPairingExpiry')?.value || 'never');
       const rawOrigins = String(document.getElementById('agentPairingOrigins')?.value || '').trim();
       const autofillOrigins = rawOrigins
@@ -583,7 +613,17 @@ export function getAgentAdminCode() {
             'Content-Type': 'application/json',
             'X-Requested-With': 'XMLHttpRequest'
           },
-          body: JSON.stringify({ name, allowedAccounts, allowHotpAdvance, tokenExpiresAt, autofillOrigins })
+          body: JSON.stringify({
+            name,
+            allowedAccounts,
+            allowHotpAdvance,
+            allowAccountWrite,
+            allowAccountImportBackup,
+            allowSecretRead,
+            allowTokenManage,
+            tokenExpiresAt,
+            autofillOrigins
+          })
         });
         const data = await response.json().catch(() => ({}));
         if (response.status === 401 || response.status === 403) {
@@ -671,11 +711,19 @@ export function getAgentAdminCode() {
         createExpirySelect('agentTokenExpiry')
       );
 
-      const hotpField = createAgentElement('label', { className: 'settings-checkbox-field', attrs: { for: 'agentTokenAllowHotp' } });
-      hotpField.append(
-        createAgentElement('input', { id: 'agentTokenAllowHotp', type: 'checkbox' }),
-        createAgentElement('span', { text: t('agentAllowHotpLabel') })
-      );
+      const makeCheckboxRow = (id, labelKey) => {
+        const field = createAgentElement('label', { className: 'settings-checkbox-field', attrs: { for: id } });
+        field.append(
+          createAgentElement('input', { id, type: 'checkbox' }),
+          createAgentElement('span', { text: t(labelKey) })
+        );
+        return field;
+      };
+      const hotpField = makeCheckboxRow('agentTokenAllowHotp', 'agentAllowHotpLabel');
+      const accountWriteField = makeCheckboxRow('agentTokenAllowAccountWrite', 'agentAllowAccountWriteLabel');
+      const importBackupField = makeCheckboxRow('agentTokenAllowImportBackup', 'agentAllowImportBackupLabel');
+      const secretReadField = makeCheckboxRow('agentTokenAllowSecretRead', 'agentAllowSecretReadLabel');
+      const tokenManageField = makeCheckboxRow('agentTokenAllowTokenManage', 'agentAllowTokenManageLabel');
 
       const btnRow = createAgentElement('div', { className: 'agent-form-actions' });
       const submitBtn = createAgentElement('button', {
@@ -695,7 +743,18 @@ export function getAgentAdminCode() {
       cancelBtn.onclick = () => cancelEditingAgentToken();
       btnRow.append(submitBtn, cancelBtn);
 
-      form.append(nameField, scopeField, whitelistBox, expiryField, hotpField, btnRow);
+      form.append(
+        nameField,
+        scopeField,
+        whitelistBox,
+        expiryField,
+        hotpField,
+        accountWriteField,
+        importBackupField,
+        secretReadField,
+        tokenManageField,
+        btnRow
+      );
       createSection.append(form);
 
       const tokenRevealBox = createAgentElement('div', { id: 'agentTokenRevealBox', className: 'agent-reveal-box' });
@@ -751,11 +810,11 @@ export function getAgentAdminCode() {
         createAgentElement('p', { className: 'settings-desc', text: t('agentPairingOriginsHelp') })
       );
 
-      const pairingHotpField = createAgentElement('label', { className: 'settings-checkbox-field', attrs: { for: 'agentPairingAllowHotp' } });
-      pairingHotpField.append(
-        createAgentElement('input', { id: 'agentPairingAllowHotp', type: 'checkbox' }),
-        createAgentElement('span', { text: t('agentAllowHotpLabel') })
-      );
+      const pairingHotpField = makeCheckboxRow('agentPairingAllowHotp', 'agentAllowHotpLabel');
+      const pairingAccountWriteField = makeCheckboxRow('agentPairingAllowAccountWrite', 'agentAllowAccountWriteLabel');
+      const pairingImportBackupField = makeCheckboxRow('agentPairingAllowImportBackup', 'agentAllowImportBackupLabel');
+      const pairingSecretReadField = makeCheckboxRow('agentPairingAllowSecretRead', 'agentAllowSecretReadLabel');
+      const pairingTokenManageField = makeCheckboxRow('agentPairingAllowTokenManage', 'agentAllowTokenManageLabel');
 
       const pairingBtn = createAgentElement('button', {
         type: 'button',
@@ -764,7 +823,19 @@ export function getAgentAdminCode() {
       });
       pairingBtn.onclick = () => void generateAgentPairing();
 
-      pairingForm.append(pairingNameField, pairingScopeField, pairingWhitelistBox, pairingExpiryField, pairingOriginsField, pairingHotpField, pairingBtn);
+      pairingForm.append(
+        pairingNameField,
+        pairingScopeField,
+        pairingWhitelistBox,
+        pairingExpiryField,
+        pairingOriginsField,
+        pairingHotpField,
+        pairingAccountWriteField,
+        pairingImportBackupField,
+        pairingSecretReadField,
+        pairingTokenManageField,
+        pairingBtn
+      );
       pairingSection.append(pairingForm);
 
       const pairingRevealBox = createAgentElement('div', { id: 'agentPairingRevealBox', className: 'agent-reveal-box' });

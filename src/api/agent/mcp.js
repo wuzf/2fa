@@ -49,7 +49,13 @@ function jsonRpcResult(id, result) {
 	};
 }
 
-function buildToolDefinitions(allowHotpAdvance) {
+function buildToolDefinitions(capabilities) {
+	const caps =
+		typeof capabilities === 'boolean'
+			? { allowHotpAdvance: capabilities }
+			: capabilities && typeof capabilities === 'object'
+				? capabilities
+				: {};
 	const tools = [
 		{
 			name: 'list_accounts',
@@ -128,7 +134,7 @@ function buildToolDefinitions(allowHotpAdvance) {
 		},
 	];
 
-	if (allowHotpAdvance) {
+	if (caps.allowHotpAdvance) {
 		tools.push({
 			name: 'advance_hotp',
 			description:
@@ -157,6 +163,213 @@ function buildToolDefinitions(allowHotpAdvance) {
 				additionalProperties: false,
 			},
 		});
+	}
+
+	if (caps.allowAccountWrite) {
+		tools.push(
+			{
+				name: 'add_account',
+				description: 'Create a new 2FA account (requires allowAccountWrite permission).',
+				annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+				inputSchema: {
+					type: 'object',
+					required: ['name', 'secret'],
+					properties: {
+						name: { type: 'string' },
+						account: { type: 'string' },
+						secret: { type: 'string' },
+						type: { type: 'string', enum: ['TOTP', 'HOTP', 'STEAM'] },
+						digits: { type: 'integer', enum: [5, 6, 8] },
+						period: { type: 'integer', minimum: 1 },
+						algorithm: { type: 'string', enum: ['SHA1', 'SHA256', 'SHA512'] },
+						counter: { type: 'integer', minimum: 0 },
+					},
+					additionalProperties: false,
+				},
+			},
+			{
+				name: 'update_account',
+				description: 'Update an authorized 2FA account by exact id (requires allowAccountWrite permission).',
+				annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+				inputSchema: {
+					type: 'object',
+					required: ['id'],
+					properties: {
+						id: { type: 'string' },
+						name: { type: 'string' },
+						account: { type: 'string' },
+						secret: { type: 'string' },
+						type: { type: 'string', enum: ['TOTP', 'HOTP', 'STEAM'] },
+						digits: { type: 'integer', enum: [5, 6, 8] },
+						period: { type: 'integer', minimum: 1 },
+						algorithm: { type: 'string', enum: ['SHA1', 'SHA256', 'SHA512'] },
+						counter: { type: 'integer', minimum: 0 },
+					},
+					additionalProperties: false,
+				},
+			},
+			{
+				name: 'delete_account',
+				description: 'Delete an authorized 2FA account by exact id (requires allowAccountWrite permission).',
+				annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+				inputSchema: {
+					type: 'object',
+					required: ['id'],
+					properties: { id: { type: 'string' } },
+					additionalProperties: false,
+				},
+			},
+		);
+	}
+
+	if (caps.allowAccountImportBackup) {
+		tools.push(
+			{
+				name: 'batch_add_accounts',
+				description: 'Batch import multiple 2FA accounts (requires allowAccountImportBackup and all-account scope).',
+				annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+				inputSchema: {
+					type: 'object',
+					required: ['secrets'],
+					properties: {
+						secrets: { type: 'array', items: { type: 'object' } },
+						immediateBackup: { type: 'boolean' },
+					},
+					additionalProperties: false,
+				},
+			},
+			{
+				name: 'list_backups',
+				description: 'List stored backup snapshots (requires allowAccountImportBackup and all-account scope).',
+				annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+				inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+			},
+			{
+				name: 'trigger_backup',
+				description: 'Trigger a manual backup snapshot (requires allowAccountImportBackup and all-account scope).',
+				annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+				inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+			},
+		);
+	}
+
+	if (caps.allowSecretRead) {
+		tools.push(
+			{
+				name: 'get_account_secret',
+				description: 'Read raw Base32 secret and otpauth:// URI for an authorized account (requires allowSecretRead permission).',
+				annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+				inputSchema: {
+					type: 'object',
+					required: ['id'],
+					properties: { id: { type: 'string' } },
+					additionalProperties: false,
+				},
+			},
+			{
+				name: 'export_accounts',
+				description: 'Export authorized accounts in json/txt/csv/html format (requires allowSecretRead permission).',
+				annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+				inputSchema: {
+					type: 'object',
+					properties: {
+						format: { type: 'string', enum: ['json', 'txt', 'csv', 'html'], default: 'json' },
+						service: { type: 'string' },
+						account: { type: 'string' },
+						query: { type: 'string' },
+					},
+					additionalProperties: false,
+				},
+			},
+		);
+	}
+
+	if (caps.allowTokenManage) {
+		tools.push(
+			{
+				name: 'list_tokens',
+				description: 'List Agent Tokens metadata without plaintext values (requires allowTokenManage permission).',
+				annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+				inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+			},
+			{
+				name: 'create_token',
+				description:
+					'Create a new Agent Token with subset permissions not exceeding caller privileges (requires allowTokenManage permission).',
+				annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+				inputSchema: {
+					type: 'object',
+					required: ['name'],
+					properties: {
+						name: { type: 'string' },
+						allowedAccounts: { type: ['array', 'null'], items: { type: 'string' } },
+						expiresAt: { type: ['string', 'null'] },
+						expiresInDays: { type: 'integer', minimum: 1, maximum: 3650 },
+						allowHotpAdvance: { type: 'boolean' },
+						allowAccountWrite: { type: 'boolean' },
+						allowAccountImportBackup: { type: 'boolean' },
+						allowSecretRead: { type: 'boolean' },
+						allowTokenManage: { type: 'boolean' },
+					},
+					additionalProperties: false,
+				},
+			},
+			{
+				name: 'update_token',
+				description: 'Update an existing Agent Token without exceeding caller privileges (requires allowTokenManage permission).',
+				annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+				inputSchema: {
+					type: 'object',
+					required: ['id'],
+					properties: {
+						id: { type: 'string' },
+						name: { type: 'string' },
+						allowedAccounts: { type: ['array', 'null'], items: { type: 'string' } },
+						expiresAt: { type: ['string', 'null'] },
+						expiresInDays: { type: 'integer', minimum: 1, maximum: 3650 },
+						allowHotpAdvance: { type: 'boolean' },
+						allowAccountWrite: { type: 'boolean' },
+						allowAccountImportBackup: { type: 'boolean' },
+						allowSecretRead: { type: 'boolean' },
+						allowTokenManage: { type: 'boolean' },
+					},
+					additionalProperties: false,
+				},
+			},
+			{
+				name: 'revoke_token',
+				description: 'Revoke an Agent Token by exact id (requires allowTokenManage permission).',
+				annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+				inputSchema: {
+					type: 'object',
+					required: ['id'],
+					properties: { id: { type: 'string' } },
+					additionalProperties: false,
+				},
+			},
+			{
+				name: 'create_pairing',
+				description: 'Generate a 120s single-use extension pairing code (requires allowTokenManage permission).',
+				annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+				inputSchema: {
+					type: 'object',
+					required: ['name'],
+					properties: {
+						name: { type: 'string' },
+						allowedAccounts: { type: ['array', 'null'], items: { type: 'string' } },
+						tokenExpiresAt: { type: ['string', 'null'] },
+						tokenExpiresInDays: { type: 'integer', minimum: 1, maximum: 3650 },
+						autofillOrigins: { type: 'array', items: { type: 'string' } },
+						allowHotpAdvance: { type: 'boolean' },
+						allowAccountWrite: { type: 'boolean' },
+						allowAccountImportBackup: { type: 'boolean' },
+						allowSecretRead: { type: 'boolean' },
+						allowTokenManage: { type: 'boolean' },
+					},
+					additionalProperties: false,
+				},
+			},
+		);
 	}
 
 	return tools;
@@ -281,7 +494,7 @@ async function handleSingleRpcItem(item, { request, env, clientIp, bearerToken, 
 	if (method === 'tools/list') {
 		return {
 			response: jsonRpcResult(id, {
-				tools: buildToolDefinitions(capabilities.allowHotpAdvance === true),
+				tools: buildToolDefinitions(capabilities),
 			}),
 		};
 	}
@@ -434,6 +647,271 @@ async function handleSingleRpcItem(item, { request, env, clientIp, bearerToken, 
 				};
 			}
 			return { response: jsonRpcResult(id, makeToolResult(res.data, false)) };
+		}
+
+		const formatOpResponse = (res) => {
+			if (!res.ok) {
+				if (res.status === 401 || res.status === 403 || res.status === 429 || res.status === 503) {
+					return {
+						response: jsonRpcError(id, -32001, localizeText(res.message || '请求被拒绝', request), {
+							code: res.code,
+							status: res.status,
+						}),
+					};
+				}
+				return {
+					response: jsonRpcResult(
+						id,
+						makeToolResult(
+							{
+								error: res.code || 'OPERATION_FAILED',
+								message: localizeText(res.message || res.data?.message || '操作失败', request),
+								details: res.details || res.data || null,
+							},
+							true,
+						),
+					),
+				};
+			}
+			return { response: jsonRpcResult(id, makeToolResult(res.data, false)) };
+		};
+
+		if (toolName === 'add_account') {
+			if (!capabilities.allowAccountWrite) {
+				return { response: jsonRpcError(id, -32601, localizeText('当前 Agent Token 未授予账户管理权限', request)) };
+			}
+			const unknownErr = rejectUnknownToolKeys(
+				args,
+				new Set(['name', 'account', 'secret', 'type', 'digits', 'period', 'algorithm', 'counter']),
+			);
+			if (unknownErr) {
+				return { response: jsonRpcError(id, -32602, localizeText(unknownErr, request)) };
+			}
+			const res = await invokeAgentStoreOperation(env, 'agent.accounts.add', { clientIp, bearerToken, payload: args });
+			return formatOpResponse(res);
+		}
+
+		if (toolName === 'update_account') {
+			if (!capabilities.allowAccountWrite) {
+				return { response: jsonRpcError(id, -32601, localizeText('当前 Agent Token 未授予账户管理权限', request)) };
+			}
+			const unknownErr = rejectUnknownToolKeys(
+				args,
+				new Set(['id', 'name', 'account', 'secret', 'type', 'digits', 'period', 'algorithm', 'counter']),
+			);
+			if (unknownErr) {
+				return { response: jsonRpcError(id, -32602, localizeText(unknownErr, request)) };
+			}
+			if (typeof args.id !== 'string' || !args.id.trim()) {
+				return { response: jsonRpcError(id, -32602, localizeText('无效的账户 ID', request)) };
+			}
+			const { id: accountId, ...payload } = args;
+			const res = await invokeAgentStoreOperation(env, 'agent.accounts.update', { clientIp, bearerToken, accountId, payload });
+			return formatOpResponse(res);
+		}
+
+		if (toolName === 'delete_account') {
+			if (!capabilities.allowAccountWrite) {
+				return { response: jsonRpcError(id, -32601, localizeText('当前 Agent Token 未授予账户管理权限', request)) };
+			}
+			const unknownErr = rejectUnknownToolKeys(args, new Set(['id']));
+			if (unknownErr) {
+				return { response: jsonRpcError(id, -32602, localizeText(unknownErr, request)) };
+			}
+			if (typeof args.id !== 'string' || !args.id.trim()) {
+				return { response: jsonRpcError(id, -32602, localizeText('无效的账户 ID', request)) };
+			}
+			const res = await invokeAgentStoreOperation(env, 'agent.accounts.delete', { clientIp, bearerToken, accountId: args.id });
+			return formatOpResponse(res);
+		}
+
+		if (toolName === 'batch_add_accounts') {
+			if (!capabilities.allowAccountImportBackup) {
+				return { response: jsonRpcError(id, -32601, localizeText('当前 Agent Token 未授予批量导入与备份权限', request)) };
+			}
+			const unknownErr = rejectUnknownToolKeys(args, new Set(['secrets', 'immediateBackup']));
+			if (unknownErr) {
+				return { response: jsonRpcError(id, -32602, localizeText(unknownErr, request)) };
+			}
+			const res = await invokeAgentStoreOperation(env, 'agent.accounts.batch', { clientIp, bearerToken, payload: args });
+			return formatOpResponse(res);
+		}
+
+		if (toolName === 'list_backups') {
+			if (!capabilities.allowAccountImportBackup) {
+				return { response: jsonRpcError(id, -32601, localizeText('当前 Agent Token 未授予批量导入与备份权限', request)) };
+			}
+			const unknownErr = rejectUnknownToolKeys(args, new Set());
+			if (unknownErr) {
+				return { response: jsonRpcError(id, -32602, localizeText(unknownErr, request)) };
+			}
+			const res = await invokeAgentStoreOperation(env, 'agent.backups.list', { clientIp, bearerToken, queryString: '' });
+			return formatOpResponse(res);
+		}
+
+		if (toolName === 'trigger_backup') {
+			if (!capabilities.allowAccountImportBackup) {
+				return { response: jsonRpcError(id, -32601, localizeText('当前 Agent Token 未授予批量导入与备份权限', request)) };
+			}
+			const unknownErr = rejectUnknownToolKeys(args, new Set());
+			if (unknownErr) {
+				return { response: jsonRpcError(id, -32602, localizeText(unknownErr, request)) };
+			}
+			const res = await invokeAgentStoreOperation(env, 'agent.backups.create', { clientIp, bearerToken });
+			return formatOpResponse(res);
+		}
+
+		if (toolName === 'get_account_secret') {
+			if (!capabilities.allowSecretRead) {
+				return { response: jsonRpcError(id, -32601, localizeText('当前 Agent Token 未授予读取原始密钥与导出权限', request)) };
+			}
+			const unknownErr = rejectUnknownToolKeys(args, new Set(['id']));
+			if (unknownErr) {
+				return { response: jsonRpcError(id, -32602, localizeText(unknownErr, request)) };
+			}
+			if (typeof args.id !== 'string' || !args.id.trim()) {
+				return { response: jsonRpcError(id, -32602, localizeText('无效的账户 ID', request)) };
+			}
+			const res = await invokeAgentStoreOperation(env, 'agent.accounts.secret', { clientIp, bearerToken, accountId: args.id });
+			return formatOpResponse(res);
+		}
+
+		if (toolName === 'export_accounts') {
+			if (!capabilities.allowSecretRead) {
+				return { response: jsonRpcError(id, -32601, localizeText('当前 Agent Token 未授予读取原始密钥与导出权限', request)) };
+			}
+			const unknownErr = rejectUnknownToolKeys(args, new Set(['format', 'service', 'account', 'query']));
+			if (unknownErr) {
+				return { response: jsonRpcError(id, -32602, localizeText(unknownErr, request)) };
+			}
+			const { format = 'json', ...filter } = args;
+			const res = await invokeAgentStoreOperation(env, 'agent.accounts.export', {
+				clientIp,
+				bearerToken,
+				format,
+				filter,
+				language: request.headers.get('X-Language') || 'zh-CN',
+			});
+			return formatOpResponse(res);
+		}
+
+		if (toolName === 'list_tokens') {
+			if (!capabilities.allowTokenManage) {
+				return { response: jsonRpcError(id, -32601, localizeText('当前 Agent Token 未授予 Token 管理权限', request)) };
+			}
+			const unknownErr = rejectUnknownToolKeys(args, new Set());
+			if (unknownErr) {
+				return { response: jsonRpcError(id, -32602, localizeText(unknownErr, request)) };
+			}
+			const res = await invokeAgentStoreOperation(env, 'agent.tokens.list', { clientIp, bearerToken });
+			return formatOpResponse(res);
+		}
+
+		if (toolName === 'create_token') {
+			if (!capabilities.allowTokenManage) {
+				return { response: jsonRpcError(id, -32601, localizeText('当前 Agent Token 未授予 Token 管理权限', request)) };
+			}
+			const unknownErr = rejectUnknownToolKeys(
+				args,
+				new Set([
+					'name',
+					'allowedAccounts',
+					'expiresAt',
+					'expiresInDays',
+					'allowHotpAdvance',
+					'allowAccountWrite',
+					'allowAccountImportBackup',
+					'allowSecretRead',
+					'allowTokenManage',
+				]),
+			);
+			if (unknownErr) {
+				return { response: jsonRpcError(id, -32602, localizeText(unknownErr, request)) };
+			}
+			const res = await invokeAgentStoreOperation(env, 'agent.tokens.create', { clientIp, bearerToken, payload: args });
+			return formatOpResponse(res);
+		}
+
+		if (toolName === 'update_token') {
+			if (!capabilities.allowTokenManage) {
+				return { response: jsonRpcError(id, -32601, localizeText('当前 Agent Token 未授予 Token 管理权限', request)) };
+			}
+			const unknownErr = rejectUnknownToolKeys(
+				args,
+				new Set([
+					'id',
+					'name',
+					'allowedAccounts',
+					'expiresAt',
+					'expiresInDays',
+					'allowHotpAdvance',
+					'allowAccountWrite',
+					'allowAccountImportBackup',
+					'allowSecretRead',
+					'allowTokenManage',
+				]),
+			);
+			if (unknownErr) {
+				return { response: jsonRpcError(id, -32602, localizeText(unknownErr, request)) };
+			}
+			if (typeof args.id !== 'string' || !args.id.trim()) {
+				return { response: jsonRpcError(id, -32602, localizeText('无效的 Token ID', request)) };
+			}
+			const { id: tokenId, ...payload } = args;
+			const res = await invokeAgentStoreOperation(env, 'agent.tokens.update', { clientIp, bearerToken, tokenId, payload });
+			return formatOpResponse(res);
+		}
+
+		if (toolName === 'revoke_token') {
+			if (!capabilities.allowTokenManage) {
+				return { response: jsonRpcError(id, -32601, localizeText('当前 Agent Token 未授予 Token 管理权限', request)) };
+			}
+			const unknownErr = rejectUnknownToolKeys(args, new Set(['id']));
+			if (unknownErr) {
+				return { response: jsonRpcError(id, -32602, localizeText(unknownErr, request)) };
+			}
+			if (typeof args.id !== 'string' || !args.id.trim()) {
+				return { response: jsonRpcError(id, -32602, localizeText('无效的 Token ID', request)) };
+			}
+			const res = await invokeAgentStoreOperation(env, 'agent.tokens.delete', {
+				clientIp,
+				bearerToken,
+				tokenId: args.id,
+				revokeAll: false,
+			});
+			return formatOpResponse(res);
+		}
+
+		if (toolName === 'create_pairing') {
+			if (!capabilities.allowTokenManage) {
+				return { response: jsonRpcError(id, -32601, localizeText('当前 Agent Token 未授予 Token 管理权限', request)) };
+			}
+			const unknownErr = rejectUnknownToolKeys(
+				args,
+				new Set([
+					'name',
+					'allowedAccounts',
+					'tokenExpiresAt',
+					'tokenExpiresInDays',
+					'autofillOrigins',
+					'allowHotpAdvance',
+					'allowAccountWrite',
+					'allowAccountImportBackup',
+					'allowSecretRead',
+					'allowTokenManage',
+				]),
+			);
+			if (unknownErr) {
+				return { response: jsonRpcError(id, -32602, localizeText(unknownErr, request)) };
+			}
+			const instanceOrigin = new URL(request.url).origin;
+			const res = await invokeAgentStoreOperation(env, 'agent.pairings.create', {
+				clientIp,
+				bearerToken,
+				instanceOrigin,
+				payload: args,
+			});
+			return formatOpResponse(res);
 		}
 
 		return { response: jsonRpcError(id, -32601, localizeText(`未知的 MCP 工具: ${toolName}`, request)) };

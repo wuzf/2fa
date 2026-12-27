@@ -37,7 +37,12 @@ import { handleGetTime } from '../api/time.js';
 import {
 	handleAdminAgentTokens,
 	handleAdminCreatePairing,
+	handleAgentAccountItem,
 	handleAgentAccounts,
+	handleAgentAccountSecret,
+	handleAgentBackups,
+	handleAgentBatchAdd,
+	handleAgentExport,
 	handleAgentHotpAdvance,
 	handleAgentOtp,
 	handleAgentPairingExchange,
@@ -409,6 +414,29 @@ async function handleApiRequest(pathname, method, request, env, ctx) {
 	}
 	if (pathname === '/api/agent/accounts') {
 		return handleAgentAccounts(request, env);
+	}
+	if (pathname === '/api/agent/accounts/batch') {
+		return handleAgentBatchAdd(request, env);
+	}
+	if (pathname.startsWith('/api/agent/accounts/')) {
+		const rest = pathname.substring('/api/agent/accounts/'.length);
+		if (rest.endsWith('/secret')) {
+			const idPart = rest.substring(0, rest.length - '/secret'.length);
+			if (!idPart || idPart.includes('/')) {
+				return createErrorResponse('API未找到', '请求的API端点不存在', 404, request);
+			}
+			return handleAgentAccountSecret(request, env, idPart);
+		}
+		if (!rest || rest.includes('/')) {
+			return createErrorResponse('API未找到', '请求的API端点不存在', 404, request);
+		}
+		return handleAgentAccountItem(request, env, rest);
+	}
+	if (pathname === '/api/agent/backups') {
+		return handleAgentBackups(request, env);
+	}
+	if (pathname === '/api/agent/export') {
+		return handleAgentExport(request, env);
 	}
 	if (pathname === '/api/agent/otp') {
 		return handleAgentOtp(request, env);

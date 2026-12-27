@@ -2027,5 +2027,13 @@
 	"Malformed JSON request body": "Cuerpo de solicitud JSON mal formado",
 	"A password change is in progress. Please try again shortly.": "Hay un cambio de contraseña en curso. Inténtalo de nuevo en breve.",
 	"The HOTP counter state changed externally; refresh and retry with a new idempotency key": "El estado del contador HOTP cambió externamente; actualiza y vuelve a intentarlo con una nueva clave de idempotencia",
-	"Keep current expiration": "Mantener vencimiento actual"
+	"Keep current expiration": "Mantener vencimiento actual",
+	"Allow managing 2FA accounts: add / update / delete (off by default)": "Permitir administrar cuentas 2FA: agregar / editar / eliminar (desactivado por defecto)",
+	"Allow batch import and triggering backups (off by default, all-account scope only)": "Permitir importación por lotes y copias de seguridad (desactivado por defecto, solo alcance global)",
+	"Allow reading raw Base32 secrets, otpauth:// URIs & exports (high risk, off by default)": "Permitir leer claves Base32 sin procesar, URIs otpauth:// y exportar (alto riesgo, desactivado)",
+	"Allow managing Agent Tokens & pairings (high risk, off by default)": "Permitir administrar tokens de agente y emparejamientos (alto riesgo, desactivado por defecto)",
+	"Account R/W": "Cuentas L/E",
+	"Import/Backup": "Importar/Backup",
+	"Raw Secret/Export": "Clave/Exportar",
+	"Token Admin": "Admin Tokens"
 }

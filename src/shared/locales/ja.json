@@ -2027,5 +2027,13 @@
 	"Malformed JSON request body": "JSON リクエスト本文の形式が不正です",
 	"A password change is in progress. Please try again shortly.": "パスワード変更が進行中です。しばらくしてから再試行してください。",
 	"The HOTP counter state changed externally; refresh and retry with a new idempotency key": "HOTP カウンターの状態が外部で変更されました。最新の状態を取得し、新しい冪等キーで再試行してください",
-	"Keep current expiration": "現在の有効期限を維持"
+	"Keep current expiration": "現在の有効期限を維持",
+	"Allow managing 2FA accounts: add / update / delete (off by default)": "2FAアカウント管理を許可：追加 / 編集 / 削除（デフォルト無効）",
+	"Allow batch import and triggering backups (off by default, all-account scope only)": "一括インポートとバックアップ実行を許可（デフォルト無効、全アカウント範囲のみ）",
+	"Allow reading raw Base32 secrets, otpauth:// URIs & exports (high risk, off by default)": "生のBase32シークレット、otpauth:// URI取得とエクスポートを許可（高リスク、デフォルト無効）",
+	"Allow managing Agent Tokens & pairings (high risk, off by default)": "Agent Tokenとペアリング管理を許可（高リスク、デフォルト無効）",
+	"Account R/W": "アカウント管理",
+	"Import/Backup": "取込/バックアップ",
+	"Raw Secret/Export": "生キー/出力",
+	"Token Admin": "Token管理"
 }

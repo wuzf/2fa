@@ -2027,5 +2027,13 @@
 	"Malformed JSON request body": "เนื้อหาคำขอ JSON ไม่ถูกต้องตามรูปแบบ",
 	"A password change is in progress. Please try again shortly.": "กำลังดำเนินการเปลี่ยนรหัสผ่าน โปรดลองอีกครั้งในอีกสักครู่",
 	"The HOTP counter state changed externally; refresh and retry with a new idempotency key": "สถานะตัวนับ HOTP ถูกเปลี่ยนแปลงจากภายนอก โปรดรีเฟรชแล้วลองใหม่ด้วยคีย์ idempotency ใหม่",
-	"Keep current expiration": "คงวันหมดอายุเดิมไว้"
+	"Keep current expiration": "คงวันหมดอายุเดิมไว้",
+	"Allow managing 2FA accounts: add / update / delete (off by default)": "อนุญาตให้จัดการบัญชี 2FA: เพิ่ม / แก้ไข / ลบ (ปิดเป็นค่าเริ่มต้น)",
+	"Allow batch import and triggering backups (off by default, all-account scope only)": "อนุญาตให้นำเข้าแบบกลุ่มและสำรองข้อมูล (ปิดเป็นค่าเริ่มต้น เฉพาะสิทธิ์ทุกบัญชี)",
+	"Allow reading raw Base32 secrets, otpauth:// URIs & exports (high risk, off by default)": "อนุญาตให้อ่านคีย์ Base32 ดิบ, otpauth:// URI และการส่งออก (เสี่ยงสูง ปิดเป็นค่าเริ่มต้น)",
+	"Allow managing Agent Tokens & pairings (high risk, off by default)": "อนุญาตให้จัดการ Agent Token และการจับคู่ (เสี่ยงสูง ปิดเป็นค่าเริ่มต้น)",
+	"Account R/W": "จัดการบัญชี",
+	"Import/Backup": "นำเข้า/สำรอง",
+	"Raw Secret/Export": "คีย์ดิบ/ส่งออก",
+	"Token Admin": "จัดการ Token"
 }

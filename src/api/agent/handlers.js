@@ -6,7 +6,7 @@
 
 import { getClientIdentifier } from '../../utils/rateLimit.js';
 import { createErrorResponse, createJsonResponse } from '../../utils/response.js';
-import { isAdminSameOriginRequest } from '../../utils/auth.js';
+import { isAdminSameOriginRequest, isAgentBearerHeader, verifyAuthWithDetails } from '../../utils/auth.js';
 import { decodeSecretIdSegment } from '../secrets/shared.js';
 import { invokeAgentStoreOperation } from '../../storage/secrets-store.js';
 import {
@@ -240,16 +240,56 @@ export async function executeAgentHotpAdvance(env, { clientIp, bearerToken, payl
 // Admin Endpoints (/api/agent/tokens, /api/agent/tokens/{id}, /api/agent/pairings)
 // =============================================================================
 
-export async function handleAdminAgentTokens(request, env, tokenIdSegment = null) {
-	const method = request.method;
-	const verifiedPasswordDigest = request.authDetails?.verifiedPasswordDigest;
-	if (!verifiedPasswordDigest) {
-		return createErrorResponse('身份验证失败', '缺少有效的管理员会话', 401, request);
+async function resolveTokenManageActor(request, env, requireSameOriginOnMutate = true) {
+	const hasAgentHeader = isAgentBearerHeader(request);
+	const cookieHeader = request.headers.get('Cookie') || '';
+	const hasAuthCookie = /(?:^|;\s*)auth_token=/.test(cookieHeader);
+
+	// Mixed Cookie + Agent Bearer is strictly forbidden on all token management endpoints.
+	if (hasAgentHeader && hasAuthCookie) {
+		return { ok: false, response: createErrorResponse('身份验证失败', '禁止混用管理员 Cookie 与 Agent Bearer 凭证', 401, request) };
 	}
 
-	if (method !== 'GET' && !isAdminSameOriginRequest(request)) {
-		return createErrorResponse('请求被拒绝', '管理操作请求必须来自同源页面并包含 X-Requested-With 头', 403, request);
+	if (hasAgentHeader) {
+		const bearerToken = extractAgentBearerToken(request);
+		if (!bearerToken) {
+			return { ok: false, response: createAgentErrorResponse('AUTH_REQUIRED', '缺少有效的 Agent Bearer Token', 401, request) };
+		}
+		return { ok: true, kind: 'bearer', bearerToken, verifiedPasswordDigest: null };
 	}
+
+	let authDetails = request.authDetails;
+	if (!authDetails) {
+		authDetails = await verifyAuthWithDetails(request, env);
+		if (authDetails?.valid) {
+			request.authDetails = authDetails;
+		}
+	}
+	const verifiedPasswordDigest = authDetails?.verifiedPasswordDigest;
+	if (!verifiedPasswordDigest) {
+		return { ok: false, response: createErrorResponse('身份验证失败', '缺少有效的管理员会话', 401, request) };
+	}
+	if (requireSameOriginOnMutate && !isAdminSameOriginRequest(request)) {
+		return {
+			ok: false,
+			response: createErrorResponse('请求被拒绝', '管理操作请求必须来自同源页面并包含 X-Requested-With 头', 403, request),
+		};
+	}
+	return { ok: true, kind: 'admin', bearerToken: null, verifiedPasswordDigest };
+}
+
+export async function handleAdminAgentTokens(request, env, tokenIdSegment = null) {
+	const method = request.method;
+	const actor = await resolveTokenManageActor(request, env, method !== 'GET');
+	if (!actor.ok) {
+		return actor.response;
+	}
+	const respondError = (res) =>
+		actor.kind === 'bearer' ? agentStoreErrorToResponse(res, request) : adminStoreErrorToResponse(res, request);
+	const respondOk = (data, status) =>
+		actor.kind === 'bearer'
+			? createAgentJsonResponse(data, status, request)
+			: createJsonResponse(data, status, request, { 'Cache-Control': 'no-store' });
 
 	let decodedTokenId = null;
 	if (tokenIdSegment !== null) {
@@ -262,11 +302,15 @@ export async function handleAdminAgentTokens(request, env, tokenIdSegment = null
 	const clientIp = getClientIdentifier(request, 'ip');
 
 	if (method === 'GET' && decodedTokenId === null) {
-		const res = await invokeAgentStoreOperation(env, 'agent.tokens.list', { verifiedPasswordDigest, clientIp });
+		const res = await invokeAgentStoreOperation(env, 'agent.tokens.list', {
+			verifiedPasswordDigest: actor.verifiedPasswordDigest,
+			bearerToken: actor.bearerToken,
+			clientIp,
+		});
 		if (!res.ok) {
-			return adminStoreErrorToResponse(res, request);
+			return respondError(res);
 		}
-		return createJsonResponse(res.data, 200, request, { 'Cache-Control': 'no-store' });
+		return respondOk(res.data, 200);
 	}
 
 	if (method === 'POST' && decodedTokenId === null) {
@@ -275,14 +319,15 @@ export async function handleAdminAgentTokens(request, env, tokenIdSegment = null
 			return createErrorResponse('参数错误', bodyResult.message, bodyResult.status, request);
 		}
 		const res = await invokeAgentStoreOperation(env, 'agent.tokens.create', {
-			verifiedPasswordDigest,
+			verifiedPasswordDigest: actor.verifiedPasswordDigest,
+			bearerToken: actor.bearerToken,
 			clientIp,
 			payload: bodyResult.value,
 		});
 		if (!res.ok) {
-			return adminStoreErrorToResponse(res, request);
+			return respondError(res);
 		}
-		return createJsonResponse(res.data, 201, request, { 'Cache-Control': 'no-store' });
+		return respondOk(res.data, 201);
 	}
 
 	if (method === 'PUT' && decodedTokenId !== null) {
@@ -291,15 +336,16 @@ export async function handleAdminAgentTokens(request, env, tokenIdSegment = null
 			return createErrorResponse('参数错误', bodyResult.message, bodyResult.status, request);
 		}
 		const res = await invokeAgentStoreOperation(env, 'agent.tokens.update', {
-			verifiedPasswordDigest,
+			verifiedPasswordDigest: actor.verifiedPasswordDigest,
+			bearerToken: actor.bearerToken,
 			clientIp,
 			tokenId: decodedTokenId,
 			payload: bodyResult.value,
 		});
 		if (!res.ok) {
-			return adminStoreErrorToResponse(res, request);
+			return respondError(res);
 		}
-		return createJsonResponse(res.data, 200, request, { 'Cache-Control': 'no-store' });
+		return respondOk(res.data, 200);
 	}
 
 	if (method === 'DELETE') {
@@ -310,15 +356,16 @@ export async function handleAdminAgentTokens(request, env, tokenIdSegment = null
 			}
 		}
 		const res = await invokeAgentStoreOperation(env, 'agent.tokens.delete', {
-			verifiedPasswordDigest,
+			verifiedPasswordDigest: actor.verifiedPasswordDigest,
+			bearerToken: actor.bearerToken,
 			clientIp,
 			tokenId: decodedTokenId,
 			revokeAll: decodedTokenId === null,
 		});
 		if (!res.ok) {
-			return adminStoreErrorToResponse(res, request);
+			return respondError(res);
 		}
-		return createJsonResponse(res.data, 200, request, { 'Cache-Control': 'no-store' });
+		return respondOk(res.data, 200);
 	}
 
 	const allow = decodedTokenId === null ? 'GET, POST, DELETE, OPTIONS' : 'PUT, DELETE, OPTIONS';
@@ -335,12 +382,9 @@ export async function handleAdminCreatePairing(request, env) {
 		resp.headers.set('Cache-Control', 'no-store');
 		return resp;
 	}
-	const verifiedPasswordDigest = request.authDetails?.verifiedPasswordDigest;
-	if (!verifiedPasswordDigest) {
-		return createErrorResponse('身份验证失败', '缺少有效的管理员会话', 401, request);
-	}
-	if (!isAdminSameOriginRequest(request)) {
-		return createErrorResponse('请求被拒绝', '该操作必须来自同源页面', 403, request);
+	const actor = await resolveTokenManageActor(request, env, true);
+	if (!actor.ok) {
+		return actor.response;
 	}
 	const bodyResult = await readBoundedJsonBody(request, AGENT_MAX_BODY_BYTES);
 	if (!bodyResult.ok) {
@@ -349,15 +393,18 @@ export async function handleAdminCreatePairing(request, env) {
 	const clientIp = getClientIdentifier(request, 'ip');
 	const instanceOrigin = new URL(request.url).origin;
 	const res = await invokeAgentStoreOperation(env, 'agent.pairings.create', {
-		verifiedPasswordDigest,
+		verifiedPasswordDigest: actor.verifiedPasswordDigest,
+		bearerToken: actor.bearerToken,
 		clientIp,
 		instanceOrigin,
 		payload: bodyResult.value,
 	});
 	if (!res.ok) {
-		return adminStoreErrorToResponse(res, request);
+		return actor.kind === 'bearer' ? agentStoreErrorToResponse(res, request) : adminStoreErrorToResponse(res, request);
 	}
-	return createJsonResponse(res.data, 201, request, { 'Cache-Control': 'no-store' });
+	return actor.kind === 'bearer'
+		? createAgentJsonResponse(res.data, 201, request)
+		: createJsonResponse(res.data, 201, request, { 'Cache-Control': 'no-store' });
 }
 
 // =============================================================================
@@ -389,9 +436,27 @@ export async function handleAgentPairingExchange(request, env) {
 }
 
 export async function handleAgentAccounts(request, env) {
-	if (request.method !== 'GET') {
-		return createAgentErrorResponse('METHOD_NOT_ALLOWED', `不支持的HTTP方法: ${request.method}`, 405, request, null, {
-			Allow: 'GET, OPTIONS',
+	const method = request.method;
+	if (method === 'POST') {
+		const bodyResult = await readBoundedJsonBody(request, AGENT_MAX_BODY_BYTES);
+		if (!bodyResult.ok) {
+			return createAgentErrorResponse(bodyResult.code, bodyResult.message, bodyResult.status, request);
+		}
+		const clientIp = getClientIdentifier(request, 'ip');
+		const bearerToken = extractAgentBearerToken(request);
+		const res = await invokeAgentStoreOperation(env, 'agent.accounts.add', {
+			clientIp,
+			bearerToken,
+			payload: bodyResult.value,
+		});
+		if (!res.ok) {
+			return agentStoreErrorToResponse(res, request);
+		}
+		return createAgentJsonResponse(res.data, res.status || 201, request);
+	}
+	if (method !== 'GET') {
+		return createAgentErrorResponse('METHOD_NOT_ALLOWED', `不支持的HTTP方法: ${method}`, 405, request, null, {
+			Allow: 'GET, POST, OPTIONS',
 		});
 	}
 	const url = new URL(request.url);
@@ -402,6 +467,164 @@ export async function handleAgentAccounts(request, env) {
 	const clientIp = getClientIdentifier(request, 'ip');
 	const bearerToken = extractAgentBearerToken(request);
 	const res = await executeAgentAccountsQuery(env, { clientIp, bearerToken, filter: parsed.filter });
+	if (!res.ok) {
+		return agentStoreErrorToResponse(res, request);
+	}
+	return createAgentJsonResponse(res.data, 200, request);
+}
+
+export async function handleAgentAccountItem(request, env, accountIdSegment) {
+	const accountId = decodeSecretIdSegment(accountIdSegment);
+	if (accountId === null) {
+		return createAgentErrorResponse('INVALID_ID', '路径中的账户 ID 编码无效', 400, request);
+	}
+	const method = request.method;
+	const clientIp = getClientIdentifier(request, 'ip');
+	const bearerToken = extractAgentBearerToken(request);
+
+	if (method === 'PUT') {
+		const bodyResult = await readBoundedJsonBody(request, AGENT_MAX_BODY_BYTES);
+		if (!bodyResult.ok) {
+			return createAgentErrorResponse(bodyResult.code, bodyResult.message, bodyResult.status, request);
+		}
+		const res = await invokeAgentStoreOperation(env, 'agent.accounts.update', {
+			clientIp,
+			bearerToken,
+			accountId,
+			payload: bodyResult.value,
+		});
+		if (!res.ok) {
+			return agentStoreErrorToResponse(res, request);
+		}
+		return createAgentJsonResponse(res.data, res.status || 200, request);
+	}
+
+	if (method === 'DELETE') {
+		const res = await invokeAgentStoreOperation(env, 'agent.accounts.delete', {
+			clientIp,
+			bearerToken,
+			accountId,
+		});
+		if (!res.ok) {
+			return agentStoreErrorToResponse(res, request);
+		}
+		return createAgentJsonResponse(res.data, res.status || 200, request);
+	}
+
+	return createAgentErrorResponse('METHOD_NOT_ALLOWED', `不支持的HTTP方法: ${method}`, 405, request, null, {
+		Allow: 'PUT, DELETE, OPTIONS',
+	});
+}
+
+export async function handleAgentAccountSecret(request, env, accountIdSegment) {
+	if (request.method !== 'GET') {
+		return createAgentErrorResponse('METHOD_NOT_ALLOWED', `不支持的HTTP方法: ${request.method}`, 405, request, null, {
+			Allow: 'GET, OPTIONS',
+		});
+	}
+	const accountId = decodeSecretIdSegment(accountIdSegment);
+	if (accountId === null) {
+		return createAgentErrorResponse('INVALID_ID', '路径中的账户 ID 编码无效', 400, request);
+	}
+	const clientIp = getClientIdentifier(request, 'ip');
+	const bearerToken = extractAgentBearerToken(request);
+	const res = await invokeAgentStoreOperation(env, 'agent.accounts.secret', {
+		clientIp,
+		bearerToken,
+		accountId,
+	});
+	if (!res.ok) {
+		return agentStoreErrorToResponse(res, request);
+	}
+	return createAgentJsonResponse(res.data, 200, request);
+}
+
+export async function handleAgentBatchAdd(request, env) {
+	if (request.method !== 'POST') {
+		return createAgentErrorResponse('METHOD_NOT_ALLOWED', `不支持的HTTP方法: ${request.method}`, 405, request, null, {
+			Allow: 'POST, OPTIONS',
+		});
+	}
+	const bodyResult = await readBoundedJsonBody(request, 2 * 1024 * 1024);
+	if (!bodyResult.ok) {
+		return createAgentErrorResponse(bodyResult.code, bodyResult.message, bodyResult.status, request);
+	}
+	const clientIp = getClientIdentifier(request, 'ip');
+	const bearerToken = extractAgentBearerToken(request);
+	const res = await invokeAgentStoreOperation(env, 'agent.accounts.batch', {
+		clientIp,
+		bearerToken,
+		payload: bodyResult.value,
+	});
+	if (!res.ok) {
+		if (res.data) {
+			return createAgentJsonResponse(res.data, res.status || 400, request);
+		}
+		return agentStoreErrorToResponse(res, request);
+	}
+	return createAgentJsonResponse(res.data, res.status || 200, request);
+}
+
+export async function handleAgentBackups(request, env) {
+	const method = request.method;
+	const clientIp = getClientIdentifier(request, 'ip');
+	const bearerToken = extractAgentBearerToken(request);
+
+	if (method === 'GET') {
+		const url = new URL(request.url);
+		const res = await invokeAgentStoreOperation(env, 'agent.backups.list', {
+			clientIp,
+			bearerToken,
+			queryString: url.searchParams.toString(),
+		});
+		if (!res.ok) {
+			if (res.data) {
+				return createAgentJsonResponse(res.data, res.status || 400, request);
+			}
+			return agentStoreErrorToResponse(res, request);
+		}
+		return createAgentJsonResponse(res.data, res.status || 200, request);
+	}
+
+	if (method === 'POST') {
+		const res = await invokeAgentStoreOperation(env, 'agent.backups.create', {
+			clientIp,
+			bearerToken,
+		});
+		if (!res.ok) {
+			if (res.data) {
+				return createAgentJsonResponse(res.data, res.status || 400, request);
+			}
+			return agentStoreErrorToResponse(res, request);
+		}
+		return createAgentJsonResponse(res.data, res.status || 200, request);
+	}
+
+	return createAgentErrorResponse('METHOD_NOT_ALLOWED', `不支持的HTTP方法: ${method}`, 405, request, null, {
+		Allow: 'GET, POST, OPTIONS',
+	});
+}
+
+export async function handleAgentExport(request, env) {
+	if (request.method !== 'POST') {
+		return createAgentErrorResponse('METHOD_NOT_ALLOWED', `不支持的HTTP方法: ${request.method}`, 405, request, null, {
+			Allow: 'POST, OPTIONS',
+		});
+	}
+	const bodyResult = await readBoundedJsonBody(request, AGENT_MAX_BODY_BYTES);
+	if (!bodyResult.ok) {
+		return createAgentErrorResponse(bodyResult.code, bodyResult.message, bodyResult.status, request);
+	}
+	const body = bodyResult.value || {};
+	const clientIp = getClientIdentifier(request, 'ip');
+	const bearerToken = extractAgentBearerToken(request);
+	const res = await invokeAgentStoreOperation(env, 'agent.accounts.export', {
+		clientIp,
+		bearerToken,
+		format: body.format || 'json',
+		filter: body.filter && typeof body.filter === 'object' ? body.filter : {},
+		language: request.headers.get('X-Language') || 'zh-CN',
+	});
 	if (!res.ok) {
 		return agentStoreErrorToResponse(res, request);
 	}

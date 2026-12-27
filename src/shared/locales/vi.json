@@ -2027,5 +2027,13 @@
 	"Malformed JSON request body": "Nội dung yêu cầu JSON sai định dạng",
 	"A password change is in progress. Please try again shortly.": "Đang tiến hành đổi mật khẩu. Vui lòng thử lại sau ít phút.",
 	"The HOTP counter state changed externally; refresh and retry with a new idempotency key": "Trạng thái bộ đếm HOTP đã thay đổi từ bên ngoài; hãy làm mới và thử lại với khóa idempotency mới",
-	"Keep current expiration": "Giữ nguyên thời hạn hiện tại"
+	"Keep current expiration": "Giữ nguyên thời hạn hiện tại",
+	"Allow managing 2FA accounts: add / update / delete (off by default)": "Cho phép quản lý tài khoản 2FA: thêm / sửa / xóa (mặc định tắt)",
+	"Allow batch import and triggering backups (off by default, all-account scope only)": "Cho phép nhập hàng loạt và sao lưu (mặc định tắt, chỉ phạm vi tất cả tài khoản)",
+	"Allow reading raw Base32 secrets, otpauth:// URIs & exports (high risk, off by default)": "Cho phép đọc khóa Base32 gốc, otpauth:// URI và xuất dữ liệu (rủi ro cao, mặc định tắt)",
+	"Allow managing Agent Tokens & pairings (high risk, off by default)": "Cho phép quản lý Agent Token và ghép nối (rủi ro cao, mặc định tắt)",
+	"Account R/W": "QL tài khoản",
+	"Import/Backup": "Nhập/Sao lưu",
+	"Raw Secret/Export": "Khóa gốc/Xuất",
+	"Token Admin": "QL Token"
 }

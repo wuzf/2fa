@@ -38,6 +38,14 @@ import { THEME_OPERATION_HEADER } from '../api/themes.js';
 import {
 	abortPasswordChangeInStore,
 	advanceAgentHotpInStore,
+	agentAddAccountInStore,
+	agentBatchAddAccountsInStore,
+	agentDeleteAccountInStore,
+	agentExportAccountsInStore,
+	agentGetAccountSecretInStore,
+	agentListBackupsInStore,
+	agentTriggerBackupInStore,
+	agentUpdateAccountInStore,
 	beginPasswordChangeInStore,
 	checkTokenTimeInStore,
 	cleanupExpiredAgentStorage,
@@ -87,6 +95,14 @@ const AGENT_STORE_OPERATIONS = {
 	'agent.otp.phase1': (storage, env, payload) => resolveAgentOtpPhase1InStore(storage, env, payload),
 	'agent.otp.phase2': (storage, env, payload) => resolveAgentOtpPhase2InStore(storage, env, payload),
 	'agent.otp.hotp': (storage, env, payload) => advanceAgentHotpInStore(storage, env, payload),
+	'agent.accounts.add': (storage, env, payload) => agentAddAccountInStore(storage, env, payload),
+	'agent.accounts.update': (storage, env, payload) => agentUpdateAccountInStore(storage, env, payload),
+	'agent.accounts.delete': (storage, env, payload) => agentDeleteAccountInStore(storage, env, payload),
+	'agent.accounts.secret': (storage, env, payload) => agentGetAccountSecretInStore(storage, env, payload),
+	'agent.accounts.export': (storage, env, payload) => agentExportAccountsInStore(storage, env, payload),
+	'agent.accounts.batch': (storage, env, payload, ctx) => agentBatchAddAccountsInStore(storage, env, payload, ctx),
+	'agent.backups.list': (storage, env, payload) => agentListBackupsInStore(storage, env, payload),
+	'agent.backups.create': (storage, env, payload, ctx) => agentTriggerBackupInStore(storage, env, payload, ctx),
 	'agent.lease.release': async (storage, _env, payload) => {
 		await releaseWaitLease(storage, payload?.tokenId, payload?.leaseId);
 		return { ok: true };
@@ -181,7 +197,7 @@ export class SecretsStore {
 			return this.enqueue(async () => {
 				try {
 					const payload = request.method === 'GET' || request.method === 'HEAD' ? {} : await request.json();
-					const result = await agentHandler(this.state.storage, this.env, payload || {});
+					const result = await agentHandler(this.state.storage, this.env, payload || {}, this.storeContext);
 					return Response.json(result);
 				} catch (error) {
 					getLogger(this.env).error('Agent 存储协调操作失败', { operation: name, errorMessage: error.message }, error);

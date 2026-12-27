@@ -2027,5 +2027,13 @@
 	"Malformed JSON request body": "Format isi permintaan JSON tidak valid",
 	"A password change is in progress. Please try again shortly.": "Perubahan kata sandi sedang berlangsung. Coba lagi sebentar lagi.",
 	"The HOTP counter state changed externally; refresh and retry with a new idempotency key": "Status penghitung HOTP berubah dari luar; segarkan lalu coba lagi dengan kunci idempotensi baru",
-	"Keep current expiration": "Pertahankan masa berlaku saat ini"
+	"Keep current expiration": "Pertahankan masa berlaku saat ini",
+	"Allow managing 2FA accounts: add / update / delete (off by default)": "Izinkan pengelolaan akun 2FA: tambah / ubah / hapus (nonaktif secara default)",
+	"Allow batch import and triggering backups (off by default, all-account scope only)": "Izinkan impor massal dan pencadangan (nonaktif secara default, khusus cakupan semua akun)",
+	"Allow reading raw Base32 secrets, otpauth:// URIs & exports (high risk, off by default)": "Izinkan membaca kunci Base32 mentah, URI otpauth:// & ekspor (risiko tinggi, nonaktif)",
+	"Allow managing Agent Tokens & pairings (high risk, off by default)": "Izinkan pengelolaan Token Agent & pairing (risiko tinggi, nonaktif secara default)",
+	"Account R/W": "Akun B/T",
+	"Import/Backup": "Impor/Cadangan",
+	"Raw Secret/Export": "Kunci/Ekspor",
+	"Token Admin": "Admin Token"
 }

@@ -2027,5 +2027,13 @@
 	"Malformed JSON request body": "Hatalı biçimlendirilmiş JSON istek gövdesi",
 	"A password change is in progress. Please try again shortly.": "Parola değişikliği devam ediyor. Lütfen kısa süre sonra tekrar deneyin.",
 	"The HOTP counter state changed externally; refresh and retry with a new idempotency key": "HOTP sayaç durumu dışarıdan değiştirildi; yenileyip yeni bir idempotency anahtarıyla tekrar deneyin",
-	"Keep current expiration": "Mevcut süreyi koru"
+	"Keep current expiration": "Mevcut süreyi koru",
+	"Allow managing 2FA accounts: add / update / delete (off by default)": "2FA hesap yönetimini etkinleştir: ekle / güncelle / sil (varsayılan kapalı)",
+	"Allow batch import and triggering backups (off by default, all-account scope only)": "Toplu içe aktarma ve yedeklemeyi etkinleştir (varsayılan kapalı, yalnızca tüm hesaplar)",
+	"Allow reading raw Base32 secrets, otpauth:// URIs & exports (high risk, off by default)": "Ham Base32 anahtarları, otpauth:// URI okuma ve dışa aktarmaya izin ver (yüksek risk, kapalı)",
+	"Allow managing Agent Tokens & pairings (high risk, off by default)": "Agent Token ve eşleştirmeleri yönetmeye izin ver (yüksek risk, varsayılan kapalı)",
+	"Account R/W": "Hesap O/Y",
+	"Import/Backup": "İçe Aktar/Yedek",
+	"Raw Secret/Export": "Ham Anahtar/Dışa Aktar",
+	"Token Admin": "Token Yönetimi"
 }

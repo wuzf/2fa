@@ -1081,11 +1081,31 @@ export function requiresAuth(pathname) {
 		'/api/gdrive/oauth/callback',
 	];
 
-	// 精确匹配公开或独立 Agent Bearer 鉴权路径（绝不按 /api/agent/ 前缀整段放行）
-	const agentIndependentPaths = ['/api/agent/accounts', '/api/agent/otp', '/api/agent/otp/hotp', '/api/agent/pairings/exchange', '/mcp'];
+	// 精确匹配公开或独立 Agent Bearer 鉴权路径（管理端 Cookie 与 Agent Bearer 混用仍在入口强拒绝）
+	const agentIndependentPaths = [
+		'/api/agent/accounts',
+		'/api/agent/accounts/batch',
+		'/api/agent/backups',
+		'/api/agent/export',
+		'/api/agent/otp',
+		'/api/agent/otp/hotp',
+		'/api/agent/pairings/exchange',
+		'/mcp',
+	];
 
 	// 精确匹配公开路径
 	if (publicPaths.includes(pathname) || agentIndependentPaths.includes(pathname)) {
+		return false;
+	}
+
+	// 支持 /api/agent/accounts/{id} 与 /api/agent/accounts/{id}/secret 走独立 Bearer 鉴权
+	if (pathname.startsWith('/api/agent/accounts/')) {
+		return false;
+	}
+
+	// /api/agent/tokens* 与 /api/agent/pairings：在 handler 内区分纯管理员 Cookie 或纯 allowTokenManage Bearer；
+	// 混用 Cookie + Bearer 一票否决 401。
+	if (pathname === '/api/agent/tokens' || pathname.startsWith('/api/agent/tokens/') || pathname === '/api/agent/pairings') {
 		return false;
 	}
 
