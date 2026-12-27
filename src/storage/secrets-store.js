@@ -35,6 +35,26 @@ import { getLogger } from '../utils/logger.js';
 import { createConsistentKV } from './consistent-kv.js';
 import { ThemeStore, THEME_OWNER_KEY } from './theme-store.js';
 import { THEME_OPERATION_HEADER } from '../api/themes.js';
+import {
+	abortPasswordChangeInStore,
+	advanceAgentHotpInStore,
+	beginPasswordChangeInStore,
+	checkTokenTimeInStore,
+	cleanupExpiredAgentStorage,
+	commitPasswordChangeInStore,
+	createAgentTokenInStore,
+	createPairingInStore,
+	deleteAgentTokenInStore,
+	exchangePairingInStore,
+	inspectTokenCapabilitiesInStore,
+	listAgentAccountsInStore,
+	listAgentTokensInStore,
+	pruneTokenWhitelistsForSecrets,
+	releaseWaitLease,
+	resolveAgentOtpPhase1InStore,
+	resolveAgentOtpPhase2InStore,
+	updateAgentTokenInStore,
+} from '../api/agent/store.js';
 
 export const SECRETS_STORE_OPERATION_HEADER = 'X-2FA-Store-Operation';
 const SECRETS_STORE_NAME = 'secrets';
@@ -42,13 +62,40 @@ const INTERNAL_URL = 'https://secrets-store.internal/';
 const SETTINGS_SAVE_INTERVAL = 1100;
 const MAX_STORE_BODY_BYTES = 25 * 1024 * 1024;
 
-/** Keys whose reads must see every earlier write: secrets, HOTP counters and settings. */
+/** Keys whose reads must see every earlier write: secrets, HOTP counters, settings and agent tokens. */
 export function isSecretsStoreKey(key) {
 	return (
 		typeof key === 'string' &&
-		(key === KV_KEYS.SECRETS || key === HOTP_COUNTER_EPOCH_KEY || key.startsWith(HOTP_COUNTER_STATE_PREFIX) || key === KV_SETTINGS_KEY)
+		(key === KV_KEYS.SECRETS ||
+			key === KV_KEYS.AGENT_TOKENS ||
+			key === HOTP_COUNTER_EPOCH_KEY ||
+			key.startsWith(HOTP_COUNTER_STATE_PREFIX) ||
+			key === KV_SETTINGS_KEY)
 	);
 }
+
+const AGENT_STORE_OPERATIONS = {
+	'agent.tokens.list': (storage, env, payload) => listAgentTokensInStore(storage, env, payload),
+	'agent.tokens.create': (storage, env, payload) => createAgentTokenInStore(storage, env, payload),
+	'agent.tokens.update': (storage, env, payload) => updateAgentTokenInStore(storage, env, payload),
+	'agent.tokens.delete': (storage, env, payload) => deleteAgentTokenInStore(storage, env, payload),
+	'agent.pairings.create': (storage, env, payload) => createPairingInStore(storage, env, payload),
+	'agent.pairings.exchange': (storage, env, payload) => exchangePairingInStore(storage, env, payload),
+	'agent.accounts.list': (storage, env, payload) => listAgentAccountsInStore(storage, env, payload),
+	'agent.token.capabilities': (storage, env, payload) => inspectTokenCapabilitiesInStore(storage, env, payload),
+	'agent.time.check': (storage, env, payload) => checkTokenTimeInStore(storage, env, payload),
+	'agent.otp.phase1': (storage, env, payload) => resolveAgentOtpPhase1InStore(storage, env, payload),
+	'agent.otp.phase2': (storage, env, payload) => resolveAgentOtpPhase2InStore(storage, env, payload),
+	'agent.otp.hotp': (storage, env, payload) => advanceAgentHotpInStore(storage, env, payload),
+	'agent.lease.release': async (storage, _env, payload) => {
+		await releaseWaitLease(storage, payload?.tokenId, payload?.leaseId);
+		return { ok: true };
+	},
+	'agent.admin.beginPasswordChange': (storage, env, payload) => beginPasswordChangeInStore(storage, env, payload),
+	'agent.admin.abortPasswordChange': (storage, env, payload) => abortPasswordChangeInStore(storage, env, payload),
+	'agent.admin.commitPasswordChange': (storage, env, payload) => commitPasswordChangeInStore(storage, env, payload),
+	'agent.cleanup': (storage, env) => cleanupExpiredAgentStorage(storage, env),
+};
 
 const OPERATIONS = {
 	// A stale settings read can later overwrite saved code through a partial edit.
@@ -129,6 +176,24 @@ export class SecretsStore {
 			return this.themeStore.fetch(request);
 		}
 		const name = request.headers.get(SECRETS_STORE_OPERATION_HEADER);
+		if (Object.hasOwn(AGENT_STORE_OPERATIONS, name)) {
+			const agentHandler = AGENT_STORE_OPERATIONS[name];
+			return this.enqueue(async () => {
+				try {
+					const payload = request.method === 'GET' || request.method === 'HEAD' ? {} : await request.json();
+					const result = await agentHandler(this.state.storage, this.env, payload || {});
+					return Response.json(result);
+				} catch (error) {
+					getLogger(this.env).error('Agent 存储协调操作失败', { operation: name, errorMessage: error.message }, error);
+					return Response.json({
+						ok: false,
+						status: 503,
+						code: 'STORE_UNAVAILABLE',
+						message: '存储协调服务暂时不可用，请稍后重试',
+					});
+				}
+			});
+		}
 		const operation = Object.hasOwn(OPERATIONS, name) ? OPERATIONS[name] : null;
 		if (!operation) {
 			return new Response('Unknown secrets store operation', { status: 404 });
@@ -145,7 +210,18 @@ export class SecretsStore {
 		const run = () =>
 			this.enqueue(async () => {
 				try {
-					return await operation.run(forwarded, this.env, this.storeContext);
+					const response = await operation.run(forwarded, this.env, this.storeContext);
+					if (response?.ok && ['secrets.update', 'secrets.delete', 'secrets.batch', 'backup.restore'].includes(name)) {
+						try {
+							await pruneTokenWhitelistsForSecrets(this.env);
+						} catch (pruneError) {
+							getLogger(this.env).warn('清理 Agent Token 白名单指纹失败（已由读时二次校验兜底）', {
+								operation: name,
+								errorMessage: pruneError.message,
+							});
+						}
+					}
+					return response;
 				} catch (error) {
 					getLogger(this.env).error('密钥存储协调服务处理请求失败', { operation: name, errorMessage: error.message }, error);
 					return createErrorResponse('服务器错误', '请求处理失败，请稍后重试', 500, forwarded);
@@ -267,6 +343,12 @@ export async function runSecretsOperation(name, request, env, ctx) {
 	}
 	const createRequest = (extraHeaders = {}) => {
 		const headers = new Headers(request.headers);
+		// Strip all client-supplied internal X-2FA-* headers before setting server-controlled ones.
+		for (const key of [...headers.keys()]) {
+			if (key.toLowerCase().startsWith('x-2fa-')) {
+				headers.delete(key);
+			}
+		}
 		headers.delete(THEME_OPERATION_HEADER);
 		for (const [key, value] of Object.entries(extraHeaders)) {
 			headers.set(key, value);
@@ -340,6 +422,62 @@ export async function cleanupHOTPCounterStates(env) {
 		return null;
 	}
 	return (await fetchInternal(env, 'counters.cleanup')).deleted;
+}
+
+/**
+ * Invoke an authoritative Agent operation inside SecretsStore Durable Object.
+ * Strictly fail-closed (returns 503): requires SECRETS_STORE binding and never falls back to raw KV.
+ */
+export async function invokeAgentStoreOperation(env, operation, payload = {}) {
+	if (!Object.hasOwn(AGENT_STORE_OPERATIONS, operation)) {
+		throw new Error(`未知的 Agent 存储操作: ${operation}`);
+	}
+	if (!env?.SECRETS_STORE) {
+		return {
+			ok: false,
+			status: 503,
+			code: 'STORE_BINDING_REQUIRED',
+			message: 'Agent API 依赖 SECRETS_STORE Durable Object，请先配置绑定',
+		};
+	}
+	try {
+		const response = await getStoreStub(env).fetch(
+			new Request(INTERNAL_URL, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					[SECRETS_STORE_OPERATION_HEADER]: operation,
+				},
+				body: JSON.stringify(payload),
+			}),
+		);
+		if (!response.ok) {
+			return {
+				ok: false,
+				status: 503,
+				code: 'STORE_UNAVAILABLE',
+				message: '存储协调服务暂时不可用，请稍后重试',
+			};
+		}
+		return await response.json();
+	} catch (error) {
+		getLogger(env).error('无法连接密钥存储协调服务（Agent 操作失败关闭）', { operation, errorMessage: error.message }, error);
+		return {
+			ok: false,
+			status: 503,
+			code: 'STORE_UNAVAILABLE',
+			message: '存储协调服务暂时不可用，请稍后重试',
+		};
+	}
+}
+
+/** Delete expired Agent pairings, HOTP idempotency records, rate-limit buckets, leases, and orphan usages. */
+export async function cleanupAgentRuntimeState(env) {
+	if (!env?.SECRETS_STORE) {
+		return null;
+	}
+	const result = await invokeAgentStoreOperation(env, 'agent.cleanup', {});
+	return result?.deleted ?? 0;
 }
 
 /** Current secrets for work that has no request, such as the scheduled backup. */

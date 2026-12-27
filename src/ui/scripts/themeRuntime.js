@@ -190,6 +190,7 @@ export function getThemeRuntimeCode() {
       initializeTrustedClock();
       getThemeRuntime();
       if (document.getElementById('secretsList')) getOfficialAccountView();
+      if (typeof applyInitialUrlSearchQuery === 'function') applyInitialUrlSearchQuery();
       if (checkAuth()) void loadSecrets();
       initTheme();
       initCustomCodeAutoReload();

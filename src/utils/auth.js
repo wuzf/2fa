@@ -71,7 +71,7 @@ async function getJwtRefreshThresholdDays(env) {
 const PASSWORD_MIN_LENGTH = 8;
 const PBKDF2_ITERATIONS = 100000; // PBKDF2 迭代次数
 
-function timingSafeEqualBytes(a, b) {
+export function timingSafeEqualBytes(a, b) {
 	if (!(a instanceof Uint8Array) || !(b instanceof Uint8Array) || a.length !== b.length) {
 		return false;
 	}
@@ -83,6 +83,35 @@ function timingSafeEqualBytes(a, b) {
 		diff |= a[i] ^ b[i];
 	}
 	return diff === 0;
+}
+
+export const AGENT_TOKEN_PREFIX = '2fa_at_';
+export const AGENT_PAIRING_PREFIX = '2fa_pair_';
+
+/**
+ * 检查 Authorization 请求头是否携带 Agent 凭证（无论是否同时带管理员 Cookie）
+ * @param {Request} request
+ * @returns {boolean}
+ */
+export function isAgentBearerHeader(request) {
+	const authHeader = request?.headers?.get?.('Authorization');
+	if (typeof authHeader !== 'string') {
+		return false;
+	}
+	const trimmed = authHeader.trim();
+	const token = /^Bearer\s+/i.test(trimmed) ? trimmed.replace(/^Bearer\s+/i, '').trim() : trimmed;
+	return token.startsWith(AGENT_TOKEN_PREFIX);
+}
+
+/**
+ * 计算文本的 SHA-256 十六进制摘要
+ * @param {string} value
+ * @returns {Promise<string>}
+ */
+export async function sha256Hex(value) {
+	const bytes = new TextEncoder().encode(String(value ?? ''));
+	const digest = await crypto.subtle.digest('SHA-256', bytes);
+	return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 async function parseJsonObjectBody(request) {
@@ -398,7 +427,7 @@ function createClearCookieHeader() {
  * @param {Request} request - HTTP 请求对象
  * @returns {boolean} 是否允许处理退出登录
  */
-function isLogoutRequestAllowed(request) {
+export function isAdminSameOriginRequest(request) {
 	if (request.headers.get('X-Requested-With') !== 'XMLHttpRequest') {
 		return false;
 	}
@@ -414,6 +443,10 @@ function isLogoutRequestAllowed(request) {
 	}
 
 	return true;
+}
+
+function isLogoutRequestAllowed(request) {
+	return isAdminSameOriginRequest(request);
 }
 
 /**
@@ -445,6 +478,11 @@ function getTokenFromCookie(request) {
  */
 export async function verifyAuth(request, env) {
 	const logger = getLogger(env);
+
+	// 混合凭证一票否决：管理端禁止携带 Agent 凭证（即使同时带管理员 Cookie）
+	if (isAgentBearerHeader(request)) {
+		return false;
+	}
 
 	// 🔑 检查 KV 中的用户密码
 	if (env.SECRETS_KV) {
@@ -497,6 +535,11 @@ export async function verifyAuth(request, env) {
 export async function verifyAuthWithDetails(request, env) {
 	const logger = getLogger(env);
 
+	// 混合凭证一票否决：管理端禁止携带 Agent 凭证（即使同时带管理员 Cookie）
+	if (isAgentBearerHeader(request)) {
+		return null;
+	}
+
 	// 🔑 检查 KV 中的用户密码
 	if (!env.SECRETS_KV) {
 		logger.error('未配置 KV 存储，拒绝访问');
@@ -544,6 +587,7 @@ export async function verifyAuthWithDetails(request, env) {
 				remainingDays,
 				needsRefresh,
 				token,
+				verifiedPasswordDigest: await sha256Hex(storedPasswordHash),
 			};
 		}
 	}
@@ -858,6 +902,13 @@ export async function handleRefreshToken(request, env) {
 	const logger = getLogger(env);
 
 	try {
+		// 混合凭证一票否决：禁止携带 Agent 凭证刷新管理员 JWT
+		if (isAgentBearerHeader(request)) {
+			throw ErrorFactory.jwtInvalid({
+				operation: 'refresh_token',
+			});
+		}
+
 		// 优先从 Cookie 获取 token，向后兼容 Authorization header
 		let token = getTokenFromCookie(request);
 
@@ -1030,8 +1081,11 @@ export function requiresAuth(pathname) {
 		'/api/gdrive/oauth/callback',
 	];
 
+	// 精确匹配公开或独立 Agent Bearer 鉴权路径（绝不按 /api/agent/ 前缀整段放行）
+	const agentIndependentPaths = ['/api/agent/accounts', '/api/agent/otp', '/api/agent/otp/hotp', '/api/agent/pairings/exchange', '/mcp'];
+
 	// 精确匹配公开路径
-	if (publicPaths.includes(pathname)) {
+	if (publicPaths.includes(pathname) || agentIndependentPaths.includes(pathname)) {
 		return false;
 	}
 

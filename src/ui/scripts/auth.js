@@ -183,6 +183,9 @@ export function getAuthCode() {
           }
         }
 
+        if (response.status === 401 || response.status === 403) {
+          if (typeof clearOnlineSessionVerified === 'function') clearOnlineSessionVerified('refresh-unauthorized');
+        }
         console.warn('⚠️ Token 刷新失败');
         return false;
       } catch (error) {
@@ -463,7 +466,13 @@ export function getAuthCode() {
       options = { ...options, credentials: 'include', headers: languageRequestHeaders(options.headers) };
       
       const response = await fetch(url, options);
-      
+
+      if (isSecretSessionCurrent(sessionGeneration) && (response.status === 401 || response.status === 403)) {
+        if (typeof clearOnlineSessionVerified === 'function') {
+          clearOnlineSessionVerified('http-' + response.status);
+        }
+      }
+
       // 🔄 自动续期：检查响应头中是否有刷新标记
       if (isSecretSessionCurrent(sessionGeneration) && response.headers.get('X-Token-Refresh-Needed') === 'true') {
         const remainingDays = response.headers.get('X-Token-Remaining-Days');

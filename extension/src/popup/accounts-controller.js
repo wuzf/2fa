@@ -19,6 +19,7 @@ export function createAccountsController({
 	onPreviewState,
 	onError,
 	autofillScope = () => null,
+	buildCopyMessage = null,
 }) {
 	let closed = false;
 	let viewValid = false;
@@ -242,6 +243,20 @@ export function createAccountsController({
 		const hasCode = Boolean(state.code);
 		const canCopy = hasCode && state.expiresAt > Date.now() + 1000;
 		card.node.dataset.copyable = String(!isBusy() && !card.copying && canCopy);
+		if (hasCode) {
+			card.node.setAttribute('data-otp-code', String(state.code).replace(/\s+/g, ''));
+			card.node.setAttribute('data-otp-expires-at', String(state.expiresAt));
+			card.node.setAttribute('data-otp-remaining', String(state.remainingSeconds || 0));
+		} else {
+			card.node.removeAttribute('data-otp-code');
+			card.node.removeAttribute('data-otp-expires-at');
+			card.node.removeAttribute('data-otp-remaining');
+		}
+		if (state.nextCode) {
+			card.node.setAttribute('data-otp-next-code', String(state.nextCode).replace(/\s+/g, ''));
+		} else {
+			card.node.removeAttribute('data-otp-next-code');
+		}
 		ui.code.textContent = state.code || placeholder;
 		ui.code.disabled = isBusy() || !canCopy;
 		ui.code.setAttribute('aria-disabled', String(isBusy() || card.copying || !canCopy));
@@ -316,16 +331,23 @@ export function createAccountsController({
 						}
 						session.consume();
 						const single = active.length === 1;
-						const response = await send(
-							single
+						const copyMessage = buildCopyMessage
+							? buildCopyMessage({
+									single,
+									nonce: session.flow.nonce,
+									account: active[0].account,
+									accounts: active.map((entry) => entry.account),
+									includeNext: true,
+								})
+							: single
 								? { type: MESSAGE.COPY_ACCOUNT_CODE, nonce: session.flow.nonce, account: active[0].account, includeNext: true }
 								: {
 										type: MESSAGE.COPY_ACCOUNT_CODES,
 										nonce: session.flow.nonce,
 										accounts: active.map((entry) => entry.account),
 										includeNext: true,
-									},
-						);
+									};
+						const response = await send(copyMessage);
 						const results = single ? [{ id: active[0].account.id, ...response }] : response;
 						if (
 							!Array.isArray(results) ||
@@ -433,6 +455,10 @@ export function createAccountsController({
 		const node = elements.template.content.firstElementChild.cloneNode(true);
 		applyTranslations(node);
 		node.dataset.accountId = account.id;
+		node.setAttribute('data-service-name', account.name || '');
+		node.setAttribute('data-account-name', account.account || '');
+		node.setAttribute('data-account-type', account.type || 'TOTP');
+		node.setAttribute('data-selected', 'false');
 		node.tabIndex = -1;
 		node.setAttribute('aria-label', `${account.name} ${account.account || ''}`);
 		const find = (selector) => node.querySelector(selector);
@@ -855,7 +881,21 @@ export function createAccountsController({
 			rememberChoices = null;
 			accountScope = view?.scope || (session.flow.canFill === false ? 'all' : 'site');
 			elements.search.value = view?.query || '';
-			elements.searchClear.hidden = true;
+			elements.searchClear.hidden = !elements.search.value.trim();
+		},
+		getVisibleChoices() {
+			if (!isCurrentView() || !session.flow) {
+				return [];
+			}
+			return getAccountChoices(session.flow, {
+				query: elements.search.value,
+				scope: accountScope,
+			}).choices;
+		},
+		selectCard(accountId) {
+			for (const [id, card] of accountCards) {
+				card.node.setAttribute('data-selected', String(id === accountId));
+			}
 		},
 		updateControls() {
 			if (isBusy()) {

@@ -52,7 +52,8 @@ export function getModuleLoaderCode() {
       backup: { loaded: false, loading: false, code: null },
       qrcode: { loaded: false, loading: false, code: null },
       tools: { loaded: false, loading: false, code: null },
-      googleMigration: { loaded: false, loading: false, code: null }
+      googleMigration: { loaded: false, loading: false, code: null },
+      agent: { loaded: false, loading: false, code: null }
     };
 
     // One deadline covers both response headers and the entire body. The
@@ -163,7 +164,8 @@ export function getModuleLoaderCode() {
         backup: 'moduleBackup',
         qrcode: 'moduleQRCode',
         tools: 'moduleTools',
-        googleMigration: 'moduleGoogleMigration'
+        googleMigration: 'moduleGoogleMigration',
+        agent: 'settingsTabAgent'
       };
       return displayNames[moduleName] ? t(displayNames[moduleName]) : moduleName;
     }
@@ -309,6 +311,9 @@ export function getModuleLoaderCode() {
     window.confirmGoogleMigration = createLazyWrapper('googleMigration', 'confirmGoogleMigration');
     window.showImportResultModal = createLazyWrapper('googleMigration', 'showImportResultModal');
     window.closeImportResultModal = createLazyWrapper('googleMigration', 'closeImportResultModal');
+
+    // Agent / API 管理功能懒加载
+    window.initAgentSettingsPanel = createLazyWrapper('agent', 'initAgentSettingsPanel');
 
     console.log('📦 模块懒加载系统已初始化');
   `;

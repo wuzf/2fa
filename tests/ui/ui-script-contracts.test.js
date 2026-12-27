@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { getCoreScripts, getModuleCode, getScripts } from '../../src/ui/scripts/index.js';
 import { getStateCode } from '../../src/ui/scripts/state.js';
 
-const LAZY_MODULES = ['import', 'export', 'backup', 'qrcode', 'tools', 'googleMigration', 'appearance'];
+const LAZY_MODULES = ['import', 'export', 'backup', 'qrcode', 'tools', 'googleMigration', 'appearance', 'agent'];
 
 const ALLOWED_EXTERNAL_TYPEOF_GLOBALS = new Set([
 	// Standard browser / Web API globals

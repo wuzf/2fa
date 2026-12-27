@@ -56,6 +56,10 @@ export const ERROR_LOCALES = {
 		error_DIGIT_MISMATCH: '验证码位数与目标输入框不一致',
 		error_CONNECTION_FAILED: '连接暂时不可用，请重试或打开扩展',
 		error_FIREFOX_CONTEXT_UNSUPPORTED: 'Firefox 版暂不支持容器标签页或隐私窗口，请在普通默认标签页中使用。',
+		error_TOKEN_INVALID: '请输入有效的 Agent Token（以 2fa_at_ 开头）',
+		error_RATE_LIMITED: '请求过于频繁，请稍后重试',
+		error_ACCOUNT_EMAIL_UNVERIFIABLE: '当前登录页面无法验证登录邮箱，已拒绝自动填充并降级为只读查看',
+		error_ACCOUNT_SITE_MISMATCH: '所选账户与当前目标网站或登录邮箱不匹配，已拒绝自动填充',
 	},
 	'zh-TW': {
 		error_NOT_CONFIGURED: '請先在擴充功能設定中設定 2FA 實例',
@@ -114,6 +118,10 @@ export const ERROR_LOCALES = {
 		error_DIGIT_MISMATCH: '驗證碼位數與目標輸入框不一致',
 		error_CONNECTION_FAILED: '連線暫時無法使用，請重試或開啟擴充功能',
 		error_FIREFOX_CONTEXT_UNSUPPORTED: 'Firefox 版暫不支援容器分頁或隱私視窗，請在一般預設分頁中使用。',
+		error_TOKEN_INVALID: '請輸入有效的 Agent Token（以 2fa_at_ 開頭）',
+		error_RATE_LIMITED: '請求過於頻繁，請稍後重試',
+		error_ACCOUNT_EMAIL_UNVERIFIABLE: '目前登入頁面無法驗證登入電子郵件，已拒絕自動填入並降級為唯讀檢視',
+		error_ACCOUNT_SITE_MISMATCH: '所選帳戶與目前目標網站或登入電子郵件不符，已拒絕自動填入',
 	},
 	en: {
 		error_NOT_CONFIGURED: 'Configure a 2FA instance in the extension settings first',
@@ -173,5 +181,10 @@ export const ERROR_LOCALES = {
 		error_CONNECTION_FAILED: 'The connection is temporarily unavailable. Please try again or open the extension',
 		error_FIREFOX_CONTEXT_UNSUPPORTED:
 			'The Firefox extension does not yet support container tabs or private windows. Use a regular tab in the default container.',
+		error_TOKEN_INVALID: 'Enter a valid Agent Token starting with 2fa_at_',
+		error_RATE_LIMITED: 'Too many requests. Please try again later',
+		error_ACCOUNT_EMAIL_UNVERIFIABLE:
+			'Unable to verify the signed-in email on this page. Autofill was rejected and downgraded to view-only mode',
+		error_ACCOUNT_SITE_MISMATCH: 'The selected account does not match the target website or signed-in email. Autofill was rejected',
 	},
 };

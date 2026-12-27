@@ -45,7 +45,7 @@ describe('runtime descriptor response-byte contract', () => {
 	it('includes all lazy host modules and both local QR dependencies with real response hashes', async () => {
 		const manifest = await description();
 		const modules = manifest.resources.filter((resource) => resource.role === 'module');
-		expect(modules).toHaveLength(7);
+		expect(modules).toHaveLength(8);
 		for (const module of modules) {
 			const name = new URL(module.url, 'https://vault.test').pathname.split('/').pop().slice(0, -3);
 			expect(module.sha256).toBe(digest(getModuleCode(name)));

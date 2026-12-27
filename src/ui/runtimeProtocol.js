@@ -2,7 +2,7 @@
 export function createRuntimeProtocol({ origin, crypto: cryptography = globalThis.crypto, languages = ['en'] } = {}) {
 	const protocol = '2fa-runtime-v1';
 	const hex = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
-	const modules = ['appearance', 'import', 'export', 'backup', 'qrcode', 'tools', 'googleMigration'];
+	const modules = ['appearance', 'import', 'export', 'backup', 'qrcode', 'tools', 'googleMigration', 'agent'];
 	const stable = (value) =>
 		Array.isArray(value)
 			? value.map(stable)

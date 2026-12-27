@@ -94,7 +94,21 @@ export function translateServerMessage(message, language = 'zh-CN') {
 
 const messageFields = new Set(['message', 'error', 'warning', 'hint', 'originalError', 'expiresIn']);
 const messageListFields = new Set(['warnings', 'errors', 'unsupportedWarnings']);
-const containerFields = new Set(['data', 'details', 'results', 'syncResult', 'testResult', 'destinations', 'status', 'lastError']);
+const containerFields = new Set(['data', 'details', 'results', 'items', 'syncResult', 'testResult', 'destinations', 'status', 'lastError']);
+
+export function localizeText(message, requestOrLanguage = null) {
+	if (typeof message !== 'string') {
+		return message;
+	}
+	const language =
+		typeof requestOrLanguage === 'string'
+			? normalizeLanguage(requestOrLanguage) || FALLBACK_LANGUAGE
+			: getRequestLanguage(requestOrLanguage);
+	if (!language || language === 'zh-CN') {
+		return message;
+	}
+	return translateServerMessage(message, language);
+}
 
 export function localizeResponseData(data, requestOrLanguage = null) {
 	const language =

@@ -2248,8 +2248,28 @@ if login_response.ok:
 
 ---
 
+## Agent API 与原生 MCP Server
+
+除面向管理员网页的 Cookie 会话接口外，项目提供基于最小权限 `Agent Token`（`2fa_at_*`）的受限取码与原生 MCP 接口。所有 Agent 接口强制依赖 `SECRETS_STORE` Durable Object，未配置或不可用时失败关闭返回 `503`。详细接入示例与安全边界说明见 [AI Agent 集成指南](AGENT_INTEGRATION.md)。
+
+| 端点                           | 允许方法                     | 鉴权方式                                | 说明                                                                                                                       |
+| ------------------------------ | ---------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `/api/agent/tokens`            | `GET, POST, DELETE, OPTIONS` | 管理员 JWT（同源 + `X-Requested-With`） | 列出、创建或全部吊销 Agent Token                                                                                           |
+| `/api/agent/tokens/{id}`       | `PUT, DELETE, OPTIONS`       | 管理员 JWT（同源 + `X-Requested-With`） | 更新或吊销单个 Agent Token                                                                                                 |
+| `/api/agent/pairings`          | `POST, OPTIONS`              | 管理员 JWT（同源 + `X-Requested-With`） | 签发 120 秒一次性扩展配对模板                                                                                              |
+| `/api/agent/pairings/exchange` | `POST, OPTIONS`              | 一次性 `pairingCode`（忽略 Cookie）     | 兑换并现场签发全新 `2fa_at_*` Token                                                                                        |
+| `/api/agent/accounts`          | `GET, OPTIONS`               | `Authorization: Bearer 2fa_at_...`      | 列出当前令牌授权范围内的账户元数据（无种子、无验证码）                                                                     |
+| `/api/agent/otp`               | `GET, POST, OPTIONS`         | `Authorization: Bearer 2fa_at_...`      | 获取实时 TOTP / Steam 验证码（支持 `minRemaining`、`includeNext`、批量与保序 `ids`；命中 HOTP 返回 `409`）                 |
+| `/api/agent/otp/hotp`          | `POST, OPTIONS`              | `Authorization: Bearer 2fa_at_...`      | 显式推进 HOTP 计数器并返回验证码（需 `allowHotpAdvance: true` + `idempotencyKey`）                                         |
+| `/mcp`                         | `POST, OPTIONS`              | `Authorization: Bearer 2fa_at_...`      | 无状态 MCP `2025-03-26` Streamable HTTP（严格 `Content-Type: application/json`、`Accept` JSON 协商与精确同源 Origin 校验） |
+
+> 管理员接口统一拦截混合凭证：只要请求包含 `Authorization: Bearer 2fa_at_...`（或 `2fa_at_...`），即便同时携带有效管理员 Cookie 也一律返回 `401`。
+
+---
+
 ## 相关文档
 
+- [AI Agent 集成指南](AGENT_INTEGRATION.md) - MCP、REST API 与扩展 Agent 模式接入说明
 - [架构文档](ARCHITECTURE.md) - 了解系统设计
 - [部署指南](DEPLOYMENT.md) - 部署和配置
 - [文档中心](README.md) - 功能与开发文档索引

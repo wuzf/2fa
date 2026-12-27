@@ -11,7 +11,8 @@ import {
 	RATE_LIMIT_PRESETS,
 } from '../utils/rateLimit.js';
 import { getLogger } from '../utils/logger.js';
-import { validatePasswordStrength, verifyPassword, hashPassword } from '../utils/auth.js';
+import { validatePasswordStrength, verifyPassword, hashPassword, sha256Hex } from '../utils/auth.js';
+import { invokeAgentStoreOperation } from '../storage/secrets-store.js';
 import { ValidationError, AuthenticationError, ConfigurationError, ErrorFactory, errorToResponse, logError } from '../utils/errors.js';
 
 // KV 存储键
@@ -53,7 +54,11 @@ export async function handleChangePassword(request, env) {
 			throw new ValidationError('请求体必须是 JSON 对象');
 		}
 
-		const { currentPassword, newPassword, confirmPassword } = body;
+		const { currentPassword, newPassword, confirmPassword, revokeAgentTokens = false } = body;
+
+		if (typeof revokeAgentTokens !== 'boolean') {
+			throw new ValidationError('revokeAgentTokens 必须是布尔值', { field: 'revokeAgentTokens' });
+		}
 
 		// 参数验证
 		if (
@@ -114,17 +119,61 @@ export async function handleChangePassword(request, env) {
 		// 加密新密码
 		const newPasswordHash = await hashPassword(newPassword);
 
-		// 更新 KV
-		await env.SECRETS_KV.put(KV_USER_PASSWORD_KEY, newPasswordHash);
+		// 若要求同时吊销 Agent Token，必须绑定 SECRETS_STORE（失败关闭，防止改密后旧 Token 存活）
+		if (revokeAgentTokens && !env.SECRETS_STORE) {
+			return createErrorResponse('存储服务暂时不可用', '未配置 SECRETS_STORE Durable Object，无法吊销 Agent Token', 503, request);
+		}
+
+		let currentPasswordDigest = null;
+		let newPasswordDigest = null;
+		if (env.SECRETS_STORE) {
+			currentPasswordDigest = await sha256Hex(storedPasswordHash);
+			newPasswordDigest = await sha256Hex(newPasswordHash);
+			// 阶段 A：在 DO 内建立改密冻结栅栏（并在 revokeAgentTokens=true 时持久化清空意图并执行清空）
+			const beginResult = await invokeAgentStoreOperation(env, 'agent.admin.beginPasswordChange', {
+				currentPasswordDigest,
+				newPasswordDigest,
+				revokeAgentTokens,
+			});
+			if (!beginResult.ok) {
+				return createErrorResponse(
+					beginResult.code || '存储服务暂时不可用',
+					beginResult.message || '无法准备主密码变更，请稍后重试',
+					beginResult.status || 503,
+					request,
+				);
+			}
+		}
+
+		// 阶段 B：更新 KV 中的主密码哈希
+		try {
+			await env.SECRETS_KV.put(KV_USER_PASSWORD_KEY, newPasswordHash);
+		} catch (kvError) {
+			if (env.SECRETS_STORE && newPasswordDigest) {
+				await invokeAgentStoreOperation(env, 'agent.admin.abortPasswordChange', { newPasswordDigest }).catch(() => {});
+			}
+			throw kvError;
+		}
+
+		// 阶段 C：向 DO 提交新密码代次（即使该步异常，新密码首个管理员请求也会按 pending 自动提交不锁死）
+		if (env.SECRETS_STORE && newPasswordDigest) {
+			await invokeAgentStoreOperation(env, 'agent.admin.commitPasswordChange', { newPasswordDigest }).catch((commitError) => {
+				logger.warn('改密后提交 DO 管理员代次暂未完成，将在新会话首次访问时自动提交', {
+					errorMessage: commitError?.message,
+				});
+			});
+		}
 
 		logger.info('密码修改成功', {
 			changedAt: new Date().toISOString(),
+			revokedAgentTokens: revokeAgentTokens,
 		});
 
 		return createJsonResponse(
 			{
 				success: true,
-				message: '密码修改成功，请重新登录',
+				revokedAgentTokens: revokeAgentTokens,
+				message: revokeAgentTokens ? '密码修改成功并已吊销所有 Agent Token，请重新登录' : '密码修改成功，请重新登录',
 			},
 			200,
 			request,

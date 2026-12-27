@@ -9,9 +9,12 @@ export const STORAGE_KEYS = Object.freeze({
 	INSTANCES: 'instances',
 	FAVORITES: 'favorites',
 	OFFLINE_INSTANCES: 'offlineInstances',
+	INSTANCE_CONNECTIONS: 'instanceConnections',
 	BINDINGS: 'bindings',
 	PENDING: 'pendingFlow',
 });
+
+const CONNECTION_MODES = new Set(['session', 'offline', 'token']);
 
 // All persistent writes are made by the background worker through this queue.
 let localWriteQueue = Promise.resolve();
@@ -70,7 +73,13 @@ async function removeLegacyDeviceAuthorization() {
 				return false;
 			}
 		};
-		const keys = [STORAGE_KEYS.SETTINGS, STORAGE_KEYS.OFFLINE_INSTANCES, 'autofillSites', 'offlineCache'];
+		const keys = [
+			STORAGE_KEYS.SETTINGS,
+			STORAGE_KEYS.OFFLINE_INSTANCES,
+			STORAGE_KEYS.INSTANCE_CONNECTIONS,
+			'autofillSites',
+			'offlineCache',
+		];
 		const values = await area.get(keys);
 		const changes = {};
 		if (belongsToLegacyConnection(values[STORAGE_KEYS.SETTINGS]?.instanceOrigin)) {
@@ -90,6 +99,15 @@ async function removeLegacyDeviceAuthorization() {
 			if (Array.isArray(values[key])) {
 				changes[key] = values[key].filter((entry) => !belongsToLegacyConnection(key === 'autofillSites' ? entry?.instanceOrigin : entry));
 			}
+		}
+		if (values[STORAGE_KEYS.INSTANCE_CONNECTIONS] && typeof values[STORAGE_KEYS.INSTANCE_CONNECTIONS] === 'object') {
+			const nextConnections = {};
+			for (const [origin, entry] of Object.entries(values[STORAGE_KEYS.INSTANCE_CONNECTIONS])) {
+				if (!belongsToLegacyConnection(origin)) {
+					nextConnections[origin] = entry;
+				}
+			}
+			changes[STORAGE_KEYS.INSTANCE_CONNECTIONS] = nextConnections;
 		}
 		// Keep the legacy marker until all cleanup succeeds, so interrupted upgrades
 		// retry safely on the next worker startup.
@@ -123,21 +141,32 @@ export async function saveSettings(instanceOrigin, connection) {
 	await serializeLocalWrite(async () => {
 		const instances = await getInstanceOrigins();
 		let offlineInstances;
+		let instanceConnections;
 		if (connection !== undefined) {
-			if (!connection || !['session', 'offline'].includes(connection.mode)) {
+			if (!connection || !CONNECTION_MODES.has(connection.mode)) {
 				throw localizedError('error_CONNECTION_INVALID');
 			}
 			const offline = await storageArea('local').get(STORAGE_KEYS.OFFLINE_INSTANCES);
+			const connectionsResult = await storageArea('local').get(STORAGE_KEYS.INSTANCE_CONNECTIONS);
 			offlineInstances = (Array.isArray(offline[STORAGE_KEYS.OFFLINE_INSTANCES]) ? offline[STORAGE_KEYS.OFFLINE_INSTANCES] : []).filter(
 				(origin) => origin !== normalized,
 			);
 			if (connection.mode === 'offline') {
 				offlineInstances.push(normalized);
 			}
+			const existingConnections =
+				connectionsResult[STORAGE_KEYS.INSTANCE_CONNECTIONS] &&
+				typeof connectionsResult[STORAGE_KEYS.INSTANCE_CONNECTIONS] === 'object' &&
+				!Array.isArray(connectionsResult[STORAGE_KEYS.INSTANCE_CONNECTIONS])
+					? { ...connectionsResult[STORAGE_KEYS.INSTANCE_CONNECTIONS] }
+					: {};
+			existingConnections[normalized] = { mode: connection.mode };
+			instanceConnections = existingConnections;
 		}
 		await storageArea('local').set({
 			[STORAGE_KEYS.SETTINGS]: { instanceOrigin: normalized },
 			...(offlineInstances ? { [STORAGE_KEYS.OFFLINE_INSTANCES]: offlineInstances } : {}),
+			...(instanceConnections ? { [STORAGE_KEYS.INSTANCE_CONNECTIONS]: instanceConnections } : {}),
 			[STORAGE_KEYS.INSTANCES]: [...instances.filter((origin) => origin !== normalized), normalized].slice(-32),
 		});
 	});
@@ -349,8 +378,14 @@ export async function setFavorite(instanceOrigin, accountId, favorite) {
 
 export async function getConnectionStatus(instanceOrigin) {
 	const origin = normalizeInstanceOrigin(instanceOrigin);
+	const connectionsResult = await storageArea('local').get(STORAGE_KEYS.INSTANCE_CONNECTIONS);
+	const explicitMap = connectionsResult?.[STORAGE_KEYS.INSTANCE_CONNECTIONS];
+	const explicitMode = explicitMap && typeof explicitMap === 'object' && !Array.isArray(explicitMap) ? explicitMap[origin]?.mode : null;
+	if (explicitMode === 'token') {
+		return { mode: 'token' };
+	}
 	const offline = await storageArea('local').get(STORAGE_KEYS.OFFLINE_INSTANCES);
-	const enabled = Array.isArray(offline[STORAGE_KEYS.OFFLINE_INSTANCES]) && offline[STORAGE_KEYS.OFFLINE_INSTANCES].includes(origin);
+	const enabled = Array.isArray(offline?.[STORAGE_KEYS.OFFLINE_INSTANCES]) && offline[STORAGE_KEYS.OFFLINE_INSTANCES].includes(origin);
 	return { mode: enabled ? 'offline' : 'session' };
 }
 

@@ -149,6 +149,7 @@ export function createOfficialAccountView(ports) {
 				name: account.service.label,
 				account: account.accountLabel,
 				logoUrl: account.service.iconURL,
+				type: account.type,
 				isHOTP: account.type === 'HOTP',
 				counter: account.counter,
 				code: account.otp.current?.value,

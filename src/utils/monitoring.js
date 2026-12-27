@@ -3,7 +3,7 @@
  * 自定义错误追踪、性能监控
  */
 
-import { getLogger } from './logger.js';
+import { getLogger, sanitizeUrlForLog } from './logger.js';
 import { APP_VERSION } from './version.js';
 
 /**
@@ -286,9 +286,16 @@ class MonitoringManager {
 	 */
 	createMiddleware() {
 		return async (request, env, ctx, next) => {
-			const traceId = this.performanceMonitor.startTrace(`${request.method} ${new URL(request.url).pathname}`, {
+			const safeUrl = sanitizeUrlForLog(request.url);
+			let safePathname = '/';
+			try {
+				safePathname = new URL(safeUrl).pathname;
+			} catch {
+				safePathname = '/';
+			}
+			const traceId = this.performanceMonitor.startTrace(`${request.method} ${safePathname}`, {
 				method: request.method,
-				url: request.url,
+				url: safeUrl,
 			});
 
 			try {

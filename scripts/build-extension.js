@@ -36,6 +36,15 @@ export function createManifest(browser) {
 	if ((manifest.host_permissions || []).length > 0) {
 		throw new Error('Persistent host_permissions are not allowed');
 	}
+	if (manifest.key) {
+		throw new Error('Fixed manifest key is not allowed in store builds');
+	}
+	if (manifest.web_accessible_resources) {
+		throw new Error('web_accessible_resources is not allowed');
+	}
+	if (manifest.externally_connectable) {
+		throw new Error('externally_connectable is not allowed');
+	}
 	return manifest;
 }
 
@@ -58,9 +67,11 @@ async function bundleTarget(browser) {
 		target: 'chrome127',
 		platform: 'browser',
 		minify: false,
+		minifySyntax: true,
 		sourcemap: false,
 		logLevel: 'warning',
 		legalComments: 'none',
+		define: { __AGENT_BUILD__: 'false' },
 	};
 
 	await Promise.all([

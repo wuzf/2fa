@@ -17,7 +17,7 @@ export function sameFlowTarget(left, right) {
 
 // Preview and explicit fill requests spend the same background nonce. Keep its
 // ownership and the queue together; source synchronization does not use this queue.
-export function createFlowSession({ send, onRenewed }) {
+export function createFlowSession({ send, onRenewed, buildStartMessage = null }) {
 	let flow = null;
 	let version = 0;
 	let consumed = false;
@@ -58,7 +58,10 @@ export function createFlowSession({ send, onRenewed }) {
 			if (!consumed || disposed) {
 				return;
 			}
-			const refreshed = await send({ type: MESSAGE.START_FLOW, preferCache: true, refreshSource: false });
+			const startMessage = buildStartMessage
+				? buildStartMessage({ preferCache: true, refreshSource: false })
+				: { type: MESSAGE.START_FLOW, preferCache: true, refreshSource: false };
+			const refreshed = await send(startMessage);
 			if (disposed) {
 				return;
 			}

@@ -288,6 +288,7 @@ export function getUICode() {
     }
 
     function hideSettingsModal() {
+      if (typeof clearAgentRevealState === 'function') clearAgentRevealState();
       hideModal('settingsModal');
     }
 

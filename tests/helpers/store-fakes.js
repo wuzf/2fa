@@ -138,6 +138,17 @@ export class FakeStorage {
 			this.data.delete(key);
 		}
 	}
+
+	async list(options = {}) {
+		const prefix = typeof options.prefix === 'string' ? options.prefix : '';
+		const limit = Number.isInteger(options.limit) && options.limit > 0 ? options.limit : Infinity;
+		const keys = [...this.data.keys()].filter((key) => key.startsWith(prefix)).sort();
+		const result = new Map();
+		for (const key of keys.slice(0, limit)) {
+			result.set(key, structuredClone(this.data.get(key)));
+		}
+		return result;
+	}
 }
 
 export class FakeDurableObjectNamespace {
@@ -151,6 +162,10 @@ export class FakeDurableObjectNamespace {
 
 	idFromName(name) {
 		return { name, toString: () => `store-${name}` };
+	}
+
+	get storage() {
+		return this.storages.get('store-default') || [...this.storages.values()][0];
 	}
 
 	get(id) {

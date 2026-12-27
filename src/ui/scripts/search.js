@@ -29,7 +29,33 @@ export function getSearchCode() {
     const VALID_GROUPED_ITEM_SORT_TYPES = ['oldest-first', 'newest-first', 'account-asc', 'account-desc'];
     const SEARCH_FILTER_DEBOUNCE_MS = 130;
     let searchFilterTimer = null;
+    let initialUrlSearchApplied = false;
     let sortMenuLayoutFrame = null;
+
+    function applyInitialUrlSearchQuery() {
+      if (initialUrlSearchApplied) return false;
+      initialUrlSearchApplied = true;
+      if (typeof window === 'undefined' || !window.location) return false;
+      try {
+        const params = new URLSearchParams(window.location.search || '');
+        const rawQuery = params.has('q') ? params.get('q') : params.get('search');
+        if (typeof rawQuery !== 'string') return false;
+        const trimmed = rawQuery.trim();
+        if (!trimmed) return false;
+        const input = typeof document !== 'undefined' ? document.getElementById('searchInput') : null;
+        if (input) input.value = trimmed;
+        const lower = trimmed.toLowerCase();
+        currentSearchQuery = lower;
+        if (typeof getThemeRuntime === 'function') {
+          getThemeRuntime().sdk.view.setQuery(lower);
+        } else {
+          getAccountViewState().setQuery(lower);
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    }
     let sortMenuResizeObserver = null;
     let accountViewState = null;
     const createAccountViewState = ${serializeBrowserFunction(createAccountViewState)};

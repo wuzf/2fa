@@ -229,6 +229,58 @@ export function getCorsPreflightHeaders(request) {
 }
 
 /**
+ * 严格精确同源检查（用于 /mcp：协议+主机+端口必须逐字符一致，不支持本机跨端口放宽，拒绝字面量 "null"）
+ * @param {string|null} origin - 请求的 Origin header
+ * @param {Request} request - HTTP 请求对象
+ * @returns {boolean} 是否严格同源
+ */
+export function isExactSameOrigin(origin, request) {
+	if (typeof origin !== 'string' || !origin || origin === 'null') {
+		return false;
+	}
+	try {
+		const requestOrigin = new URL(request.url).origin;
+		const parsedOrigin = new URL(origin);
+		return parsedOrigin.origin === origin && parsedOrigin.origin === requestOrigin;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * 精确分类 Agent / MCP 路径（禁止按 /api/agent/ 前缀整段放行）
+ * @param {string} pathname
+ * @returns {{ kind: 'agent-bearer'|'agent-admin'|'mcp', methods: string[] }|null}
+ */
+export function classifyAgentRoute(pathname) {
+	if (pathname === '/api/agent/accounts') {
+		return { kind: 'agent-bearer', methods: ['GET', 'OPTIONS'] };
+	}
+	if (pathname === '/api/agent/otp') {
+		return { kind: 'agent-bearer', methods: ['GET', 'POST', 'OPTIONS'] };
+	}
+	if (pathname === '/api/agent/otp/hotp') {
+		return { kind: 'agent-bearer', methods: ['POST', 'OPTIONS'] };
+	}
+	if (pathname === '/api/agent/pairings/exchange') {
+		return { kind: 'agent-bearer', methods: ['POST', 'OPTIONS'] };
+	}
+	if (pathname === '/mcp') {
+		return { kind: 'mcp', methods: ['POST', 'OPTIONS'] };
+	}
+	if (pathname === '/api/agent/tokens') {
+		return { kind: 'agent-admin', methods: ['GET', 'POST', 'DELETE', 'OPTIONS'] };
+	}
+	if (pathname === '/api/agent/pairings') {
+		return { kind: 'agent-admin', methods: ['POST', 'OPTIONS'] };
+	}
+	if (/^\/api\/agent\/tokens\/[^/]+$/.test(pathname)) {
+		return { kind: 'agent-admin', methods: ['PUT', 'DELETE', 'OPTIONS'] };
+	}
+	return null;
+}
+
+/**
  * 检查是否为预检请求
  * @param {Request} request - HTTP 请求对象
  * @returns {boolean} 是否为预检请求
@@ -238,13 +290,58 @@ export function isPreflightRequest(request) {
 }
 
 /**
- * 创建 CORS 预检响应
+ * 创建 CORS 预检响应（按精确路径分流：agent-bearer 无凭据通配、mcp 严格精确同源、其余走原同源策略）
  * @param {Request} request - HTTP 请求对象
  * @returns {Response|null} 预检响应或 null
  */
 export function createPreflightResponse(request) {
 	if (!isPreflightRequest(request)) {
 		return null;
+	}
+
+	let pathname = '';
+	try {
+		pathname = new URL(request.url).pathname;
+	} catch {
+		pathname = '';
+	}
+
+	const agentRoute = classifyAgentRoute(pathname);
+	if (agentRoute?.kind === 'agent-bearer') {
+		return new Response(null, {
+			status: 204,
+			headers: {
+				'Access-Control-Allow-Origin': '*',
+				'Access-Control-Allow-Methods': agentRoute.methods.join(', '),
+				'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept, X-Language',
+				'Access-Control-Max-Age': '86400',
+				'Cache-Control': 'no-store',
+			},
+		});
+	}
+
+	if (agentRoute?.kind === 'mcp') {
+		const origin = request.headers.get('Origin');
+		if (origin !== null && !isExactSameOrigin(origin, request)) {
+			return new Response('CORS policy violation', {
+				status: 403,
+				headers: {
+					'Content-Type': 'text/plain',
+					'Cache-Control': 'no-store',
+				},
+			});
+		}
+		const headers = {
+			'Access-Control-Allow-Methods': 'POST, OPTIONS',
+			'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept, X-Language, MCP-Protocol-Version',
+			'Access-Control-Max-Age': '86400',
+			'Cache-Control': 'no-store',
+		};
+		if (origin !== null) {
+			headers['Access-Control-Allow-Origin'] = origin;
+			headers.Vary = 'Origin';
+		}
+		return new Response(null, { status: 204, headers });
 	}
 
 	const headers = getCorsPreflightHeaders(request);

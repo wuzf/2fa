@@ -15,6 +15,7 @@
     "build": "node scripts/build-release.js",
     "build:minify": "node scripts/build-release.js --minify",
     "build:extension": "node scripts/build-extension.js",
+    "build:extension:agent": "node scripts/build-agent-extension.js",
     "icons:extension": "node scripts/generate-extension-icons.js",
     "package:extension": "node scripts/package-extensions.js",
     "test": "vitest",

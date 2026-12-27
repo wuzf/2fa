@@ -1,18 +1,25 @@
 import { isPlainObject, sanitizeAccountList } from '../shared/protocol.js';
 import { getConnectionStatus } from '../shared/storage.js';
 import { generateTotpCode, generateTotpCodes, listTotpAccounts, serializeBridgeError } from '../bridge/api.js';
+import { generateTokenCode, generateTokenCodes, listTokenAccounts } from '../bridge/token-api.js';
 import { runOfflineOperation, getOfflineSourceRevision, getOfflineSourceChangeToken, getOfflineClockRevision } from './offline-source.js';
 import { getConfigurationGeneration } from './generation.js';
 import { ExtensionError } from './errors.js';
 import { requireSettings, validateFlowConfiguration, assertCurrentGeneration, validateOfflineConfiguration } from './configuration.js';
 import { withTimeout } from './browser-access.js';
 
-// Route session/local reads and validate returned codes without owning a target
+// Route session/local/token reads and validate returned codes without owning a target
 // document or consuming a user-action nonce.
 const SOURCE_OPERATIONS = Object.freeze({
 	list: listTotpAccounts,
 	generate: generateTotpCode,
 	generateMany: generateTotpCodes,
+});
+
+const TOKEN_OPERATIONS = Object.freeze({
+	list: listTokenAccounts,
+	generate: generateTokenCode,
+	generateMany: generateTokenCodes,
 });
 
 function offlineGenerationCheck(configuration, signal) {
@@ -79,7 +86,17 @@ export async function requestSource(configuration, kind, payload = {}, onGenerat
 				return runOfflineOperation(kind, options);
 			}
 		};
-		data = await withTimeout(connection.mode === 'offline' ? read() : SOURCE_OPERATIONS[kind](options), 'SOURCE_UNAVAILABLE', controller);
+		let sourcePromise;
+		if (connection.mode === 'offline') {
+			sourcePromise = read();
+		} else if (connection.mode === 'token') {
+			sourcePromise = TOKEN_OPERATIONS[kind](options);
+		} else if (connection.mode === 'session') {
+			sourcePromise = SOURCE_OPERATIONS[kind](options);
+		} else {
+			throw new ExtensionError('INVALID_REQUEST');
+		}
+		data = await withTimeout(sourcePromise, 'SOURCE_UNAVAILABLE', controller);
 	} catch (error) {
 		await validateFlowConfiguration(configuration);
 		if (error instanceof ExtensionError) {
@@ -147,7 +164,7 @@ export function validateGeneratedCode(data, account, { startedWallTime, received
 		data.digits !== digits ||
 		data.code.length !== digits ||
 		!codePattern.test(data.code) ||
-		![30, 60, 120].includes(data.period) ||
+		(data.dualTimestamp === true ? !Number.isInteger(data.period) || data.period <= 0 : ![30, 60, 120].includes(data.period)) ||
 		!Number.isFinite(data.remainingMs) ||
 		data.remainingMs > data.period * 1000 ||
 		data.remainingMs < 0 ||
@@ -165,6 +182,38 @@ export function validateGeneratedCode(data, account, { startedWallTime, received
 			: Object.hasOwn(data, 'nextCode'))
 	) {
 		throw new ExtensionError('INVALID_RESPONSE');
+	}
+	if (data.dualTimestamp === true) {
+		const expiresAt = data.expiresAt;
+		if (
+			!Number.isFinite(expiresAt) ||
+			expiresAt - receivedAt < 1000 ||
+			(includeNext &&
+				(!Number.isFinite(data.nextStartsAt) ||
+					!Number.isFinite(data.nextExpiresAt) ||
+					data.nextStartsAt < expiresAt ||
+					data.nextExpiresAt !== expiresAt + data.period * 1000 ||
+					data.nextExpiresAt <= data.nextStartsAt))
+		) {
+			if (Number.isFinite(expiresAt) && expiresAt - receivedAt < 1000) {
+				throw new ExtensionError('CODE_EXPIRED');
+			}
+			throw new ExtensionError('INVALID_RESPONSE');
+		}
+		return {
+			code: data.code,
+			expiresAt,
+			digits,
+			period: data.period,
+			dualTimestamp: true,
+			...(includeNext
+				? {
+						nextCode: data.nextCode,
+						nextStartsAt: data.nextStartsAt,
+						nextExpiresAt: data.nextExpiresAt,
+					}
+				: {}),
+		};
 	}
 	// Bridge remainingMs starts after generation, so only delivery time elapses
 	// from this anchor. Subtracting the entire request would advance nextStartsAt.

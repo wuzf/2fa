@@ -12,6 +12,7 @@ export const KV_KEYS = {
 	SECRETS: 'secrets',
 	PASSWORD: 'password',
 	SETTINGS: 'settings',
+	AGENT_TOKENS: 'agent_tokens',
 
 	// Backup keys
 	BACKUP_PREFIX: 'backup:',

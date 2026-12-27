@@ -49,6 +49,57 @@ let closed = false;
 let sourceRecoveryError = null;
 let closeTimer = null;
 let clockVerificationPending = false;
+let initialUrlParamsApplied = false;
+let controlledAutofillRan = false;
+
+const popupParams = new URLSearchParams(globalThis.location?.search || '');
+const initialSearchQuery = (popupParams.has('q') ? popupParams.get('q') : popupParams.get('query'))?.trim() || '';
+const requestedAccountId = popupParams.get('accountId')?.trim() || null;
+const parsedTabId = popupParams.has('tabId') ? Number(popupParams.get('tabId')) : null;
+const explicitTabId = Number.isInteger(parsedTabId) && parsedTabId > 0 ? parsedTabId : null;
+const isControlledAgentRequest = __AGENT_BUILD__ && (explicitTabId !== null || popupParams.get('autofill') === '1');
+const requestedAutofill = __AGENT_BUILD__ && popupParams.get('autofill') === '1';
+
+function createInitiatorNonce() {
+	const bytes = new Uint8Array(16);
+	crypto.getRandomValues(bytes);
+	return Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('');
+}
+const initiatorNonce = isControlledAgentRequest ? createInitiatorNonce() : null;
+
+function setAgentStatus(status, errorCode = null) {
+	document.documentElement.setAttribute('data-agent-status', status);
+	if (errorCode) {
+		document.documentElement.setAttribute('data-agent-error-code', String(errorCode));
+	} else {
+		document.documentElement.removeAttribute('data-agent-error-code');
+	}
+}
+setAgentStatus('loading');
+
+function buildStartMessage({ preferCache = true, refreshSource = true } = {}) {
+	if (__AGENT_BUILD__ && isControlledAgentRequest) {
+		return {
+			type: 'START_CONTROLLED_FLOW',
+			targetTabId: explicitTabId,
+			initiatorNonce,
+			preferCache,
+			refreshSource,
+		};
+	}
+	return { type: MESSAGE.START_FLOW, preferCache, refreshSource };
+}
+
+function buildCopyMessage({ single, nonce, account, accounts: accountList, includeNext }) {
+	if (__AGENT_BUILD__ && session.flow?.controlled) {
+		return single
+			? { type: 'CONTROLLED_COPY_ACCOUNT_CODE', nonce, initiatorNonce, account, includeNext }
+			: { type: 'CONTROLLED_COPY_ACCOUNT_CODES', nonce, initiatorNonce, accounts: accountList, includeNext };
+	}
+	return single
+		? { type: MESSAGE.COPY_ACCOUNT_CODE, nonce, account, includeNext }
+		: { type: MESSAGE.COPY_ACCOUNT_CODES, nonce, accounts: accountList, includeNext };
+}
 const SOURCE_RECOVERY_CODES = new Set([
 	'SOURCE_TAB_MISSING',
 	'SOURCE_TAB_INACTIVE',
@@ -158,6 +209,7 @@ function onPreviewState(state) {
 }
 const session = createFlowSession({
 	send,
+	buildStartMessage,
 	onRenewed() {
 		renderOfflineState();
 		renderAccountWarning();
@@ -173,6 +225,7 @@ const accounts = createAccountsController({
 	onPreviewState,
 	onError: (error) => setStatus(error, 'error'),
 	autofillScope: () => autofill.coverage(),
+	buildCopyMessage,
 });
 const source = createSourceController({
 	instanceLink: elements.instanceLink,
@@ -273,7 +326,7 @@ async function start({ expectedFlow = null, refreshSource = true, preserveView =
 			// START_FLOW replaces the shared nonce. If a user starts filling while
 			// this local read is pending, that queued fill must obtain its own flow.
 			session.consume();
-			return send({ type: MESSAGE.START_FLOW, preferCache: true, refreshSource });
+			return send(buildStartMessage({ preferCache: true, refreshSource }));
 		});
 		if (closed || version !== session.version || configurationVersion !== source.configurationVersion) {
 			return;
@@ -306,7 +359,12 @@ async function start({ expectedFlow = null, refreshSource = true, preserveView =
 		elements.setup.hidden = true;
 		elements.openSource.hidden = true;
 		sourceRecoveryError = null;
-		accounts.configure(view);
+		const effectiveView =
+			view || (!initialUrlParamsApplied && initialSearchQuery ? { query: initialSearchQuery, scope: 'all', scrollTop: 0 } : null);
+		if (!initialUrlParamsApplied) {
+			initialUrlParamsApplied = true;
+		}
+		accounts.configure(effectiveView);
 		const boundCount = session.flow.boundAccountIds?.length || (session.flow.boundAccountId ? 1 : 0);
 		renderPageHint(session.flow.canFill === false);
 		renderKeyboardHelp();
@@ -315,9 +373,23 @@ async function start({ expectedFlow = null, refreshSource = true, preserveView =
 		if (session.flow.accounts.length === 0) {
 			accounts.clear();
 			setStatus(() => t('popupNoAccounts'), 'notice');
+			setAgentStatus('no_match');
 		} else {
 			setStatus(() => (boundCount > 1 ? tPlural('popupBoundAccounts', boundCount) : t('popupChooseAction')));
 			accounts.render();
+			const visibleChoices = accounts.getVisibleChoices();
+			if (requestedAccountId) {
+				accounts.selectCard(requestedAccountId);
+			} else if (visibleChoices.length === 1) {
+				accounts.selectCard(visibleChoices[0].account.id);
+			}
+			if (visibleChoices.length === 0) {
+				setAgentStatus('no_match');
+			} else if (session.flow.canFill === false) {
+				setAgentStatus('view_only', session.flow.controlledBlockReason || null);
+			} else {
+				setAgentStatus('ready');
+			}
 			// Catch notifications from an icon download that finished during startup.
 			source.queueIcons();
 		}
@@ -340,6 +412,10 @@ async function start({ expectedFlow = null, refreshSource = true, preserveView =
 		if (session.flow.offlineStatus?.clockStatus === 'unavailable') {
 			showSourceRecovery({ code: 'CLOCK_UNAVAILABLE', i18nKey: 'popupClockRetry' });
 		}
+		if (__AGENT_BUILD__ && requestedAutofill && !controlledAutofillRan) {
+			controlledAutofillRan = true;
+			void runControlledAutofill();
+		}
 		// Clicking the toolbar icon always keeps the popup open so the user can
 		// inspect codes, switch accounts, fix a wrong binding, or disable autofill.
 		// Page autofill is handled by the content script and Ctrl+Shift+U.
@@ -353,9 +429,11 @@ async function start({ expectedFlow = null, refreshSource = true, preserveView =
 		if (error.code === 'NOT_CONFIGURED') {
 			elements.setup.hidden = false;
 			setStatus(() => t('popupConnectFirst'), 'notice');
+			setAgentStatus('error', 'NOT_CONFIGURED');
 			return;
 		}
 		setStatus(error, 'error');
+		setAgentStatus('error', error.code || 'UNKNOWN_ERROR');
 		elements.actions.hidden = false;
 		showSourceRecovery(error);
 		if (SOURCE_RECOVERY_CODES.has(error.code) || ['PERMISSION_REQUIRED', 'INVALID_RESPONSE'].includes(error.code)) {
@@ -382,14 +460,90 @@ async function start({ expectedFlow = null, refreshSource = true, preserveView =
 		}
 	}
 }
+async function runControlledAutofill() {
+	if (!__AGENT_BUILD__) {
+		return;
+	}
+	if (closed || !session.flow) {
+		return;
+	}
+	const visibleChoices = accounts.getVisibleChoices();
+	let target = null;
+	if (requestedAccountId) {
+		const exact = session.flow.accounts.find((item) => item.id === requestedAccountId);
+		if (!exact) {
+			setAgentStatus('no_match');
+			return;
+		}
+		target = exact;
+	} else {
+		if (visibleChoices.length === 0) {
+			setAgentStatus('no_match');
+			return;
+		}
+		if (visibleChoices.length > 1) {
+			setAgentStatus('ambiguous');
+			return;
+		}
+		target = visibleChoices[0].account;
+	}
+	accounts.selectCard(target.id);
+	if (target.type === 'STEAM' || session.flow.canFill === false) {
+		setAgentStatus('view_only', session.flow.controlledBlockReason || null);
+		return;
+	}
+	// Controlled fill never calls permissions.request, rememberBinding, or window.close().
+	setBusy(true);
+	setAgentStatus('loading');
+	try {
+		await session.serialize(async () => {
+			if (closed) {
+				return;
+			}
+			await session.ensureFresh(target);
+			if (closed) {
+				return;
+			}
+			session.consume();
+			await send({
+				type: 'CONTROLLED_FILL_ACCOUNT',
+				nonce: session.flow.nonce,
+				initiatorNonce,
+				account: target,
+			});
+		});
+		if (!closed) {
+			setStatus(() => t('popupFilled'), 'success');
+			setAgentStatus('filled');
+		}
+	} catch (error) {
+		if (!closed) {
+			const code = error?.code || 'FILL_FAILED';
+			const viewOnlyCodes = new Set(['ACCOUNT_EMAIL_UNVERIFIABLE', 'ACCOUNT_SITE_MISMATCH', 'PERMISSION_REQUIRED', 'AUTOFILL_NOT_ENABLED']);
+			setStatus(error, 'error');
+			setAgentStatus(viewOnlyCodes.has(code) ? 'view_only' : 'error', code);
+		}
+	} finally {
+		if (!closed) {
+			setBusy(false);
+			if (session.flow && !elements.accountSection.hidden) {
+				accounts.render();
+				accounts.resume();
+			}
+		}
+	}
+}
+
 async function fill(account, confirmFocused = false) {
 	if (busy || closed || source.clockRefreshPending || session.flow?.canFill === false) {
 		return;
 	}
+	const isControlledFill = Boolean(__AGENT_BUILD__ && session.flow?.controlled);
 	// "Autofill this account on this website" on a page without a grant asks
 	// for one now, before the first await: the browser only opens its
 	// permission prompt within this click.
-	const authorization = !confirmFocused && accounts.authorizesAutofill(account.id) ? autofill.authorizeWithFill(account) : null;
+	const authorization =
+		!isControlledFill && !confirmFocused && accounts.authorizesAutofill(account.id) ? autofill.authorizeWithFill(account) : null;
 	accounts.pause();
 	accounts.hideToast();
 	setBusy(true);
@@ -407,6 +561,18 @@ async function fill(account, confirmFocused = false) {
 			if (closed) {
 				return;
 			}
+			session.consume();
+			const nonce = session.flow.nonce;
+			if (__AGENT_BUILD__ && session.flow.controlled) {
+				await send({
+					type: 'CONTROLLED_FILL_ACCOUNT',
+					nonce,
+					initiatorNonce,
+					account,
+				});
+				setAgentStatus('filled');
+				return;
+			}
 			// A preview may renew the flow after another popup creates a binding.
 			// The checkbox now describes this account. Hidden controls preserve its
 			// saved choice without creating a new one; if filling fails, the visible
@@ -417,8 +583,6 @@ async function fill(account, confirmFocused = false) {
 				: elements.remember.closest('label').hidden
 					? boundAccountIds().includes(account.id)
 					: rememberChoice;
-			session.consume();
-			const nonce = session.flow.nonce;
 			// The background can verify the visible Android popup owns this
 			// manual request while its full-screen view covers the target page.
 			document.documentElement.dataset.manualFillNonce = nonce;
@@ -447,7 +611,7 @@ async function fill(account, confirmFocused = false) {
 				return;
 			}
 		}
-		if (!keepOpenForAuthorization) {
+		if (!keepOpenForAuthorization && !isControlledFill) {
 			// Leave time to read that autofill is now on.
 			closeTimer = setTimeout(() => window.close(), authorization ? 1500 : 450);
 		}

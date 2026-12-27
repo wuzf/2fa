@@ -2623,5 +2623,135 @@ export function getModalStyles() {
         font-size: 20px;
       }
     }
+
+    .settings-checkbox-field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-primary);
+      cursor: pointer;
+      margin: 8px 0;
+    }
+
+    .agent-settings-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .agent-whitelist-box {
+      border: 1px solid var(--border-primary);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      max-height: 180px;
+      overflow-y: auto;
+      background: var(--bg-secondary);
+    }
+
+    .agent-account-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .agent-account-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .agent-form-actions,
+    .agent-snippet-actions,
+    .agent-token-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .agent-reveal-box {
+      margin-top: 12px;
+      padding: 12px;
+      border: 1px solid var(--border-focus);
+      border-radius: var(--radius-md);
+      background: var(--bg-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .agent-reveal-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .agent-copy-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .agent-mono-input {
+      flex: 1;
+      min-width: 0;
+      font-family: monospace;
+      font-size: 12px;
+      padding: 6px 8px;
+      border: 1px solid var(--input-border);
+      border-radius: var(--radius-sm);
+      background: var(--input-bg);
+      color: var(--input-text);
+    }
+
+    .agent-list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .agent-token-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .agent-token-card {
+      border: 1px solid var(--border-primary);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      background: var(--bg-secondary);
+    }
+
+    .agent-token-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .agent-token-prefix {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .agent-token-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .agent-pairing-countdown {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary);
+    }
   `;
 }

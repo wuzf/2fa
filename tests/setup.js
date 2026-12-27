@@ -53,5 +53,9 @@ if (typeof globalThis.performance === 'undefined' || typeof globalThis.performan
   };
 }
 
+if (typeof globalThis.__AGENT_BUILD__ === 'undefined') {
+  globalThis.__AGENT_BUILD__ = false;
+}
+
 console.log('✅ Vitest setup complete - Web Crypto API ready');
 

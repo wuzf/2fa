@@ -85,6 +85,9 @@ export function getSettingsCode() {
         const input = document.getElementById(id);
         if (input) input.value = '';
       });
+      const revokeAgentCheckbox = document.getElementById('revokeAgentTokensOnPasswordChange');
+      if (revokeAgentCheckbox) revokeAgentCheckbox.checked = false;
+      if (typeof clearAgentRevealState === 'function') clearAgentRevealState();
       for (const state of Object.values(numericPreferences)) {
         if (state.timer !== null) clearTimeout(state.timer);
         state.timer = null;
@@ -173,6 +176,12 @@ export function getSettingsCode() {
       if (tabName === 'custom-code') {
         loadCustomCode();
       }
+      if (tabName !== 'agent' && typeof clearAgentRevealState === 'function') {
+        clearAgentRevealState();
+      }
+      if (tabName === 'agent' && typeof window !== 'undefined' && typeof window.initAgentSettingsPanel === 'function') {
+        void window.initAgentSettingsPanel();
+      }
       if (tabName === 'about' && typeof renderAboutPanel === 'function') {
         renderAboutPanel();
       }
@@ -198,6 +207,7 @@ export function getSettingsCode() {
       const button = document.getElementById('changePasswordBtn');
       if (button) button.textContent = t(button.disabled ? 'changePasswordSubmitting' : 'changePasswordBtn');
       updateCustomCodeControls();
+      if (typeof notifyAgentLanguageChanged === 'function') notifyAgentLanguageChanged();
     }
 
     function updateCustomCodeControls() {
@@ -845,10 +855,11 @@ export function getSettingsCode() {
       resultEl.style.display = 'none';
 
       try {
+        const revokeAgentTokens = Boolean(document.getElementById('revokeAgentTokensOnPasswordChange')?.checked);
         const response = await authenticatedFetch('/api/change-password', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
+          body: JSON.stringify({ currentPassword, newPassword, confirmPassword, revokeAgentTokens }),
         });
 
         const data = await response.json();
@@ -862,6 +873,8 @@ export function getSettingsCode() {
           document.getElementById('settingsCurrentPassword').value = '';
           document.getElementById('settingsNewPassword').value = '';
           document.getElementById('settingsConfirmPassword').value = '';
+          const revokeCheckbox = document.getElementById('revokeAgentTokensOnPasswordChange');
+          if (revokeCheckbox) revokeCheckbox.checked = false;
 
           // 延迟后退出登录
           setTimeout(() => {

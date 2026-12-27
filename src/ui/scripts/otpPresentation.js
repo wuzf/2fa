@@ -595,6 +595,69 @@ export function getOTPPresentationCode() {
     }
 
 
+    function clearCardAgentOtpAttributes(card) {
+      if (!card || typeof card.removeAttribute !== 'function') return;
+      card.removeAttribute('data-otp-code');
+      card.removeAttribute('data-otp-next-code');
+      card.removeAttribute('data-otp-valid-until');
+      card.removeAttribute('data-otp-period');
+    }
+
+    function clearAllCardAgentOtpAttributes() {
+      if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+      document.querySelectorAll('.secret-card[data-account-id]').forEach(clearCardAgentOtpAttributes);
+    }
+
+    function syncCardAgentOtpAttributes(secretId, record, otpElement) {
+      if (typeof document === 'undefined') return;
+      const card = (otpElement && typeof otpElement.closest === 'function' ? otpElement.closest('.secret-card') : null) ||
+        (typeof document.querySelector === 'function'
+          ? Array.from(document.querySelectorAll('.secret-card[data-account-id]')).find(el => el.getAttribute('data-account-id') === String(secretId))
+          : null);
+      if (!card || typeof card.setAttribute !== 'function') return;
+      const verified = typeof isOnlineSessionVerified === 'function' && isOnlineSessionVerified();
+      if (!verified || !record || typeof record.current !== 'string' || !isValidOTPAnimationToken(record.current, record.digits, record.kind)) {
+        clearCardAgentOtpAttributes(card);
+        return;
+      }
+      const kind = String(record.kind || 'TOTP').toUpperCase();
+      card.setAttribute('data-otp-type', kind);
+      card.setAttribute('data-otp-code', record.current.replace(/\\s+/g, ''));
+      if (kind === 'HOTP') {
+        card.removeAttribute('data-otp-next-code');
+        card.removeAttribute('data-otp-valid-until');
+        card.removeAttribute('data-otp-period');
+      } else {
+        if (typeof record.next === 'string' && isValidOTPAnimationToken(record.next, record.digits, record.kind)) {
+          card.setAttribute('data-otp-next-code', record.next.replace(/\\s+/g, ''));
+        } else {
+          card.removeAttribute('data-otp-next-code');
+        }
+        const period = Number(record.period) || 30;
+        const validUntil = (record.window + 1) * period * 1000;
+        card.setAttribute('data-otp-valid-until', String(validUntil));
+        card.setAttribute('data-otp-period', String(period));
+      }
+    }
+
+    function syncAllCardAgentOtpAttributes(verified) {
+      if (!verified) {
+        clearAllCardAgentOtpAttributes();
+        return;
+      }
+      if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+      const engine = getOtpEngine();
+      document.querySelectorAll('.secret-card[data-account-id]').forEach(card => {
+        const id = card.getAttribute('data-account-id');
+        if (!id) return;
+        syncCardAgentOtpAttributes(id, engine.readCommitted(id), document.getElementById('otp-' + id));
+      });
+    }
+
+    if (typeof onAgentSessionChange === 'function') {
+      onAgentSessionChange(verified => syncAllCardAgentOtpAttributes(verified));
+    }
+
     function renderCommittedOTP(secretId, record, { animate = false, animationBatch = null } = {}) {
       if (!record || typeof document === 'undefined') return;
       const otpElement = document.getElementById('otp-' + secretId);
@@ -618,6 +681,7 @@ export function getOTPPresentationCode() {
       }
       if (otpElement) otpElement.textContent = record.current;
       if (nextOtpElement) nextOtpElement.textContent = record.next;
+      syncCardAgentOtpAttributes(secretId, record, otpElement);
       if (!isHOTP && otpElement && nextOtpElement) {
         otpTransitionStates.set(otpElement, { window: record.window, period: record.period,
           clockGeneration: record.clockGeneration, nextToken: record.next });
@@ -645,6 +709,7 @@ export function getOTPPresentationCode() {
             clearOTPAnimationTimer(element);
             if (element) element.textContent = '-'.repeat(change.digits || change.before?.digits || 6);
           });
+          syncCardAgentOtpAttributes(change.id, null, document.getElementById('otp-' + change.id));
         }
       });
       animationBatch.released = true;

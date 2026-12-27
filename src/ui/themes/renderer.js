@@ -30,9 +30,17 @@ export function createAccountRenderer() {
 					'</button>',
 			)
 			.join('');
+		const accountAttr = escape(model.account || '');
+		const otpType = escape(String(model.type || (model.isHOTP ? 'HOTP' : 'TOTP')).toUpperCase());
 		return (
 			'<div class="secret-card" data-part="account" data-account-id="' +
 			id +
+			'" data-service-name="' +
+			name +
+			'" data-account-name="' +
+			accountAttr +
+			'" data-otp-type="' +
+			otpType +
 			'" title="' +
 			label('cardCopyTooltip', 'Copy code') +
 			'">' +

@@ -16,6 +16,7 @@ import { getInstanceOrigins, getConnectionStatus } from '../shared/storage.js';
 import { createSiteSettings } from './site-settings.js';
 import { createConnectionChecks } from './connection-check.js';
 import { resolveStoreReviewUrl } from './store-review-url.js';
+import { initAutoconfigPanel } from './autoconfig.js';
 
 const elements = {
 	language: document.getElementById('extension-language'),
@@ -34,6 +35,11 @@ const elements = {
 	privacyContent: document.getElementById('privacy-content'),
 	importOffline: document.getElementById('import-offline'),
 	offlineEnabled: document.getElementById('offline-enabled'),
+	tokenEnabled: document.getElementById('token-enabled'),
+	tokenConfigPanel: document.getElementById('token-config-panel'),
+	agentTokenInput: document.getElementById('agent-token-input'),
+	agentTokenStatus: document.getElementById('agent-token-status'),
+	clearAgentToken: document.getElementById('clear-agent-token'),
 	saved: document.getElementById('saved-instances'),
 	savedWrapper: document.getElementById('saved-instances-wrapper'),
 	setupGuide: document.getElementById('setup-guide'),
@@ -87,6 +93,7 @@ let offlineCacheStatus = null;
 let settingsRefreshPending = false;
 let settingsRefreshRunning = false;
 let settingsRevision = 0;
+let tokenConfiguredForDisplayedOrigin = false;
 // Explicit choices belong to this edit session and their normalized instance.
 const connectionDraftModes = new Map();
 // Partially typed hostnames can already be valid origins.
@@ -178,7 +185,39 @@ function showAccountStatus(count, unavailableCount = 0, offline = false, clockSt
 }
 
 function selectedConnectionMode() {
+	if (elements.tokenEnabled?.checked) {
+		return 'token';
+	}
 	return elements.offlineEnabled.checked ? 'offline' : 'session';
+}
+
+function renderTokenPanel() {
+	const isToken = Boolean(elements.tokenEnabled?.checked);
+	if (elements.tokenConfigPanel) {
+		elements.tokenConfigPanel.hidden = !isToken;
+	}
+	if (elements.clearAgentToken) {
+		elements.clearAgentToken.hidden = !isToken || !tokenConfiguredForDisplayedOrigin;
+	}
+	if (elements.agentTokenStatus) {
+		elements.agentTokenStatus.hidden = !isToken || !tokenConfiguredForDisplayedOrigin;
+		elements.agentTokenStatus.textContent = tokenConfiguredForDisplayedOrigin ? t('optionsTokenSaved') : '';
+	}
+}
+
+async function refreshAgentTokenStatus(origin) {
+	if (!origin || !elements.tokenEnabled) {
+		tokenConfiguredForDisplayedOrigin = false;
+		renderTokenPanel();
+		return;
+	}
+	try {
+		const status = await send({ type: MESSAGE.GET_AGENT_TOKEN_STATUS, instanceOrigin: origin });
+		tokenConfiguredForDisplayedOrigin = status?.configured === true;
+	} catch {
+		tokenConfiguredForDisplayedOrigin = false;
+	}
+	renderTokenPanel();
 }
 
 function rememberConnectionDraft() {
@@ -268,6 +307,9 @@ function setBusy(busy) {
 		button.disabled = busy || connectionLoading || connectionLoadFailed;
 	}
 	elements.offlineEnabled.disabled = busy || connectionLoading || connectionLoadFailed;
+	if (elements.tokenEnabled) {
+		elements.tokenEnabled.disabled = busy || connectionLoading || connectionLoadFailed;
+	}
 	if (!busy) {
 		void flushSettingsRefresh();
 		void flushOfflineUpdate();
@@ -373,7 +415,7 @@ function onOfflineStorageChanged(changes, areaName) {
 	if (optionsClosed || areaName !== 'local') {
 		return;
 	}
-	if (changes.settings || changes.offlineInstances) {
+	if (changes.settings || changes.offlineInstances || changes.instanceConnections) {
 		settingsRevision += 1;
 		settingsRefreshPending = true;
 		void flushSettingsRefresh();
@@ -415,6 +457,18 @@ async function refreshSavedSettings({ discardDraft = false } = {}) {
 		displayedConnectionOrigin = currentOrigin;
 		elements.input.value = currentOrigin || '';
 		elements.offlineEnabled.checked = currentConnectionMode === 'offline';
+		if (elements.tokenEnabled) {
+			elements.tokenEnabled.checked = currentConnectionMode === 'token';
+		}
+		if (elements.agentTokenInput) {
+			elements.agentTokenInput.value = '';
+		}
+		if (currentOrigin && currentConnectionMode === 'token') {
+			await refreshAgentTokenStatus(currentOrigin);
+		} else {
+			tokenConfiguredForDisplayedOrigin = false;
+			renderTokenPanel();
+		}
 	}
 	renderConnectionLayout();
 	elements.open.hidden = !currentOrigin || keepDraft;
@@ -498,6 +552,9 @@ function cancelConnectionLoad() {
 		button.disabled = optionsBusy;
 	}
 	elements.offlineEnabled.disabled = optionsBusy;
+	if (elements.tokenEnabled) {
+		elements.tokenEnabled.disabled = optionsBusy;
+	}
 }
 async function loadConnection(origin) {
 	const version = ++connectionVersion;
@@ -512,9 +569,19 @@ async function loadConnection(origin) {
 		if (version !== connectionVersion) {
 			return;
 		}
-		elements.offlineEnabled.checked = (addressInputDraftMode ?? connectionDraftModes.get(origin) ?? connection.mode) === 'offline';
+		const effectiveMode = addressInputDraftMode ?? connectionDraftModes.get(origin) ?? connection.mode;
+		elements.offlineEnabled.checked = effectiveMode === 'offline';
+		if (elements.tokenEnabled) {
+			elements.tokenEnabled.checked = effectiveMode === 'token';
+		}
 		if (origin === currentOrigin) {
 			currentConnectionMode = connection.mode;
+		}
+		if (effectiveMode === 'token') {
+			await refreshAgentTokenStatus(origin);
+		} else {
+			tokenConfiguredForDisplayedOrigin = false;
+			renderTokenPanel();
 		}
 		renderOfflineRecovery();
 		if (connection.mode === 'offline' && origin === currentOrigin) {
@@ -539,6 +606,9 @@ async function loadConnection(origin) {
 				button.disabled = optionsBusy || connectionLoadFailed;
 			}
 			elements.offlineEnabled.disabled = optionsBusy || connectionLoadFailed;
+			if (elements.tokenEnabled) {
+				elements.tokenEnabled.disabled = optionsBusy || connectionLoadFailed;
+			}
 			void flushOfflineUpdate();
 			void checks.flush();
 		}
@@ -567,12 +637,27 @@ async function load() {
 		}
 	} else {
 		elements.offlineEnabled.checked = false;
+		if (elements.tokenEnabled) {
+			elements.tokenEnabled.checked = false;
+		}
+		tokenConfiguredForDisplayedOrigin = false;
+		renderTokenPanel();
 		renderOfflineRecovery();
 	}
 	await sites.refreshBindings();
 	await renderInstances();
 	if (optionsClosed || revision !== settingsRevision) {
 		return;
+	}
+	if (__AGENT_BUILD__) {
+		initAutoconfigPanel({
+			document,
+			send,
+			getCurrentOrigin: () => currentOrigin,
+			async onPaired() {
+				await refreshSavedSettings({ discardDraft: true });
+			},
+		});
 	}
 	if (currentOrigin && !connectionLoadFailed) {
 		checks.request();
@@ -594,7 +679,12 @@ elements.form.addEventListener('submit', async (event) => {
 	try {
 		const instanceOrigin = normalizeConnectionAddress(elements.input.value);
 		const connection = { mode: selectedConnectionMode() };
-		const checkingCurrent = !editingConnection && instanceOrigin === currentOrigin && connection.mode === currentConnectionMode;
+		const typedToken = elements.agentTokenInput?.value?.trim() || '';
+		const checkingCurrent =
+			!editingConnection &&
+			instanceOrigin === currentOrigin &&
+			connection.mode === currentConnectionMode &&
+			!(connection.mode === 'token' && typedToken);
 		const pattern = originToPermissionPattern(instanceOrigin);
 		setStatus('optionsConnecting');
 		const granted = await chrome.permissions.request({ origins: [pattern] });
@@ -611,6 +701,20 @@ elements.form.addEventListener('submit', async (event) => {
 			}
 			await checks.check();
 			return;
+		}
+		if (connection.mode === 'token') {
+			if (typedToken) {
+				await send({ type: MESSAGE.SAVE_AGENT_TOKEN, instanceOrigin, token: typedToken });
+				if (elements.agentTokenInput) {
+					elements.agentTokenInput.value = '';
+				}
+				tokenConfiguredForDisplayedOrigin = true;
+			} else if (!tokenConfiguredForDisplayedOrigin) {
+				const tokenState = await send({ type: MESSAGE.GET_AGENT_TOKEN_STATUS, instanceOrigin }).catch(() => ({ configured: false }));
+				if (!tokenState?.configured) {
+					throw translationError('error_TOKEN_INVALID');
+				}
+			}
 		}
 		const result = await send({ type: MESSAGE.SAVE_INSTANCE, instanceOrigin, connection });
 		currentOrigin = result.instanceOrigin;
@@ -723,6 +827,10 @@ elements.saved.addEventListener('change', () => {
 
 elements.offlineEnabled.addEventListener('change', async () => {
 	const enabled = elements.offlineEnabled.checked;
+	if (enabled && elements.tokenEnabled?.checked) {
+		elements.tokenEnabled.checked = false;
+		renderTokenPanel();
+	}
 	const applyImmediately =
 		currentOrigin &&
 		!editingConnection &&
@@ -787,6 +895,45 @@ elements.offlineEnabled.addEventListener('change', async () => {
 		}
 	}
 });
+elements.tokenEnabled?.addEventListener('change', async () => {
+	if (optionsBusy) {
+		elements.tokenEnabled.checked = currentConnectionMode === 'token';
+		renderTokenPanel();
+		return;
+	}
+	if (elements.tokenEnabled.checked) {
+		elements.offlineEnabled.checked = false;
+	}
+	editingConnection = true;
+	markFormEdited();
+	rememberConnectionDraft();
+	renderConnectionLayout();
+	renderTokenPanel();
+	if (elements.tokenEnabled.checked && displayedConnectionOrigin) {
+		await refreshAgentTokenStatus(displayedConnectionOrigin);
+	}
+});
+
+elements.clearAgentToken?.addEventListener('click', async () => {
+	if (optionsBusy || !displayedConnectionOrigin) {
+		return;
+	}
+	setBusy(true);
+	try {
+		await send({ type: MESSAGE.CLEAR_AGENT_TOKEN, instanceOrigin: displayedConnectionOrigin });
+		tokenConfiguredForDisplayedOrigin = false;
+		if (elements.agentTokenInput) {
+			elements.agentTokenInput.value = '';
+		}
+		renderTokenPanel();
+		setStatus('optionsTokenCleared', 'notice');
+	} catch (error) {
+		showConnectionError(error);
+	} finally {
+		setBusy(false);
+	}
+});
+
 elements.input.addEventListener('input', () => {
 	editingConnection = true;
 	renderConnectionLayout();

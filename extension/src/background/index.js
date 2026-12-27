@@ -39,6 +39,14 @@ import {
 	saveSettings,
 	setFavorite,
 } from '../shared/storage.js';
+import { deleteAgentToken, hasAgentToken, saveAgentToken } from '../shared/token-vault.js';
+import {
+	clearControlledTasks,
+	controlledCopyAccountCode,
+	controlledCopyAccountCodes,
+	controlledFillAccount,
+	startControlledFlow,
+} from './controlled-workflow.js';
 import {
 	ExtensionError,
 	checkInstance,
@@ -61,7 +69,13 @@ import { originFromTabUrl, permissionPatternCoversOrigin } from '../shared/origi
 
 const storageReady = lockStorageToTrustedContexts();
 let configurationQueue = Promise.resolve();
-const CONFIGURATION_MESSAGES = [MESSAGE.SAVE_INSTANCE, MESSAGE.CLEAR_OFFLINE, MESSAGE.SET_AUTOFILL_SITE];
+const CONFIGURATION_MESSAGES = [
+	MESSAGE.SAVE_INSTANCE,
+	MESSAGE.CLEAR_OFFLINE,
+	MESSAGE.SET_AUTOFILL_SITE,
+	MESSAGE.SAVE_AGENT_TOKEN,
+	MESSAGE.CLEAR_AGENT_TOKEN,
+];
 // Source listeners must not start while an upgrade is still disconnecting a
 // legacy connection. Keep the rejection on storageReady for every request.
 void storageReady.then(startSourceUpdates).catch(() => {});
@@ -85,7 +99,7 @@ async function saveInstanceFromMessage(message) {
 	const nextOrigin = normalizeInstanceOrigin(message.instanceOrigin);
 	if (
 		message.connection !== undefined &&
-		(!isPlainObject(message.connection) || !['session', 'offline'].includes(message.connection.mode))
+		(!isPlainObject(message.connection) || !['session', 'offline', 'token'].includes(message.connection.mode))
 	) {
 		throw new ExtensionError('INVALID_REQUEST');
 	}
@@ -95,7 +109,7 @@ async function saveInstanceFromMessage(message) {
 		(!isPlainObject(expected) ||
 			typeof expected.instanceOrigin !== 'string' ||
 			!expected.instanceOrigin ||
-			!['session', 'offline'].includes(expected.mode))
+			!['session', 'offline', 'token'].includes(expected.mode))
 	) {
 		throw new ExtensionError('INVALID_REQUEST');
 	}
@@ -116,6 +130,12 @@ async function saveInstanceFromMessage(message) {
 	}
 	if (previous.instanceOrigin !== nextOrigin || message.connection?.mode !== 'offline') {
 		await clearOfflineSource();
+	}
+	if (
+		previous.instanceOrigin &&
+		(previous.instanceOrigin !== nextOrigin || (message.connection !== undefined && message.connection.mode !== 'token'))
+	) {
+		await deleteAgentToken(previous.instanceOrigin).catch(() => {});
 	}
 	await saveSettings(nextOrigin, message.connection);
 	await clearPendingFlow();
@@ -233,7 +253,7 @@ function enableAutofillFromAuthorization(message, checkCurrent) {
 	return setAutofillSiteFromMessage(message, checkCurrent, { authorization: true, beforeActivate });
 }
 
-async function routeMessage(message, generation) {
+async function routeMessage(message, generation, sender) {
 	await storageReady;
 	if (!isPlainObject(message) || typeof message.type !== 'string') {
 		throw new ExtensionError('INVALID_REQUEST');
@@ -246,6 +266,21 @@ async function routeMessage(message, generation) {
 	}
 	if (!CONFIGURATION_MESSAGES.includes(message.type)) {
 		await configurationQueue;
+	}
+
+	if (__AGENT_BUILD__) {
+		if (message.type === 'START_CONTROLLED_FLOW') {
+			return startControlledFlow(message, sender);
+		}
+		if (message.type === 'CONTROLLED_FILL_ACCOUNT') {
+			return controlledFillAccount(message, sender);
+		}
+		if (message.type === 'CONTROLLED_COPY_ACCOUNT_CODE') {
+			return controlledCopyAccountCode(message, sender);
+		}
+		if (message.type === 'CONTROLLED_COPY_ACCOUNT_CODES') {
+			return controlledCopyAccountCodes(message, sender);
+		}
 	}
 
 	switch (message.type) {
@@ -266,6 +301,30 @@ async function routeMessage(message, generation) {
 		}
 		case MESSAGE.GET_SETTINGS:
 			return getSettings();
+		case MESSAGE.GET_AGENT_TOKEN_STATUS: {
+			const origin = message.instanceOrigin ? normalizeInstanceOrigin(message.instanceOrigin) : (await getSettings()).instanceOrigin;
+			return { instanceOrigin: origin || null, configured: origin ? await hasAgentToken(origin) : false };
+		}
+		case MESSAGE.SAVE_AGENT_TOKEN: {
+			const operation = configurationQueue.then(async () => {
+				const origin = normalizeInstanceOrigin(message.instanceOrigin);
+				const result = await saveAgentToken(origin, message.token);
+				await clearPendingFlow();
+				return result;
+			});
+			configurationQueue = operation.catch(() => {});
+			return operation;
+		}
+		case MESSAGE.CLEAR_AGENT_TOKEN: {
+			const operation = configurationQueue.then(async () => {
+				const origin = normalizeInstanceOrigin(message.instanceOrigin);
+				const result = await deleteAgentToken(origin);
+				await clearPendingFlow();
+				return result;
+			});
+			configurationQueue = operation.catch(() => {});
+			return operation;
+		}
 		case MESSAGE.GET_AUTOFILL_CONTEXT:
 			return getAutofillContext();
 		case MESSAGE.GET_AUTOFILL_SITES: {
@@ -393,12 +452,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 		cancelOfflineRequests();
 		invalidateConfigurationGeneration();
 		invalidateAutomaticFlows();
+		if (__AGENT_BUILD__) {
+			clearControlledTasks();
+		}
 	}
 	if (message?.type === MESSAGE.REMOVE_BINDING) {
 		invalidateAutomaticFlows();
+		if (__AGENT_BUILD__) {
+			clearControlledTasks();
+		}
 	}
 
-	routeMessage(message, getConfigurationGeneration())
+	routeMessage(message, getConfigurationGeneration(), sender)
 		.then((data) => sendResponse({ ok: true, data }))
 		.catch(async (error) => sendResponse(await errorResponse(error)));
 	return true;
@@ -457,6 +522,9 @@ chrome.permissions.onRemoved.addListener((removed) => {
 	cancelOfflineRequests();
 	invalidateConfigurationGeneration();
 	invalidateAutomaticFlows();
+	if (__AGENT_BUILD__) {
+		clearControlledTasks();
+	}
 	const removedPatterns = Array.isArray(removed?.origins) ? [...removed.origins] : [];
 	const operation = configurationQueue.then(async () => {
 		await storageReady;

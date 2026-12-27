@@ -373,6 +373,7 @@ export function getCoreCode() {
     }
 
     function discardInvalidSecretsSnapshot() {
+      if (typeof clearOnlineSessionVerified === 'function') clearOnlineSessionVerified('invalid-data');
       secretsReadInvalid = true;
       secretsSnapshotSession = null;
       secretsDisplaySession = null;
@@ -498,6 +499,7 @@ export function getCoreCode() {
         if (!replaceSecretRecords(loaded.secrets, { expectedSession: sessionGeneration, expectedRead: loadGeneration,
           source: 'server', accessVerified: true, hidden: { count: loaded.hiddenCount, records: loaded.hidden }, reason: 'server-read' })) return false;
         secretsReadInvalid = false;
+        if (typeof markOnlineSessionVerified === 'function') markOnlineSessionVerified(sessionGeneration);
         if (typeof syncLanguagePreferenceAfterAuth === 'function') void syncLanguagePreferenceAfterAuth();
         announceHiddenSecrets(loaded.hiddenCount, sessionGeneration, loaded.hidden);
         cacheSecretsLocally();

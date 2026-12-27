@@ -6,7 +6,7 @@ import { getRuntimeTuple } from './runtimeIdentity.js';
 import { hashBytes, stableStringify } from '../themes/schema.js';
 import { SUPPORTED_LANGUAGES } from '../shared/languages.js';
 
-const MODULES = ['appearance', 'import', 'export', 'backup', 'qrcode', 'tools', 'googleMigration'];
+const MODULES = ['appearance', 'import', 'export', 'backup', 'qrcode', 'tools', 'googleMigration', 'agent'];
 const encoder = new TextEncoder();
 
 function failure(code, status = 409) {

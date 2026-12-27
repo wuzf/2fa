@@ -1182,6 +1182,10 @@ function getHTMLBody(appearance = null) {
             <span class="settings-tab-icon">${dialogIcon('code')}</span>
             <span class="settings-tab-text" data-i18n="settingsTabCustomCode">自定义代码</span>
           </button>
+          <button type="button" class="settings-tab" data-tab="agent" onclick="switchSettingsTab('agent')">
+            <span class="settings-tab-icon">${dialogIcon('key')}</span>
+            <span class="settings-tab-text" data-i18n="settingsTabAgent">Agent / API</span>
+          </button>
           <button type="button" class="settings-tab" onclick="showAppearanceEditor()">
             <span class="settings-tab-icon">${dialogIcon('sliders')}</span>
             <span class="settings-tab-text" data-i18n="appearanceTitle">外观与主题</span>
@@ -1230,6 +1234,10 @@ function getHTMLBody(appearance = null) {
                   <label for="settingsConfirmPassword" data-i18n="confirmPasswordLabel">确认新密码</label>
                   <input type="password" id="settingsConfirmPassword" placeholder="请再次输入新密码" data-i18n-placeholder="confirmPasswordPlaceholder" autocomplete="new-password" />
                 </div>
+                <label class="settings-checkbox-field" for="revokeAgentTokensOnPasswordChange">
+                  <input type="checkbox" id="revokeAgentTokensOnPasswordChange" />
+                  <span data-i18n="changePasswordRevokeAgentTokens">同时吊销所有 Agent Token</span>
+                </label>
                 <div id="changePasswordResult" class="change-password-result" style="display: none;"></div>
                 <button class="btn btn-primary" id="changePasswordBtn" onclick="changePassword()" style="width: 100%;" data-i18n="changePasswordBtn">修改密码</button>
               </div>
@@ -1388,6 +1396,11 @@ function getHTMLBody(appearance = null) {
               <h3 class="settings-section-title" data-i18n="pwaInstallBtn">安装到桌面</h3>
               <p class="settings-desc" data-i18n="pwaSectionDesc">以应用形式将 2FA Manager 添加到主屏幕或桌面，支持离线访问。</p>
               <button class="btn btn-primary btn-sm" id="settingsPwaInstallBtn" onclick="triggerPwaInstallFromSettings()" title="暂不可用（浏览器未触发安装提示）" disabled data-i18n-title="pwaUnavailable" data-i18n="pwaInstallBtn">安装到桌面</button>
+            </div>
+          </div>
+          <div class="settings-panel" data-panel="agent">
+            <div id="agentSettingsPanel" class="agent-settings-panel">
+              <p class="settings-desc" data-i18n="loading">加载中...</p>
             </div>
           </div>
           <div class="settings-panel" data-panel="about">

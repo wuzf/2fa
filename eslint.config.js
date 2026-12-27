@@ -107,6 +107,7 @@ export default [
 			globals: {
 				chrome: 'readonly',
 				performance: 'readonly',
+				__AGENT_BUILD__: 'readonly',
 			},
 		},
 	},

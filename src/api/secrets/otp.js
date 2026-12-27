@@ -170,7 +170,7 @@ export async function handleGenerateOTP(secret, request = null, env = null) {
 		logger.error(
 			'OTP生成失败',
 			{
-				secretPreview: secret ? secret.substring(0, 8) + '...' : 'null',
+				secretLength: typeof secret === 'string' ? secret.length : 0,
 				errorMessage: error.message,
 			},
 			error,

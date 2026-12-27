@@ -82,6 +82,31 @@
 						<p id="offline-help" class="setting-hint" data-i18n="optionsOfflineHelp">密钥保存在此浏览器，断网后仍可取码。</p>
 						<p id="offline-apply-hint" class="setting-hint" data-i18n="optionsOfflineApply">连接时一并保存。</p>
 					</div>
+					<div id="token-choice" class="setting-choice">
+						<label class="checkbox-label" for="token-enabled"
+							><input id="token-enabled" type="checkbox" aria-describedby="token-help" /><span data-i18n="optionsTokenMode"
+								>使用 Agent Token 连接</span
+							></label
+						>
+						<p id="token-help" class="setting-hint" data-i18n="optionsTokenModeHelp">
+							无需登录 2FA 管理端网页，使用最小权限 Agent Token（2fa_at_...）读取授权账户。
+						</p>
+						<div id="token-config-panel" hidden>
+							<label for="agent-token-input" data-i18n="optionsTokenLabel">Agent Token</label>
+							<div class="input-row">
+								<input
+									id="agent-token-input"
+									type="password"
+									placeholder="2fa_at_..."
+									autocomplete="off"
+									autocapitalize="off"
+									spellcheck="false"
+								/>
+								<button id="clear-agent-token" class="secondary-button" type="button" hidden data-i18n="optionsTokenClear">清除 Token</button>
+							</div>
+							<p id="agent-token-status" class="setting-hint" hidden></p>
+						</div>
+					</div>
 				</form>
 			</section>
 

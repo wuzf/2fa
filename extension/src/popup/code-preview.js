@@ -153,11 +153,15 @@ export function createCodePreview({
 		if (result.expiresAt <= wallTime) {
 			throw Object.assign(new Error(t('popupExpiredCode')), { i18nKey: 'popupExpiredCode' });
 		}
+		const validNextStart =
+			result.dualTimestamp === true
+				? Number.isFinite(result.nextStartsAt) && result.nextStartsAt >= result.expiresAt && result.nextStartsAt - result.expiresAt <= 15000
+				: result.nextStartsAt === result.expiresAt;
 		if (
 			typeof result.nextCode !== 'string' ||
 			!codePattern.test(result.nextCode) ||
 			result.nextCode.length !== result.digits ||
-			result.nextStartsAt !== result.expiresAt ||
+			!validNextStart ||
 			!Number.isFinite(result.nextExpiresAt) ||
 			result.nextExpiresAt !== result.expiresAt + result.period * 1000 ||
 			result.nextExpiresAt <= result.nextStartsAt

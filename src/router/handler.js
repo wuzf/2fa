@@ -34,6 +34,15 @@ import {
 } from '../api/gdrive.js';
 import { handleChangePassword } from '../api/password.js';
 import { handleGetTime } from '../api/time.js';
+import {
+	handleAdminAgentTokens,
+	handleAdminCreatePairing,
+	handleAgentAccounts,
+	handleAgentHotpAdvance,
+	handleAgentOtp,
+	handleAgentPairingExchange,
+	handleMcpRequest,
+} from '../api/agent/index.js';
 
 // UI 页面生成器
 import { createMainPage } from '../ui/page.js';
@@ -57,7 +66,7 @@ import {
 	handleFirstTimeSetup,
 } from '../utils/auth.js';
 import { createPreflightResponse } from '../utils/security.js';
-import { getLogger } from '../utils/logger.js';
+import { getLogger, sanitizeUrlForLog } from '../utils/logger.js';
 import {
 	handleThemeRequest,
 	handleThemeAssetRequest,
@@ -243,7 +252,7 @@ export async function handleRequest(request, env, ctx) {
 		// 懒加载模块路由（需要认证）
 		if (pathname.startsWith('/modules/')) {
 			const moduleName = pathname.substring(9).replace('.js', ''); // 去掉 '/modules/' 和 '.js'
-			const allowedModules = ['import', 'export', 'backup', 'qrcode', 'tools', 'googleMigration', 'appearance'];
+			const allowedModules = ['import', 'export', 'backup', 'qrcode', 'tools', 'googleMigration', 'appearance', 'agent'];
 
 			if (!allowedModules.includes(moduleName)) {
 				return createErrorResponse('模块未找到', `不存在的模块: ${moduleName}`, 404, request);
@@ -275,6 +284,11 @@ export async function handleRequest(request, env, ctx) {
 				logger.error(`加载模块 ${moduleName} 失败`, { errorMessage: error.message }, error);
 				return createErrorResponse('模块加载失败', error.message, 500, request);
 			}
+		}
+
+		// 无状态远程 MCP Server（独立 Bearer 鉴权与严格精确同源校验）
+		if (pathname === '/mcp') {
+			return await handleMcpRequest(request, env);
 		}
 
 		// 登录路由
@@ -342,11 +356,17 @@ export async function handleRequest(request, env, ctx) {
 		// 404处理
 		return createErrorResponse('页面未找到', '请求的页面不存在', 404, request);
 	} catch (error) {
+		let safePathname = pathname;
+		try {
+			safePathname = new URL(sanitizeUrlForLog(request.url)).pathname;
+		} catch {
+			safePathname = pathname.startsWith('/otp/') ? '/otp/[REDACTED]' : pathname;
+		}
 		logger.error(
 			'请求处理失败',
 			{
 				method,
-				pathname,
+				pathname: safePathname,
 				errorMessage: error.message,
 			},
 			error,
@@ -365,6 +385,38 @@ export async function handleRequest(request, env, ctx) {
  * @returns {Response} HTTP响应
  */
 async function handleApiRequest(pathname, method, request, env, ctx) {
+	// Agent Token 管理 API（已通过管理员 requiresAuth）
+	if (pathname === '/api/agent/tokens') {
+		return handleAdminAgentTokens(request, env, null);
+	}
+	if (pathname.startsWith('/api/agent/tokens/')) {
+		const tokenIdSegment = pathname.substring('/api/agent/tokens/'.length);
+		if (!tokenIdSegment) {
+			return createErrorResponse('无效路径', '缺少 Token ID', 400, request);
+		}
+		if (tokenIdSegment.includes('/')) {
+			return createErrorResponse('API未找到', '请求的API端点不存在', 404, request);
+		}
+		return handleAdminAgentTokens(request, env, tokenIdSegment);
+	}
+	if (pathname === '/api/agent/pairings') {
+		return handleAdminCreatePairing(request, env);
+	}
+
+	// Agent Bearer / 一次性配对兑换 API（独立鉴权，忽略 Cookie）
+	if (pathname === '/api/agent/pairings/exchange') {
+		return handleAgentPairingExchange(request, env);
+	}
+	if (pathname === '/api/agent/accounts') {
+		return handleAgentAccounts(request, env);
+	}
+	if (pathname === '/api/agent/otp') {
+		return handleAgentOtp(request, env);
+	}
+	if (pathname === '/api/agent/otp/hotp') {
+		return handleAgentHotpAdvance(request, env);
+	}
+
 	// 密钥管理API
 	if (pathname === '/api/secrets') {
 		switch (method) {

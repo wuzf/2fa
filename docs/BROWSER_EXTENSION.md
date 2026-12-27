@@ -181,4 +181,10 @@ node scripts/build-firefox-extension.js
 
 Firefox Android 开发验证需通过电脑连接手机进行远程调试，可使用 `web-ext run --target=firefox-android` 加载 `dist/extension/firefox`。设备连接、运行参数和手工验收步骤见[开发文档](DEVELOPMENT.md#浏览器扩展开发与测试)。
 
+## Agent Token 模式与本地无人值守构建
+
+- **Agent Token 连接模式（商店版 Chrome / Edge / Firefox 均支持）**：可在扩展设置页手动启用「使用 Agent Token 连接」，粘贴由 2FA 管理端签发的最小权限 `2fa_at_*` 令牌，无需在浏览器中登录 2FA 管理页。令牌仅存储在扩展自身同源的 IndexedDB 中，不写入 `chrome.storage.local`，也不会传给目标网站内容脚本。
+- **URL 定位与语义属性**：支持通过 `popup.html?q=<关键词>&accountId=<id>` 打开并筛选账户，卡片节点提供 `data-account-id`、`data-service-name`、`data-account-name`、`data-account-type`、`data-otp-code` 等只读属性。
+- **本地无人值守 Agent 扩展包（仅本地构建，不包含在正式 Release ZIP 中）**：运行 `npm run build:extension:agent` 输出到 `dist/extension-agent/{chrome,edge}`，详见 [AI Agent 集成指南](AGENT_INTEGRATION.md)。
+
 开发结构与测试命令见[开发文档](DEVELOPMENT.md#浏览器扩展开发与测试)。

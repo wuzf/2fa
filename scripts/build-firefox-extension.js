@@ -36,6 +36,15 @@ export function createFirefoxManifest() {
 	if ((manifest.host_permissions || []).length > 0) {
 		throw new Error('Persistent host_permissions are not allowed');
 	}
+	if (manifest.key) {
+		throw new Error('Fixed manifest key is not allowed in store builds');
+	}
+	if (manifest.web_accessible_resources) {
+		throw new Error('web_accessible_resources is not allowed');
+	}
+	if (manifest.externally_connectable) {
+		throw new Error('externally_connectable is not allowed');
+	}
 	return manifest;
 }
 
@@ -59,6 +68,7 @@ export async function buildFirefoxExtension() {
 		target: 'firefox153',
 		platform: 'browser',
 		minify: false,
+		minifySyntax: true,
 		sourcemap: false,
 		metafile: true,
 		logLevel: 'warning',
@@ -66,7 +76,7 @@ export async function buildFirefoxExtension() {
 		// The Firefox adapter retains native Promise-based APIs and isolates tabs
 		// from private windows and containers. Content scripts use the property form.
 		inject: [join(sourceDir, 'firefox', 'browser-api.js')],
-		define: { chrome: 'firefox', 'globalThis.chrome': 'firefox' },
+		define: { chrome: 'firefox', 'globalThis.chrome': 'firefox', __AGENT_BUILD__: 'false' },
 	};
 	const bundles = await Promise.all(
 		[

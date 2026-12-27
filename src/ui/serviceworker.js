@@ -347,16 +347,34 @@ let latestShell = null;
 // Set by a page about to reload for another saved appearance: the stored page shows the old one,
 // so that navigation waits for the server instead of falling back after the short deadline.
 let freshShellUntil = 0;
+
+function normalizeShellCacheUrl(rawUrl) {
+  const parsed = new URL(typeof rawUrl === 'string' ? rawUrl : rawUrl.url, self.location.origin);
+  if (parsed.origin === self.location.origin && parsed.pathname === '/') {
+    parsed.searchParams.delete('q');
+    parsed.searchParams.delete('search');
+    parsed.hash = '';
+  }
+  return parsed;
+}
+
+function normalizeShellCacheRequest(request) {
+  const normalized = normalizeShellCacheUrl(request.url);
+  return normalized.href === request.url ? request : new Request(normalized.href, { method: request.method });
+}
+
 async function launchFromCache(event, request, url, storedLookup) {
   const clientId = event.resultingClientId || event.clientId;
-  if (request.mode !== 'navigate' || ['no-cache', 'reload', 'no-store'].includes(request.cache) || url.search || !clientId) return null;
-  if (latestShell && latestShell.href === request.url && Date.now() - latestShell.at < 60000) {
+  const normalizedUrl = normalizeShellCacheUrl(url.href);
+  const cacheRequest = normalizeShellCacheRequest(request);
+  if (request.mode !== 'navigate' || ['no-cache', 'reload', 'no-store'].includes(request.cache) || normalizedUrl.search || !clientId) return null;
+  if (latestShell && latestShell.href === cacheRequest.url && Date.now() - latestShell.at < 60000) {
     const response = latestShell.response.clone();
-    if (runtimeSnapshots) await runtimeSnapshots.pinNavigation(request, clientId, response.clone()).catch(() => {});
+    if (runtimeSnapshots) await runtimeSnapshots.pinNavigation(cacheRequest, clientId, response.clone()).catch(() => {});
     return response;
   }
-  const lookup = async (id) => (runtimeSnapshots ? await runtimeSnapshots.matchNavigation(request, id).catch(() => null) : null) ||
-    (snapshotManager ? await snapshotManager.match(request, id).catch(() => null) : null);
+  const lookup = async (id) => (runtimeSnapshots ? await runtimeSnapshots.matchNavigation(cacheRequest, id).catch(() => null) : null) ||
+    (snapshotManager ? await snapshotManager.match(cacheRequest, id).catch(() => null) : null);
   // A slow store must not hold up the network path, which only starts after this.
   const quick = promise => Promise.race([promise, new Promise(resolve => setTimeout(() => resolve(null), 300))]);
   // A stored page that cannot prove its identity (an older format) is never served first.
@@ -364,13 +382,13 @@ async function launchFromCache(event, request, url, storedLookup) {
   if (!candidate || candidate.status !== 200 || !shellIdentity(candidate).every(Boolean)) return null;
   const served = await quick(lookup(clientId));
   if (!served || !sameShell(served, candidate)) return null;
-  event.waitUntil(revalidateShell(request, served, clientId));
+  event.waitUntil(revalidateShell(request, served, clientId, cacheRequest.url));
   return served;
 }
-async function revalidateShell(request, served, clientId) {
+async function revalidateShell(request, served, clientId, cacheUrl = request.url) {
   let stale = false;
   try {
-    const response = await fetch(new Request(request.url, {
+    const response = await fetch(new Request(cacheUrl, {
       method: 'GET', headers: request.headers, credentials: request.credentials, mode: 'same-origin',
       redirect: 'follow', cache: 'no-store', referrer: request.referrer, referrerPolicy: request.referrerPolicy
     }));
@@ -381,7 +399,7 @@ async function revalidateShell(request, served, clientId) {
       const complete = new Response(await response.arrayBuffer(), { status: 200, statusText: response.statusText, headers: response.headers });
       if (!sameShell(served, complete)) {
         stale = true;
-        latestShell = { href: request.url, response: complete, at: Date.now() };
+        latestShell = { href: cacheUrl, response: complete, at: Date.now() };
       }
     }
   } catch {
@@ -405,6 +423,10 @@ async function revalidateShell(request, served, clientId) {
 self.addEventListener('fetch', event => {
   const { request } = event;
   const url = new URL(request.url);
+  // MCP Streamable HTTP endpoint must always bypass Service Worker caching & offline queue.
+  if (url.origin === self.location.origin && url.pathname === '/mcp') {
+    return;
+  }
   const language = offlineRequestLanguage(request);
 
   // Favicon 代理请求：缓存优先策略（在 API 请求之前处理）
@@ -572,6 +594,7 @@ self.addEventListener('fetch', event => {
   // Limit both headers and the full HTML body so weak networks cannot prevent
   // an already-cached app from opening. This never applies to account writes.
   if (url.origin === self.location.origin && request.method === 'GET' && url.pathname === '/') {
+    const cacheRequest = normalizeShellCacheRequest(request);
     let cacheUpdate = Promise.resolve();
     let cacheLookup = Promise.resolve(null);
     const expectFresh = request.mode === 'navigate' && Date.now() < freshShellUntil;
@@ -582,7 +605,7 @@ self.addEventListener('fetch', event => {
     const navigation = (async () => {
       // Inspect the offline candidate without delaying the online request.
       // This lookup has no clientId and cannot bind a shell to this navigation.
-      cacheLookup = (async () => (runtimeSnapshots ? await runtimeSnapshots.matchNavigation(request).catch(() => null) : null) || await (snapshotManager ? snapshotManager.match(request) : caches.match(request)).catch(() => null))();
+      cacheLookup = (async () => (runtimeSnapshots ? await runtimeSnapshots.matchNavigation(cacheRequest).catch(() => null) : null) || await (snapshotManager ? snapshotManager.match(cacheRequest) : caches.match(cacheRequest)).catch(() => null))();
       const launched = expectFresh ? null : await launchFromCache(event, request, url, cacheLookup).catch(() => null);
       if (launched) return launched;
       const startedAt = Date.now();
@@ -602,7 +625,7 @@ self.addEventListener('fetch', event => {
         const network = (async () => {
           // Buffer navigation HTML through an ordinary same-origin request,
           // without carrying navigation-only destination/mode semantics.
-          // Keep the original request for cache keys and client pinning below.
+          // Keep the normalized cacheRequest for cache keys and client pinning below.
           const networkRequest = request.mode === 'navigate' ? new Request(request.url, {
             method: request.method, headers: request.headers, credentials: request.credentials,
             cache: request.cache, referrer: request.referrer, referrerPolicy: request.referrerPolicy,
@@ -621,10 +644,10 @@ self.addEventListener('fetch', event => {
           if (response.status === 200 && !snapshotManager) {
             const responseToCache = complete.clone();
             cacheUpdate = caches.open(CACHE_NAME)
-              .then(cache => cache.put(request, responseToCache))
+              .then(cache => cache.put(cacheRequest, responseToCache))
               .catch(error => console.warn('[SW] 无法更新首页缓存:', error));
           }
-          if (runtimeSnapshots) await runtimeSnapshots.pinNavigation(request, event.resultingClientId || event.clientId, complete,
+          if (runtimeSnapshots) await runtimeSnapshots.pinNavigation(cacheRequest, event.resultingClientId || event.clientId, complete,
             {isCurrent:()=>!controller.signal.aborted}).catch(() => {});
           return complete;
         })();
@@ -637,8 +660,8 @@ self.addEventListener('fetch', event => {
         clearTimeout(timer);
         // Bind only the shell actually served offline, not the speculative
         // cached lookup made before a successful network navigation.
-        const fallback = (runtimeSnapshots ? await runtimeSnapshots.matchNavigation(request, event.resultingClientId || event.clientId).catch(() => null) : null) || (snapshotManager
-          ? await snapshotManager.match(request, event.resultingClientId || event.clientId).catch(() => null)
+        const fallback = (runtimeSnapshots ? await runtimeSnapshots.matchNavigation(cacheRequest, event.resultingClientId || event.clientId).catch(() => null) : null) || (snapshotManager
+          ? await snapshotManager.match(cacheRequest, event.resultingClientId || event.clientId).catch(() => null)
           : await cacheLookup);
         return fallback || new Response(OFFLINE_PAGE, {
           status: 503, statusText: 'Service Unavailable',

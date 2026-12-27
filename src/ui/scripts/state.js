@@ -40,6 +40,68 @@ export function getStateCode() {
     // or from the local copy that logout and an expired login delete. A new
     // page starts unconfirmed, so a logged-out page cannot show queued keys.
     let secretAccessVerifiedSession = null;
+    // Strict online verification gate for Web Agent bridge, WebMCP, and card
+    // data-otp-* attributes: only true after a real online GET /api/secrets 200
+    // succeeds for the current secretSessionGeneration.
+    let onlineSessionVerifiedGeneration = null;
+    const agentSessionListeners = new Set();
+    const agentLanguageListeners = new Set();
+    const agentRevealClearListeners = new Set();
+    function onAgentSessionChange(listener) {
+      if (typeof listener !== 'function') return () => {};
+      agentSessionListeners.add(listener);
+      return () => agentSessionListeners.delete(listener);
+    }
+    function onAgentLanguageChange(listener) {
+      if (typeof listener !== 'function') return () => {};
+      agentLanguageListeners.add(listener);
+      return () => agentLanguageListeners.delete(listener);
+    }
+    function notifyAgentLanguageChanged() {
+      for (const listener of [...agentLanguageListeners]) {
+        try { listener(); } catch {}
+      }
+    }
+    function onAgentRevealClear(listener) {
+      if (typeof listener !== 'function') return () => {};
+      agentRevealClearListeners.add(listener);
+      return () => agentRevealClearListeners.delete(listener);
+    }
+    function clearAgentRevealState() {
+      for (const listener of [...agentRevealClearListeners]) {
+        try { listener(); } catch {}
+      }
+    }
+    function notifyAgentSessionChanged(verified, reason) {
+      for (const listener of [...agentSessionListeners]) {
+        try { listener(verified, reason); } catch {}
+      }
+    }
+    function isOnlineSessionVerified() {
+      return (
+        onlineSessionVerifiedGeneration !== null &&
+        isSecretSessionCurrent(onlineSessionVerifiedGeneration) &&
+        !secretReadsBlocked &&
+        (typeof navigator === 'undefined' || navigator.onLine !== false)
+      );
+    }
+    function markOnlineSessionVerified(generation = secretSessionGeneration) {
+      if (!isSecretSessionCurrent(generation) || secretReadsBlocked) return false;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+      const changed = onlineSessionVerifiedGeneration !== generation;
+      onlineSessionVerifiedGeneration = generation;
+      if (changed) notifyAgentSessionChanged(true, 'server-verified');
+      return true;
+    }
+    function clearOnlineSessionVerified(reason = 'session-invalidated') {
+      const wasVerified = onlineSessionVerifiedGeneration !== null;
+      onlineSessionVerifiedGeneration = null;
+      clearAgentRevealState();
+      if (wasVerified || reason !== 'noop') notifyAgentSessionChanged(false, reason);
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('offline', () => clearOnlineSessionVerified('offline'));
+    }
     accountStore.subscribe(() => {
       const state = accountStore.getState();
       secrets = accountStore.getRecords();
@@ -47,6 +109,9 @@ export function getStateCode() {
       secretLoadGeneration = state.readGeneration;
       secretReadsBlocked = state.blocked;
       secretAccessVerifiedSession = state.accessVerified ? state.sessionGeneration : null;
+      if (state.blocked || (onlineSessionVerifiedGeneration !== null && state.sessionGeneration !== onlineSessionVerifiedGeneration)) {
+        clearOnlineSessionVerified(state.blocked ? 'session-blocked' : 'session-changed');
+      }
     }, { phase: 'internal' });
     function isSecretSessionCurrent(generation) {
       return accountStore.isSessionCurrent(generation);
@@ -58,6 +123,7 @@ export function getStateCode() {
       return isSecretSessionCurrent(secretAccessVerifiedSession);
     }
     function invalidateSecretSession({ blocked = true } = {}) {
+      clearOnlineSessionVerified('session-invalidated');
       const invalidatedGeneration = accountStore.invalidateSession({ blocked });
       secretRenderGeneration += 1;
       if (typeof getAccountViewState === 'function') {

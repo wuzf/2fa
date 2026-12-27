@@ -1,0 +1,543 @@
+/**
+ * Stateless MCP 2025-03-26 Streamable HTTP Server (`POST /mcp`).
+ *
+ * Security & Protocol Contract (v4 §2.2 & §2.5):
+ * - Strict exact-origin validation (missing Origin allowed for CLI/desktop clients;
+ *   literal "null" or any non-exact Origin rejected with 403; never emits Access-Control-Allow-Origin: *).
+ * - Strict Bearer-only auth (Authorization: Bearer 2fa_at_..., Cookies ignored).
+ * - Strict Content-Type: application/json (415 otherwise) and strict Accept requiring application/json q > 0 (406 otherwise).
+ * - Supports single JSON-RPC 2.0 object or bounded non-empty batch array (1..10 items;
+ *   rejects initialize inside multi-item batch; preserves numeric id 0; all-notification batch returns 202 empty body;
+ *   refuses tools/call sent as notification without id).
+ */
+
+import { APP_VERSION } from '../../utils/version.js';
+import { getClientIdentifier } from '../../utils/rateLimit.js';
+import { isExactSameOrigin } from '../../utils/security.js';
+import { localizeText } from '../../utils/i18n.js';
+import { invokeAgentStoreOperation } from '../../storage/secrets-store.js';
+import {
+	AGENT_MAX_BODY_BYTES,
+	acceptsApplicationJson,
+	createMcpResponse,
+	extractAgentBearerToken,
+	isJsonContentType,
+	readBoundedJsonBody,
+} from './responses.js';
+import { executeAgentAccountsQuery, executeAgentHotpAdvance, executeAgentOtpQuery } from './handlers.js';
+
+export const MCP_PROTOCOL_VERSION = '2025-03-26';
+const MAX_BATCH_LENGTH = 10;
+
+function jsonRpcError(id, code, message, data = undefined) {
+	return {
+		jsonrpc: '2.0',
+		id: id === undefined ? null : id,
+		error: {
+			code,
+			message,
+			...(data !== undefined ? { data } : {}),
+		},
+	};
+}
+
+function jsonRpcResult(id, result) {
+	return {
+		jsonrpc: '2.0',
+		id,
+		result,
+	};
+}
+
+function buildToolDefinitions(allowHotpAdvance) {
+	const tools = [
+		{
+			name: 'list_accounts',
+			description:
+				'List authorized 2FA account metadata (never returns raw Base32 secrets). Supports optional filtering by url, domain, service, account, query, or type.',
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				idempotentHint: true,
+			},
+			inputSchema: {
+				type: 'object',
+				properties: {
+					id: { type: 'string', description: 'Exact account ID' },
+					url: { type: 'string', description: 'Target login URL (e.g. https://github.com/sessions/two-factor)' },
+					domain: { type: 'string', description: 'Target domain or host (e.g. github.com)' },
+					service: { type: 'string', description: 'Service name (e.g. GitHub, DLC)' },
+					account: { type: 'string', description: 'Account label or email (e.g. user@example.com, 203054)' },
+					query: { type: 'string', description: 'Fuzzy search query across service, account, and service family' },
+					type: { type: 'string', enum: ['TOTP', 'STEAM', 'HOTP'], description: 'Filter by OTP type' },
+				},
+				additionalProperties: false,
+			},
+		},
+		{
+			name: 'get_otp',
+			description:
+				'Compute current TOTP or Steam Guard verification code (read-only; HOTP requires advance_hotp). Automatically waits for next window when remainingSeconds < minRemaining (default 5s, max 10s).',
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				idempotentHint: true,
+			},
+			inputSchema: {
+				type: 'object',
+				properties: {
+					id: { type: 'string', description: 'Exact account ID' },
+					ids: {
+						type: 'array',
+						items: { type: 'string' },
+						minItems: 1,
+						maxItems: 32,
+						description: 'Explicit ordered list of account IDs (up to 32)',
+					},
+					url: { type: 'string', description: 'Target login URL' },
+					domain: { type: 'string', description: 'Target domain' },
+					service: { type: 'string', description: 'Service name' },
+					account: { type: 'string', description: 'Account label or email' },
+					query: { type: 'string', description: 'Fuzzy search query' },
+					minRemaining: {
+						type: 'integer',
+						minimum: 0,
+						maximum: 10,
+						default: 5,
+						description: 'Minimum remaining validity seconds; waits up to 10s for next window if shorter (0 disables wait)',
+					},
+					batch: { type: 'boolean', default: false, description: 'Return codes for all matched TOTP/Steam accounts (max 50)' },
+					includeNext: { type: 'boolean', default: false, description: 'Include next window code in response' },
+				},
+				additionalProperties: false,
+			},
+		},
+		{
+			name: 'get_server_time',
+			description: 'Get authoritative Worker server timestamp in milliseconds and ISO-8601 format.',
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				idempotentHint: true,
+			},
+			inputSchema: {
+				type: 'object',
+				properties: {},
+				additionalProperties: false,
+			},
+		},
+	];
+
+	if (allowHotpAdvance) {
+		tools.push({
+			name: 'advance_hotp',
+			description:
+				'Advance an authorized HOTP account counter by 1 and return the current HOTP code. Requires exact id and idempotencyKey (5-minute bounded idempotency window; pass expectedCounter for cross-window safety).',
+			annotations: {
+				readOnlyHint: false,
+				destructiveHint: false,
+				idempotentHint: false,
+			},
+			inputSchema: {
+				type: 'object',
+				required: ['id', 'idempotencyKey'],
+				properties: {
+					id: { type: 'string', description: 'Exact HOTP account ID' },
+					idempotencyKey: {
+						type: 'string',
+						pattern: '^[A-Za-z0-9._-]{16,128}$',
+						description: 'Unique 16-128 character idempotency key for safe retry within 5 minutes',
+					},
+					expectedCounter: {
+						type: 'integer',
+						minimum: 0,
+						description: 'Optional optimistic concurrency check against current effective HOTP counter',
+					},
+				},
+				additionalProperties: false,
+			},
+		});
+	}
+
+	return tools;
+}
+
+function isValidRpcId(id) {
+	return typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id));
+}
+
+function makeToolResult(payload, isError = false) {
+	return {
+		isError,
+		content: [
+			{
+				type: 'text',
+				text: JSON.stringify(payload),
+			},
+		],
+	};
+}
+
+const MCP_LIST_ACCOUNTS_KEYS = new Set(['id', 'url', 'domain', 'service', 'account', 'query', 'type']);
+const MCP_GET_OTP_KEYS = new Set([
+	'ids',
+	'id',
+	'url',
+	'domain',
+	'service',
+	'account',
+	'query',
+	'type',
+	'minRemaining',
+	'batch',
+	'includeNext',
+]);
+const MCP_ADVANCE_HOTP_KEYS = new Set(['id', 'idempotencyKey', 'expectedCounter']);
+
+function rejectUnknownToolKeys(args, allowedKeys) {
+	for (const key of Object.keys(args)) {
+		if (!allowedKeys.has(key)) {
+			return `不支持的参数: ${key}`;
+		}
+	}
+	return null;
+}
+
+function sanitizeToolFilter(args, allowedKeys) {
+	if (!args || typeof args !== 'object' || Array.isArray(args)) {
+		return { ok: false, error: '工具参数必须是对象' };
+	}
+	const unknownErr = rejectUnknownToolKeys(args, allowedKeys);
+	if (unknownErr) {
+		return { ok: false, error: unknownErr };
+	}
+	const filter = {};
+	if (args.ids !== undefined) {
+		if (!Array.isArray(args.ids) || args.ids.length === 0 || args.ids.length > 32 || args.ids.some((i) => typeof i !== 'string' || !i)) {
+			return { ok: false, error: 'ids 必须是包含 1~32 个非空字符串的数组' };
+		}
+		filter.ids = args.ids;
+	}
+	for (const key of ['id', 'url', 'domain', 'service', 'account', 'query', 'type']) {
+		if (args[key] !== undefined && args[key] !== null && args[key] !== '') {
+			if (typeof args[key] !== 'string') {
+				return { ok: false, error: `参数 ${key} 必须是字符串` };
+			}
+			filter[key] = args[key];
+		}
+	}
+	if (filter.ids && Object.keys(filter).length > 1) {
+		return { ok: false, error: 'ids 不能与其他筛选条件同时使用' };
+	}
+	return { ok: true, filter };
+}
+
+async function handleSingleRpcItem(item, { request, env, clientIp, bearerToken, capabilities }) {
+	if (!item || typeof item !== 'object' || Array.isArray(item)) {
+		return { response: jsonRpcError(null, -32600, localizeText('无效的 JSON-RPC 请求对象', request)) };
+	}
+	const hasId = Object.prototype.hasOwnProperty.call(item, 'id');
+	const id = hasId ? item.id : undefined;
+	if (hasId && id !== null && !isValidRpcId(id)) {
+		return { response: jsonRpcError(null, -32600, localizeText('无效的 JSON-RPC id', request)) };
+	}
+	if (item.jsonrpc !== '2.0' || typeof item.method !== 'string' || !item.method) {
+		return { response: jsonRpcError(hasId ? id : null, -32600, localizeText('无效的 JSON-RPC 2.0 请求', request)) };
+	}
+
+	const isNotification = !hasId;
+	const method = item.method;
+	const params = item.params;
+
+	// Notifications: never return a response body, never execute tool side effects
+	if (isNotification) {
+		if (method === 'notifications/initialized' || method === 'notifications/cancelled') {
+			return { response: null };
+		}
+		// Refuse tools/call or any unknown mutating notification silently without side effects
+		return { response: null };
+	}
+
+	if (method === 'initialize') {
+		if (params !== undefined && (typeof params !== 'object' || params === null || Array.isArray(params))) {
+			return { response: jsonRpcError(id, -32602, localizeText('initialize 参数必须是对象', request)) };
+		}
+		return {
+			response: jsonRpcResult(id, {
+				protocolVersion: MCP_PROTOCOL_VERSION,
+				capabilities: { tools: {} },
+				serverInfo: {
+					name: '2fa-manager',
+					version: APP_VERSION,
+				},
+			}),
+		};
+	}
+
+	if (method === 'ping') {
+		return { response: jsonRpcResult(id, {}) };
+	}
+
+	if (method === 'tools/list') {
+		return {
+			response: jsonRpcResult(id, {
+				tools: buildToolDefinitions(capabilities.allowHotpAdvance === true),
+			}),
+		};
+	}
+
+	if (method === 'tools/call') {
+		if (!params || typeof params !== 'object' || Array.isArray(params) || typeof params.name !== 'string') {
+			return { response: jsonRpcError(id, -32602, localizeText('tools/call 缺少有效的工具名称', request)) };
+		}
+		const toolName = params.name;
+		const args = params.arguments === undefined ? {} : params.arguments;
+		if (!args || typeof args !== 'object' || Array.isArray(args)) {
+			return { response: jsonRpcError(id, -32602, localizeText('工具 arguments 必须是 JSON 对象', request)) };
+		}
+
+		if (toolName === 'get_server_time') {
+			const unknownErr = rejectUnknownToolKeys(args, new Set());
+			if (unknownErr) {
+				return { response: jsonRpcError(id, -32602, localizeText(unknownErr, request)) };
+			}
+			const check = await invokeAgentStoreOperation(env, 'agent.time.check', {
+				clientIp,
+				bearerToken,
+			});
+			if (!check.ok) {
+				return {
+					response: jsonRpcError(id, -32001, localizeText(check.message || '认证失败', request), {
+						code: check.code,
+						status: check.status,
+					}),
+				};
+			}
+			return {
+				response: jsonRpcResult(id, makeToolResult(check.data, false)),
+			};
+		}
+
+		if (toolName === 'list_accounts') {
+			const parsed = sanitizeToolFilter(args, MCP_LIST_ACCOUNTS_KEYS);
+			if (!parsed.ok) {
+				return { response: jsonRpcError(id, -32602, localizeText(parsed.error, request)) };
+			}
+			const res = await executeAgentAccountsQuery(env, { clientIp, bearerToken, filter: parsed.filter });
+			if (!res.ok) {
+				if (res.status === 401 || res.status === 429 || res.status === 503) {
+					return {
+						response: jsonRpcError(id, -32001, localizeText(res.message || '请求被拒绝', request), {
+							code: res.code,
+							status: res.status,
+						}),
+					};
+				}
+				return {
+					response: jsonRpcResult(
+						id,
+						makeToolResult({ error: res.code, message: localizeText(res.message, request), details: res.details || null }, true),
+					),
+				};
+			}
+			return { response: jsonRpcResult(id, makeToolResult(res.data, false)) };
+		}
+
+		if (toolName === 'get_otp') {
+			const parsed = sanitizeToolFilter(args, MCP_GET_OTP_KEYS);
+			if (!parsed.ok) {
+				return { response: jsonRpcError(id, -32602, localizeText(parsed.error, request)) };
+			}
+			const minRemaining = args.minRemaining === undefined ? 5 : args.minRemaining;
+			if (!Number.isInteger(minRemaining) || minRemaining < 0 || minRemaining > 10) {
+				return { response: jsonRpcError(id, -32602, localizeText('minRemaining 必须是 0~10 之间的整数秒', request)) };
+			}
+			const batch = args.batch === undefined ? false : args.batch;
+			if (typeof batch !== 'boolean') {
+				return { response: jsonRpcError(id, -32602, localizeText('batch 必须是布尔值', request)) };
+			}
+			const includeNext = args.includeNext === undefined ? false : args.includeNext;
+			if (typeof includeNext !== 'boolean') {
+				return { response: jsonRpcError(id, -32602, localizeText('includeNext 必须是布尔值', request)) };
+			}
+			if (parsed.filter.ids && batch) {
+				return { response: jsonRpcError(id, -32602, localizeText('ids 模式不能与 batch=true 同时使用', request)) };
+			}
+
+			const res = await executeAgentOtpQuery(env, {
+				clientIp,
+				bearerToken,
+				query: { filter: parsed.filter, minRemaining, batch, includeNext },
+			});
+			if (!res.ok) {
+				if (res.status === 401 || res.status === 429 || res.status === 503) {
+					return {
+						response: jsonRpcError(id, -32001, localizeText(res.message || '请求被拒绝', request), {
+							code: res.code,
+							status: res.status,
+						}),
+					};
+				}
+				return {
+					response: jsonRpcResult(
+						id,
+						makeToolResult({ error: res.code, message: localizeText(res.message, request), details: res.details || null }, true),
+					),
+				};
+			}
+			return { response: jsonRpcResult(id, makeToolResult(res.data, false)) };
+		}
+
+		if (toolName === 'advance_hotp') {
+			if (!capabilities.allowHotpAdvance) {
+				return { response: jsonRpcError(id, -32601, localizeText('当前 Agent Token 未授予 HOTP 推进权限', request)) };
+			}
+			const unknownErr = rejectUnknownToolKeys(args, MCP_ADVANCE_HOTP_KEYS);
+			if (unknownErr) {
+				return { response: jsonRpcError(id, -32602, localizeText(unknownErr, request)) };
+			}
+			if (typeof args.id !== 'string' || !args.id.trim()) {
+				return { response: jsonRpcError(id, -32602, localizeText('推进 HOTP 必须提供精确账户 id', request)) };
+			}
+			if (typeof args.idempotencyKey !== 'string' || !/^[A-Za-z0-9._-]{16,128}$/.test(args.idempotencyKey)) {
+				return {
+					response: jsonRpcError(id, -32602, localizeText('idempotencyKey 必须为 16~128 位字母、数字、点、下划线或连字符', request)),
+				};
+			}
+			if (args.expectedCounter !== undefined && (!Number.isSafeInteger(args.expectedCounter) || args.expectedCounter < 0)) {
+				return { response: jsonRpcError(id, -32602, localizeText('expectedCounter 必须是非负安全整数', request)) };
+			}
+			const res = await executeAgentHotpAdvance(env, {
+				clientIp,
+				bearerToken,
+				payload: {
+					id: args.id,
+					advance: true,
+					idempotencyKey: args.idempotencyKey,
+					...(args.expectedCounter !== undefined ? { expectedCounter: args.expectedCounter } : {}),
+				},
+			});
+			if (!res.ok) {
+				if (res.status === 401 || res.status === 403 || res.status === 429 || res.status === 503) {
+					return {
+						response: jsonRpcError(id, -32001, localizeText(res.message || '请求被拒绝', request), {
+							code: res.code,
+							status: res.status,
+						}),
+					};
+				}
+				return {
+					response: jsonRpcResult(
+						id,
+						makeToolResult({ error: res.code, message: localizeText(res.message, request), details: res.details || null }, true),
+					),
+				};
+			}
+			return { response: jsonRpcResult(id, makeToolResult(res.data, false)) };
+		}
+
+		return { response: jsonRpcError(id, -32601, localizeText(`未知的 MCP 工具: ${toolName}`, request)) };
+	}
+
+	return { response: jsonRpcError(id, -32601, localizeText(`不支持的 MCP 方法: ${method}`, request)) };
+}
+
+export async function handleMcpRequest(request, env) {
+	// 1. Strict Origin check BEFORE auth or execution (MCP 2025-03-26)
+	const origin = request.headers.get('Origin');
+	if (origin !== null && !isExactSameOrigin(origin, request)) {
+		return createMcpResponse(jsonRpcError(null, -32000, localizeText('不支持该 Origin', request)), 403, request);
+	}
+
+	// 2. Method enforcement (stateless server: GET/DELETE -> 405 with Allow: POST, OPTIONS)
+	if (request.method !== 'POST') {
+		return createMcpResponse(jsonRpcError(null, -32600, localizeText(`不支持的HTTP方法: ${request.method}`, request)), 405, request, {
+			Allow: 'POST, OPTIONS',
+		});
+	}
+
+	// 3. Strict Content-Type (415) & Accept (406) negotiation
+	if (!isJsonContentType(request.headers.get('Content-Type'))) {
+		return createMcpResponse(jsonRpcError(null, -32600, localizeText('Content-Type 必须为 application/json', request)), 415, request);
+	}
+	if (!acceptsApplicationJson(request.headers.get('Accept'))) {
+		return createMcpResponse(jsonRpcError(null, -32600, localizeText('Accept 头必须允许 application/json', request)), 406, request);
+	}
+
+	// 4. Bearer-only Agent Token auth via authoritative DO
+	const clientIp = getClientIdentifier(request, 'ip');
+	const bearerToken = extractAgentBearerToken(request);
+	const capCheck = await invokeAgentStoreOperation(env, 'agent.token.capabilities', {
+		clientIp,
+		bearerToken,
+	});
+	if (!capCheck.ok) {
+		const extraHeaders = capCheck.rate
+			? {
+					'Retry-After': String(capCheck.rate.retryAfter ?? 60),
+					'X-RateLimit-Limit': String(capCheck.rate.limit ?? 0),
+					'X-RateLimit-Remaining': String(capCheck.rate.remaining ?? 0),
+				}
+			: {};
+		return createMcpResponse(
+			jsonRpcError(null, -32001, localizeText(capCheck.message || '认证失败', request), {
+				code: capCheck.code,
+			}),
+			capCheck.status || 401,
+			request,
+			extraHeaders,
+		);
+	}
+
+	// 5. Read bounded JSON body (-32700 on parse error, 413 on too large)
+	const bodyResult = await readBoundedJsonBody(request, AGENT_MAX_BODY_BYTES);
+	if (!bodyResult.ok) {
+		if (bodyResult.status === 413) {
+			return createMcpResponse(jsonRpcError(null, -32600, localizeText(bodyResult.message, request)), 413, request);
+		}
+		return createMcpResponse(jsonRpcError(null, -32700, localizeText('无法解析的 JSON 请求体', request)), 400, request);
+	}
+
+	const payload = bodyResult.value;
+	const capabilities = capCheck.data;
+
+	// 6. Single JSON-RPC object or bounded batch array (1..10)
+	if (Array.isArray(payload)) {
+		if (payload.length === 0 || payload.length > MAX_BATCH_LENGTH) {
+			return createMcpResponse(
+				jsonRpcError(null, -32600, localizeText(`JSON-RPC 批处理长度必须在 1~${MAX_BATCH_LENGTH} 之间`, request)),
+				400,
+				request,
+			);
+		}
+		if (payload.length > 1 && payload.some((entry) => entry && typeof entry === 'object' && entry.method === 'initialize')) {
+			return createMcpResponse(
+				jsonRpcError(null, -32600, localizeText('initialize 必须单独发送，不能包含在多条批处理中', request)),
+				400,
+				request,
+			);
+		}
+
+		const responses = [];
+		for (const item of payload) {
+			const { response } = await handleSingleRpcItem(item, { request, env, clientIp, bearerToken, capabilities });
+			if (response !== null) {
+				responses.push(response);
+			}
+		}
+		if (responses.length === 0) {
+			return createMcpResponse(null, 202, request);
+		}
+		return createMcpResponse(responses, 200, request);
+	}
+
+	if (!payload || typeof payload !== 'object') {
+		return createMcpResponse(jsonRpcError(null, -32600, localizeText('无效的 JSON-RPC 请求', request)), 400, request);
+	}
+
+	const { response } = await handleSingleRpcItem(payload, { request, env, clientIp, bearerToken, capabilities });
+	if (response === null) {
+		return createMcpResponse(null, 202, request);
+	}
+	return createMcpResponse(response, 200, request);
+}
