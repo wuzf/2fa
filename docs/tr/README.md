@@ -1,6 +1,6 @@
 # 🔐 2FA
 
-Kimlik doğrulama uygulamanızı kendi Cloudflare Workers hesabınızda barındırın. Kodları tarayıcıda otomatik doldurun ve telefonunuzda çevrimdışıyken de görüntüleyin.
+Açık kaynaklı, tam yığın (Web + tarayıcı eklentisi + AI Agent) kimlik doğrulama uygulamanızı Cloudflare Workers üzerinde sunucusuz barındırın. Kodları tarayıcıda otomatik doldurun, telefonunuzda çevrimdışı görüntüleyin ve yerleşik uzak Streamable HTTP MCP Server ile REST API sayesinde ham gizli anahtarları varsayılan olarak açığa çıkarmadan, iptal edilebilir en az ayrıcalıklı token'larla yapay zekâ ajanlarını güvenle bağlayın.
 
 **[Tek tıkla dağıt](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [Canlı demo](https://2fa-dev.wzf.workers.dev) · [Kılavuz](#guide) · [Temaları çevrimiçi dene](https://2fa-themes.pages.dev/)**
 

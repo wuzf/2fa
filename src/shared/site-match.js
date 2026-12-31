@@ -69,11 +69,33 @@ export function createSiteMatcher() {
 	}
 
 	const sitesByHost = new Map();
+	const allKnownServiceNames = new Set();
 	for (const site of SITES) {
 		const names = new Set([...site.names, ...site.hosts].map(normalizeName));
+		for (const n of names) {
+			allKnownServiceNames.add(n);
+		}
 		for (const host of site.hosts) {
 			sitesByHost.set(host, names);
 		}
+	}
+
+	function isKnownSiteServiceName(name) {
+		if (typeof name !== 'string' || !name.trim()) {
+			return false;
+		}
+		return allKnownServiceNames.has(normalizeName(name));
+	}
+
+	function isIpLiteralHost(hostname) {
+		if (typeof hostname !== 'string' || !hostname) {
+			return false;
+		}
+		const trimmed = hostname.trim();
+		if (trimmed.includes(':') || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+			return true;
+		}
+		return /^\d+(?:\.\d+){1,3}$/.test(trimmed) || /^0x[0-9a-f]+$/i.test(trimmed);
 	}
 
 	function namesForOrigin(targetOrigin) {
@@ -175,16 +197,20 @@ export function createSiteMatcher() {
 		if (!trimmed) {
 			return null;
 		}
-		let candidate = trimmed;
-		if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(candidate)) {
-			candidate = `https://${candidate}`;
-		}
+		const hadExplicitScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed);
+		const candidate = hadExplicitScheme ? trimmed : `https://${trimmed}`;
 		try {
 			const url = new URL(candidate);
 			if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) {
 				return null;
 			}
-			return { origin: url.origin, hostname: url.hostname.toLowerCase(), port: url.port };
+			return {
+				origin: url.origin,
+				protocol: url.protocol,
+				hadExplicitScheme,
+				hostname: url.hostname.toLowerCase(),
+				port: url.port,
+			};
 		} catch {
 			return null;
 		}
@@ -210,6 +236,8 @@ export function createSiteMatcher() {
 
 	return {
 		isPrivateIPv4Host,
+		isIpLiteralHost,
+		isKnownSiteServiceName,
 		matchesSiteAccountName,
 		mayMatchSiteAccountName,
 		matchingSiteAccounts,
@@ -220,6 +248,8 @@ export function createSiteMatcher() {
 
 export const {
 	isPrivateIPv4Host,
+	isIpLiteralHost,
+	isKnownSiteServiceName,
 	matchesSiteAccountName,
 	mayMatchSiteAccountName,
 	matchingSiteAccounts,

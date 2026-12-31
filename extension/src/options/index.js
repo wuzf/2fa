@@ -702,13 +702,10 @@ elements.form.addEventListener('submit', async (event) => {
 			await checks.check();
 			return;
 		}
+		let pendingAgentToken = '';
 		if (connection.mode === 'token') {
 			if (typedToken) {
-				await send({ type: MESSAGE.SAVE_AGENT_TOKEN, instanceOrigin, token: typedToken });
-				if (elements.agentTokenInput) {
-					elements.agentTokenInput.value = '';
-				}
-				tokenConfiguredForDisplayedOrigin = true;
+				pendingAgentToken = typedToken;
 			} else if (!tokenConfiguredForDisplayedOrigin) {
 				const tokenState = await send({ type: MESSAGE.GET_AGENT_TOKEN_STATUS, instanceOrigin }).catch(() => ({ configured: false }));
 				if (!tokenState?.configured) {
@@ -716,7 +713,18 @@ elements.form.addEventListener('submit', async (event) => {
 				}
 			}
 		}
-		const result = await send({ type: MESSAGE.SAVE_INSTANCE, instanceOrigin, connection });
+		const result = await send({
+			type: MESSAGE.SAVE_INSTANCE,
+			instanceOrigin,
+			connection,
+			...(pendingAgentToken ? { agentToken: pendingAgentToken } : {}),
+		});
+		if (pendingAgentToken) {
+			if (elements.agentTokenInput) {
+				elements.agentTokenInput.value = '';
+			}
+			tokenConfiguredForDisplayedOrigin = true;
+		}
 		currentOrigin = result.instanceOrigin;
 		checks.setOrigin(currentOrigin);
 		clearConnectionDraft();

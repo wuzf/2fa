@@ -26,7 +26,15 @@ import { getPublicAppearanceHead } from './publicAppearance.js';
  * @returns {Response} HTML响应
  */
 export async function createMainPage(options = {}) {
-	const { lazyLoad = true, customCode = '', customCodes, appearance = null, safeMode = false, buildId = getBuildId() } = options;
+	const {
+		lazyLoad = true,
+		customCode = '',
+		customCodes,
+		appearance = null,
+		safeMode = false,
+		buildId = getBuildId(),
+		agentStoreBound = true,
+	} = options;
 
 	// 构建完整的HTML内容
 	const enabledCode = customCodes === undefined ? sanitizeCustomCode(customCode) : getEnabledCustomCode({ customCodes });
@@ -40,6 +48,7 @@ export async function createMainPage(options = {}) {
 		shellConfigId,
 		adminCodeId,
 		recoveryConfigId,
+		agentStoreBound,
 	});
 
 	return new Response(html, {
@@ -73,7 +82,7 @@ function buildCompleteHTML(lazyLoad = true, customCode = '', appearance = null, 
 			/<\/head>$/,
 			() => getPublicAppearanceHead(appearance, { surface: 'host', safeMode: context.safeMode }) + '</head>',
 		) +
-		getHTMLBody(appearance) +
+		getHTMLBody(appearance, context) +
 		getHTMLScripts(lazyLoad) +
 		customCode +
 		getHTMLEnd()
@@ -178,8 +187,9 @@ function getHTMLStart(safeMode = false) {
 /**
  * HTML样式部分 - 包含所有原版样式
  */
-function getHTMLBody(appearance = null) {
+function getHTMLBody(appearance = null, context = {}) {
 	const appTheme = appearance?.kind === 'app' || appearance?.manifest?.themeApiVersion === 2;
+	const agentStoreBound = context.agentStoreBound !== false;
 	return `
 <body class="fluent-app">
   ${
@@ -1235,7 +1245,7 @@ function getHTMLBody(appearance = null) {
                   <input type="password" id="settingsConfirmPassword" placeholder="请再次输入新密码" data-i18n-placeholder="confirmPasswordPlaceholder" autocomplete="new-password" />
                 </div>
                 <label class="settings-checkbox-field" for="revokeAgentTokensOnPasswordChange">
-                  <input type="checkbox" id="revokeAgentTokensOnPasswordChange" />
+                  <input type="checkbox" id="revokeAgentTokensOnPasswordChange" ${agentStoreBound ? 'checked' : ''} data-default-checked="${agentStoreBound ? 'true' : 'false'}" />
                   <span data-i18n="changePasswordRevokeAgentTokens">同时吊销所有 Agent Token</span>
                 </label>
                 <div id="changePasswordResult" class="change-password-result" style="display: none;"></div>

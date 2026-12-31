@@ -143,6 +143,12 @@ export function createAccountMatcher({ siteMatcher, searchFilter }) {
 		if (!host) {
 			return [];
 		}
+		if (typeof siteMatcher.isIpLiteralHost === 'function' && siteMatcher.isIpLiteralHost(host)) {
+			return [];
+		}
+		if (/^\d+(?:\.\d+){1,3}$/.test(host) || host.includes(':')) {
+			return [];
+		}
 		const parts = host.split('.').filter(Boolean);
 		const keywords = new Set([host]);
 		if (parts.length >= 2) {
@@ -154,7 +160,9 @@ export function createAccountMatcher({ siteMatcher, searchFilter }) {
 				(secondLast === 'co' || secondLast === 'com' || secondLast === 'org' || secondLast === 'net') &&
 				last.length <= 3
 			) {
-				keywords.add(parts[parts.length - 3]);
+				if (parts[parts.length - 3].length >= 2) {
+					keywords.add(parts[parts.length - 3]);
+				}
 			} else if (secondLast.length >= 2) {
 				keywords.add(secondLast);
 			}
@@ -162,25 +170,54 @@ export function createAccountMatcher({ siteMatcher, searchFilter }) {
 		return [...keywords];
 	}
 
-	function matchesUrlOrDomain(record, familyName, urlOrDomain) {
+	function matchesUrlOrDomain(record, familyName, urlOrDomain, options = {}) {
+		const strictOtpUrl = options.strictOtpUrl === true;
 		const parsed = siteMatcher.parseOriginOrDomain(urlOrDomain);
 		if (!parsed) {
 			return false;
 		}
+		// Exact HTTPS login host table & explicit private IPv4 bindings always take priority.
 		if (siteMatcher.matchesSiteAccountName(record.name, parsed.origin)) {
 			return true;
 		}
 		if (siteMatcher.isPrivateIPv4Host(parsed.hostname)) {
 			return false;
 		}
-		const knownNames = siteMatcher.getKnownNamesForHost(parsed.hostname);
+		if (typeof siteMatcher.isIpLiteralHost === 'function' && siteMatcher.isIpLiteralHost(parsed.hostname)) {
+			return false;
+		}
+		// In strict OTP issuance mode, refuse plaintext http:// URLs and non-standard ports on public hosts.
+		if (strictOtpUrl) {
+			if (parsed.hadExplicitScheme && parsed.protocol === 'http:') {
+				return false;
+			}
+			if (parsed.port) {
+				return false;
+			}
+		}
 		const serviceNorm = normalizeText(record.name);
 		const familyNorm = normalizeText(familyName);
-		if (knownNames && knownNames.some((known) => serviceNorm === known || familyNorm === known)) {
-			return true;
+		// For services registered in SITES, strict OTP issuance ONLY trusts exact login hosts
+		// (already checked via matchesSiteAccountName above) — never fall back to lookalike TLDs or tenant subdomains.
+		if (
+			strictOtpUrl &&
+			typeof siteMatcher.isKnownSiteServiceName === 'function' &&
+			(siteMatcher.isKnownSiteServiceName(record.name) || (familyName && siteMatcher.isKnownSiteServiceName(familyName)))
+		) {
+			return false;
+		}
+		if (!strictOtpUrl) {
+			const knownNames = siteMatcher.getKnownNamesForHost(parsed.hostname);
+			if (knownNames && knownNames.some((known) => serviceNorm === known || familyNorm === known)) {
+				return true;
+			}
 		}
 		const keywords = extractDomainKeywords(parsed.hostname);
-		return keywords.some((kw) => serviceNorm === kw || serviceNorm.includes(kw) || (familyNorm && familyNorm === kw));
+		if (strictOtpUrl) {
+			// Require exact label equality (length >= 3) for custom/self-hosted services; forbid short substring collisions.
+			return keywords.some((kw) => kw.length >= 3 && (serviceNorm === kw || (familyNorm && familyNorm === kw)));
+		}
+		return keywords.some((kw) => serviceNorm === kw || (kw.length >= 3 && serviceNorm.includes(kw)) || (familyNorm && familyNorm === kw));
 	}
 
 	function compareAccountsDeterministically(a, b) {
@@ -195,7 +232,7 @@ export function createAccountMatcher({ siteMatcher, searchFilter }) {
 		return normalizeId(a.id).localeCompare(normalizeId(b.id));
 	}
 
-	function matchAccounts(records, filter = {}) {
+	function matchAccounts(records, filter = {}, options = {}) {
 		const list = Array.isArray(records) ? records : [];
 		const familyNames = searchFilter.getSearchFamilyNames(list);
 
@@ -234,11 +271,11 @@ export function createAccountMatcher({ siteMatcher, searchFilter }) {
 			if (typeof filter.url === 'string' && filter.url.trim() && typeof filter.domain === 'string' && filter.domain.trim()) {
 				candidates = candidates.filter(
 					(item) =>
-						matchesUrlOrDomain(item, familyNames.get(item) || '', filter.url.trim()) &&
-						matchesUrlOrDomain(item, familyNames.get(item) || '', filter.domain.trim()),
+						matchesUrlOrDomain(item, familyNames.get(item) || '', filter.url.trim(), options) &&
+						matchesUrlOrDomain(item, familyNames.get(item) || '', filter.domain.trim(), options),
 				);
 			} else {
-				candidates = candidates.filter((item) => matchesUrlOrDomain(item, familyNames.get(item) || '', urlTarget));
+				candidates = candidates.filter((item) => matchesUrlOrDomain(item, familyNames.get(item) || '', urlTarget, options));
 			}
 		}
 

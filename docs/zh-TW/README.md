@@ -1,6 +1,6 @@
 # 🔐 2FA
 
-在自己的 Cloudflare Workers 上架設兩步驟驗證器。電腦上用瀏覽器擴充功能自動填入驗證碼，手機離線也能查看驗證碼。
+在自己的 Cloudflare Workers 上架設開源全端兩步驟驗證器（Web 端 + 瀏覽器擴充功能 + AI Agent）。電腦上用擴充功能自動填入驗證碼，手機離線也能查看，並原生內建遠端 Streamable HTTP MCP Server 與 REST API，讓 AI Agent 透過可撤銷的最小權限 Token 按需取碼且預設不暴露原始金鑰。
 
 **[一鍵部署](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [線上體驗](https://2fa-dev.wzf.workers.dev) · [使用指南](#guide) · [線上體驗主題](https://2fa-themes.pages.dev/)**
 

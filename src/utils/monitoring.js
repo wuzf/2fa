@@ -315,7 +315,7 @@ class MonitoringManager {
 					error,
 					{
 						method: request.method,
-						url: request.url,
+						url: safeUrl,
 						traceId,
 					},
 					ErrorSeverity.ERROR,

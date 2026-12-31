@@ -1,6 +1,6 @@
 # 🔐 2FA
 
-Aloja tu propio autenticador en Cloudflare Workers. Rellena los códigos automáticamente en el navegador y consúltalos sin conexión en el móvil.
+Aloja tu propio autenticador de código abierto y pila completa (Web + extensión del navegador + AI Agent) sin servidor en Cloudflare Workers. Rellena los códigos automáticamente en el navegador, consúltalos sin conexión en el móvil y conecta agentes de IA mediante su servidor MCP remoto Streamable HTTP y API REST integrados, usando tokens revocables de mínimo privilegio sin exponer las claves secretas originales por defecto.
 
 **[Desplegar en un clic](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [Demo](https://2fa-dev.wzf.workers.dev) · [Guía](#guide) · [Probar temas en línea](https://2fa-themes.pages.dev/)**
 

@@ -97,9 +97,7 @@ describe('Controlled fill identity binding, email-scope hard rejection & #autoco
 		// Missing documentId on chrome-extension:// MUST be rejected
 		expect(() => extractInitiatorIdentity({ ...validSender, documentId: undefined }, INITIATOR_NONCE)).toThrow();
 		// Wrong page (options.html) or subframe MUST be rejected
-		expect(() =>
-			extractInitiatorIdentity({ ...validSender, url: `chrome-extension://${EXT_ID}/options.html` }, INITIATOR_NONCE),
-		).toThrow();
+		expect(() => extractInitiatorIdentity({ ...validSender, url: `chrome-extension://${EXT_ID}/options.html` }, INITIATOR_NONCE)).toThrow();
 		expect(() => extractInitiatorIdentity({ ...validSender, frameId: 1 }, INITIATOR_NONCE)).toThrow();
 	});
 
@@ -162,16 +160,17 @@ describe('Controlled fill identity binding, email-scope hard rejection & #autoco
 		});
 		vi.stubGlobal(
 			'fetch',
-			vi.fn(async () =>
-				new Response(
-					JSON.stringify({
-						ok: true,
-						instanceOrigin: INSTANCE,
-						agentToken: '2fa_at_exchanged1234567890abcdef',
-						autofillOrigins: ['https://github.com'],
-					}),
-					{ status: 200 },
-				),
+			vi.fn(
+				async () =>
+					new Response(
+						JSON.stringify({
+							ok: true,
+							instanceOrigin: INSTANCE,
+							agentToken: '2fa_at_exchanged1234567890abcdef',
+							autofillOrigins: ['https://github.com'],
+						}),
+						{ status: 200 },
+					),
 			),
 		);
 
@@ -197,8 +196,9 @@ describe('Controlled fill identity binding, email-scope hard rejection & #autoco
 		confirmBtn.click();
 		await new Promise((resolve) => setTimeout(resolve, 20));
 
-		// Token & instance saved, but SET_AUTOFILL_SITE NOT called silently!
-		expect(sent.map((m) => m.type)).toEqual(['SAVE_AGENT_TOKEN', 'SAVE_INSTANCE']);
+		// Token & instance saved atomically via SAVE_INSTANCE, and SET_AUTOFILL_SITE NOT called silently!
+		expect(sent.map((m) => m.type)).toEqual(['SAVE_INSTANCE']);
+		expect(sent[0].agentToken).toBe('2fa_at_exchanged1234567890abcdef');
 
 		// Suggested autofill sites default to UNCHECKED; user must explicitly opt in before applying
 		const siteCheckboxes = [...document.querySelectorAll('.autoconfig-sites-list input[type="checkbox"]')];

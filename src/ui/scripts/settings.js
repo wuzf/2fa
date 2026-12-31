@@ -86,7 +86,7 @@ export function getSettingsCode() {
         if (input) input.value = '';
       });
       const revokeAgentCheckbox = document.getElementById('revokeAgentTokensOnPasswordChange');
-      if (revokeAgentCheckbox) revokeAgentCheckbox.checked = false;
+      if (revokeAgentCheckbox) revokeAgentCheckbox.checked = revokeAgentCheckbox.dataset.defaultChecked !== 'false';
       if (typeof clearAgentRevealState === 'function') clearAgentRevealState();
       for (const state of Object.values(numericPreferences)) {
         if (state.timer !== null) clearTimeout(state.timer);
@@ -874,7 +874,7 @@ export function getSettingsCode() {
           document.getElementById('settingsNewPassword').value = '';
           document.getElementById('settingsConfirmPassword').value = '';
           const revokeCheckbox = document.getElementById('revokeAgentTokensOnPasswordChange');
-          if (revokeCheckbox) revokeCheckbox.checked = false;
+          if (revokeCheckbox) revokeCheckbox.checked = revokeCheckbox.dataset.defaultChecked !== 'false';
 
           // 延迟后退出登录
           setTimeout(() => {

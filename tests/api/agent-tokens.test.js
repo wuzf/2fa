@@ -79,10 +79,14 @@ describe('Agent Token management, pairing, fingerprint & password-change fencing
 		);
 		expect(mixedResp.status).toBe(401);
 
-		const listResp = await handleRequest(
+		// GET /api/agent/tokens without X-Requested-With is rejected (403)
+		const listNoHeader = await handleRequest(
 			new Request(`${ORIGIN}/api/agent/tokens`, { method: 'GET', headers: { Cookie: `auth_token=${jwt}` } }),
 			env,
 		);
+		expect(listNoHeader.status).toBe(403);
+
+		const listResp = await handleRequest(new Request(`${ORIGIN}/api/agent/tokens`, { method: 'GET', headers: adminHeaders(jwt) }), env);
 		expect(listResp.status).toBe(200);
 		const listed = await listResp.json();
 		expect(listed.tokens).toHaveLength(1);
@@ -416,10 +420,7 @@ describe('Agent Token management, pairing, fingerprint & password-change fencing
 		expect(goodRevokeAll.status).toBe(200);
 		expect((await goodRevokeAll.json()).revokedAll).toBe(true);
 
-		const listAfter = await handleRequest(
-			new Request(`${ORIGIN}/api/agent/tokens`, { method: 'GET', headers: { Cookie: `auth_token=${jwt}` } }),
-			env,
-		);
+		const listAfter = await handleRequest(new Request(`${ORIGIN}/api/agent/tokens`, { method: 'GET', headers: adminHeaders(jwt) }), env);
 		expect((await listAfter.json()).tokens).toHaveLength(0);
 	});
 

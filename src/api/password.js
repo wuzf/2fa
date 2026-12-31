@@ -54,7 +54,10 @@ export async function handleChangePassword(request, env) {
 			throw new ValidationError('请求体必须是 JSON 对象');
 		}
 
-		const { currentPassword, newPassword, confirmPassword, revokeAgentTokens = false } = body;
+		const { currentPassword, newPassword, confirmPassword } = body;
+		const revokeAgentTokens = Object.prototype.hasOwnProperty.call(body, 'revokeAgentTokens')
+			? body.revokeAgentTokens
+			: Boolean(env.SECRETS_STORE);
 
 		if (typeof revokeAgentTokens !== 'boolean') {
 			throw new ValidationError('revokeAgentTokens 必须是布尔值', { field: 'revokeAgentTokens' });
@@ -173,6 +176,7 @@ export async function handleChangePassword(request, env) {
 			{
 				success: true,
 				revokedAgentTokens: revokeAgentTokens,
+				agentTokensPreserved: !revokeAgentTokens,
 				message: revokeAgentTokens ? '密码修改成功并已吊销所有 Agent Token，请重新登录' : '密码修改成功，请重新登录',
 			},
 			200,

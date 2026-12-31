@@ -1,6 +1,6 @@
 # 🔐 2FA
 
-Cloudflare Workers で自分専用の認証アプリを運用できます。ブラウザーでは認証コードを自動入力でき、スマートフォンではオフラインでも確認できます。
+Cloudflare Workers で自分専用のオープンソース・フルスタック認証アプリ（Web UI + ブラウザー拡張機能 + AI Agent）をサーバーレス運用できます。ブラウザーでの自動入力やスマホでのオフライン確認に加え、リモート Streamable HTTP MCP Server と REST API をネイティブ内蔵し、取り消し可能な最小権限トークンで生シークレットを既定で公開せずに AI エージェントへ安全にワンタイムコードを提供できます。
 
 **[ワンクリックでデプロイ](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [デモ](https://2fa-dev.wzf.workers.dev) · [使い方](#guide) · [テーマをオンラインで試す](https://2fa-themes.pages.dev/)**
 

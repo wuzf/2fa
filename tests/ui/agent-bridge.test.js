@@ -25,8 +25,26 @@ describe('Web UI Agent Bridge, onlineSessionVerified gate & SW contracts', () =>
 			if (url.includes('/api/secrets')) {
 				return new Response(
 					JSON.stringify([
-						{ id: 'acc-1', name: 'DLC', account: '203054', secret: 'JBSWY3DPEHPK3PXP', type: 'TOTP', digits: 6, period: 30, algorithm: 'SHA1' },
-						{ id: 'acc-2', name: 'CorpVPN', account: 'ops', secret: 'GEZDGNBVGY3TQOJQ', type: 'HOTP', digits: 6, counter: 2, algorithm: 'SHA1' },
+						{
+							id: 'acc-1',
+							name: 'DLC',
+							account: '203054',
+							secret: 'JBSWY3DPEHPK3PXP',
+							type: 'TOTP',
+							digits: 6,
+							period: 30,
+							algorithm: 'SHA1',
+						},
+						{
+							id: 'acc-2',
+							name: 'CorpVPN',
+							account: 'ops',
+							secret: 'GEZDGNBVGY3TQOJQ',
+							type: 'HOTP',
+							digits: 6,
+							counter: 2,
+							algorithm: 'SHA1',
+						},
 					]),
 					{ status: 200, headers: { 'Content-Type': 'application/json' } },
 				);
@@ -52,14 +70,11 @@ describe('Web UI Agent Bridge, onlineSessionVerified gate & SW contracts', () =>
 			const pageDocument = fixture.document;
 			expect(pageWindow.__2FA_AGENT__).toBeDefined();
 			expect(Object.isFrozen(pageWindow.__2FA_AGENT__)).toBe(true);
-			// Before online GET /api/secrets 200, bridge MUST refuse access
+			expect(Object.prototype.propertyIsEnumerable.call(pageWindow, '__2FA_AGENT__')).toBe(false);
+			// Before online GET /api/secrets 200, bridge MUST refuse access and WebMCP is not yet registered
 			expect(pageWindow.__2FA_AGENT__.getStatus().onlineSessionVerified).toBe(false);
 			expect(pageWindow.__2FA_AGENT__.listAccounts()).toMatchObject({ ok: false, error: { code: 'SESSION_NOT_VERIFIED' } });
-
-			// WebMCP registered once idempotently
-			expect(registeredTools.map((tool) => tool.name)).toEqual(['list_2fa_accounts', 'get_2fa_otp']);
-			pageWindow.__agentTest.registerWebMcpTools();
-			expect(registeredTools).toHaveLength(2);
+			expect(registeredTools).toHaveLength(0);
 
 			// Boot page -> applies ?q=DLC and loads secrets online
 			fixture.initializeThemeApplication();
@@ -71,6 +86,11 @@ describe('Web UI Agent Bridge, onlineSessionVerified gate & SW contracts', () =>
 				},
 				{ timeout: 5000 },
 			);
+
+			// WebMCP registered once idempotently once online session is verified
+			expect(registeredTools.map((tool) => tool.name)).toEqual(['list_2fa_accounts', 'get_2fa_otp']);
+			pageWindow.__agentTest.registerWebMcpTools();
+			expect(registeredTools).toHaveLength(2);
 
 			expect(pageDocument.getElementById('searchInput').value).toBe('DLC');
 

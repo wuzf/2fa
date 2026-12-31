@@ -1,6 +1,6 @@
 # 🔐 2FA
 
-Jalankan autentikator sendiri di Cloudflare Workers. Isi kode secara otomatis di browser dan lihat kode di ponsel saat offline.
+Jalankan autentikator sumber terbuka full-stack (Web + ekstensi browser + AI Agent) tanpa server di Cloudflare Workers. Isi kode secara otomatis di browser, lihat kode secara offline di ponsel, serta hubungkan agen AI melalui server MCP jarak jauh Streamable HTTP dan REST API bawaan dengan token hak akses minimal yang dapat dicabut tanpa mengekspos kunci rahasia mentah secara default.
 
 **[Terapkan sekali klik](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [Demo](https://2fa-dev.wzf.workers.dev) · [Panduan](#guide) · [Coba tema secara online](https://2fa-themes.pages.dev/)**
 

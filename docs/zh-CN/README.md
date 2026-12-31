@@ -1,6 +1,6 @@
 # 🔐 2FA
 
-在自己的 Cloudflare 账户中一键部署两步验证器，无需购买服务器。电脑上用浏览器扩展自动填码，手机离线也能查看验证码。
+在自己的 Cloudflare 账户中一键部署开源全栈两步验证器（Web 端 + 浏览器扩展 + AI Agent），无需购买服务器。电脑上用扩展自动填码，手机离线也能查看验证码，并原生内置远程 Streamable HTTP MCP Server 与 REST API，支持通过可吊销的最小权限 Token 让 AI Agent 按需取码且默认不暴露原始密钥。
 
 <!-- README_LANGUAGE_NAV_START -->
 

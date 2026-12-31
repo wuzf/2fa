@@ -486,8 +486,9 @@ export async function handleGetBackups(request, env, ctx) {
 				backupIndexEntries = await listAllBackupIndexEntries(env);
 				hasMore = false;
 				nextCursor = null;
+				const skipBodyExistenceProbe = !includeDetails && request.headers.get('X-Agent-Metadata-Only') === '1';
 				const existenceResult =
-					backupIndexEntries.length > 0
+					backupIndexEntries.length > 0 && !skipBodyExistenceProbe
 						? await findMissingIndexedBackupKeys(env, backupIndexEntries, { collectContents: includeDetails })
 						: { missingKeys: [], fetchedContents: null };
 				const missingIndexedBackupKeys = Array.isArray(existenceResult) ? existenceResult : existenceResult.missingKeys;
@@ -534,8 +535,9 @@ export async function handleGetBackups(request, env, ctx) {
 					(expectedPageSize !== null && backupIndexEntries.length < expectedPageSize) ||
 					(expectedPageSize === null && backupIndexEntries.length === 0 && stateCount !== 0);
 				const indexLooksOverflowed = remainingCountFromState !== null && backupIndexEntries.length > remainingCountFromState;
+				const skipBodyExistenceProbe = !includeDetails && request.headers.get('X-Agent-Metadata-Only') === '1';
 				const existenceResult =
-					backupIndexEntries.length > 0
+					backupIndexEntries.length > 0 && !skipBodyExistenceProbe
 						? await findMissingIndexedBackupKeys(env, backupIndexEntries, { collectContents: includeDetails })
 						: { missingKeys: [], fetchedContents: null };
 				const missingIndexedBackupKeys = Array.isArray(existenceResult) ? existenceResult : existenceResult.missingKeys;

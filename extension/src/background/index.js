@@ -39,7 +39,14 @@ import {
 	saveSettings,
 	setFavorite,
 } from '../shared/storage.js';
-import { deleteAgentToken, hasAgentToken, saveAgentToken } from '../shared/token-vault.js';
+import {
+	clearAllAgentTokens,
+	deleteAgentToken,
+	getAgentToken,
+	hasAgentToken,
+	pruneOtherAgentTokens,
+	saveAgentToken,
+} from '../shared/token-vault.js';
 import {
 	clearControlledTasks,
 	controlledCopyAccountCode,
@@ -131,13 +138,36 @@ async function saveInstanceFromMessage(message) {
 	if (previous.instanceOrigin !== nextOrigin || message.connection?.mode !== 'offline') {
 		await clearOfflineSource();
 	}
-	if (
-		previous.instanceOrigin &&
-		(previous.instanceOrigin !== nextOrigin || (message.connection !== undefined && message.connection.mode !== 'token'))
-	) {
-		await deleteAgentToken(previous.instanceOrigin).catch(() => {});
+	let savedTokenForNextOrigin = false;
+	let previousTokenForNextOrigin = null;
+	const hasIncomingToken = message.connection?.mode === 'token' && typeof message.agentToken === 'string' && message.agentToken.trim();
+	if (hasIncomingToken) {
+		// Propagate vault read failures BEFORE overwriting so we never confuse a read error with an absent token.
+		previousTokenForNextOrigin = await getAgentToken(nextOrigin);
+		await saveAgentToken(nextOrigin, message.agentToken);
+		savedTokenForNextOrigin = true;
 	}
-	await saveSettings(nextOrigin, message.connection);
+	try {
+		await saveSettings(nextOrigin, message.connection);
+	} catch (saveError) {
+		if (savedTokenForNextOrigin) {
+			try {
+				if (previousTokenForNextOrigin !== null) {
+					await saveAgentToken(nextOrigin, previousTokenForNextOrigin);
+				} else {
+					await deleteAgentToken(nextOrigin);
+				}
+			} catch {
+				throw new ExtensionError('STORAGE_UNAVAILABLE');
+			}
+		}
+		throw saveError;
+	}
+	if (message.connection?.mode === 'token') {
+		await pruneOtherAgentTokens(nextOrigin).catch(() => {});
+	} else if (message.connection !== undefined) {
+		await clearAllAgentTokens().catch(() => {});
+	}
 	await clearPendingFlow();
 
 	if (previous.instanceOrigin && previous.instanceOrigin !== nextOrigin) {

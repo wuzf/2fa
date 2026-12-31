@@ -1,6 +1,6 @@
 # 🔐 2FA
 
-Self-host a TOTP and HOTP authenticator on Cloudflare Workers without managing a server. Autofill codes in your browser, use them offline on your phone, and back up accounts to your own storage. [MIT licensed](LICENSE).
+Self-host an open-source, full-stack TOTP and HOTP authenticator on Cloudflare Workers without managing a server — featuring a Web UI, browser extension autofill, offline mobile access, and a built-in remote Streamable HTTP MCP Server & REST API so AI agents can fetch live codes with least-privilege revocable tokens without exposing raw secrets by default. [MIT licensed](LICENSE).
 
 <!-- README_LANGUAGE_NAV_START -->
 

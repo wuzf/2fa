@@ -6,7 +6,7 @@
 import { createErrorResponse } from './response.js';
 import { getLanguageHeaders, localizeResponseData } from './i18n.js';
 import { checkRateLimit, scopedRateLimitKey, createRateLimitResponse, getClientIdentifier, RATE_LIMIT_PRESETS } from './rateLimit.js';
-import { getAllowedOrigin, getSecurityHeaders } from './security.js';
+import { getSecurityHeaders, isExactSameOrigin } from './security.js';
 import { getLogger } from './logger.js';
 import { KV_SETTINGS_KEY, sanitizeLanguage, VALID_LANGUAGES } from './settings.js';
 import {
@@ -433,12 +433,12 @@ export function isAdminSameOriginRequest(request) {
 	}
 
 	const origin = request.headers.get('Origin');
-	if (origin && getAllowedOrigin(request) !== origin) {
+	if (origin !== null && !isExactSameOrigin(origin, request)) {
 		return false;
 	}
 
 	const fetchSite = request.headers.get('Sec-Fetch-Site');
-	if (fetchSite && !['same-origin', 'same-site', 'none'].includes(fetchSite)) {
+	if (fetchSite && fetchSite !== 'same-origin') {
 		return false;
 	}
 

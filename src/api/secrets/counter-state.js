@@ -20,6 +20,24 @@ function isSafeCounter(counter) {
 	return Number.isSafeInteger(counter) && counter >= 0;
 }
 
+/**
+ * Lossless parser for stored HOTP base counter (supports both safe non-negative integers
+ * and legacy numeric strings; returns 0 for absent values, null for malformed values).
+ */
+export function parseBaseHOTPCounter(value) {
+	if (value === undefined || value === null || value === '') {
+		return 0;
+	}
+	if (typeof value === 'number') {
+		return Number.isSafeInteger(value) && value >= 0 ? value : null;
+	}
+	if (typeof value === 'string' && /^\d+$/.test(value.trim())) {
+		const parsed = Number(value.trim());
+		return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+	}
+	return null;
+}
+
 export function normalizeGenerationParts(secret) {
 	const parsedDigits = typeof secret?.digits === 'number' ? secret.digits : Number.parseInt(secret?.digits, 10);
 	const digits = Number.isInteger(parsedDigits) && parsedDigits > 0 ? parsedDigits : 6;
@@ -121,7 +139,10 @@ export async function overlaySingleHOTPCounterState(env, secret) {
 		return { secret, epoch };
 	}
 
-	const baseCounter = isSafeCounter(secret.counter) ? secret.counter : 0;
+	const baseCounter = parseBaseHOTPCounter(secret.counter);
+	if (baseCounter === null) {
+		return { secret, epoch };
+	}
 	return {
 		secret: {
 			...secret,
@@ -172,7 +193,10 @@ export async function overlayHOTPCounterStates(env, secrets) {
 			if (!state || state.generationHash !== (await generateHOTPGenerationHash(secret))) {
 				return secret;
 			}
-			const baseCounter = isSafeCounter(secret.counter) ? secret.counter : 0;
+			const baseCounter = parseBaseHOTPCounter(secret.counter);
+			if (baseCounter === null) {
+				return secret;
+			}
 			return {
 				...secret,
 				counter: Math.max(baseCounter, state.counter),

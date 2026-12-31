@@ -1,6 +1,6 @@
 # 🔐 2FA
 
-Hébergez votre propre application d’authentification sur Cloudflare Workers. Remplissez les codes automatiquement dans le navigateur et consultez-les hors ligne sur votre téléphone.
+Hébergez votre propre application d’authentification open source complète (Web + extension navigateur + AI Agent) sans serveur sur Cloudflare Workers. Remplissez les codes automatiquement dans le navigateur, consultez-les hors ligne sur mobile et connectez vos agents IA grâce au serveur MCP Streamable HTTP distant et à l’API REST intégrés, via des jetons révocables à privilèges minimaux qui n’exposent pas les secrets bruts par défaut.
 
 **[Déployer en un clic](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [Démo](https://2fa-dev.wzf.workers.dev) · [Guide](#guide) · [Essayer les thèmes en ligne](https://2fa-themes.pages.dev/)**
 

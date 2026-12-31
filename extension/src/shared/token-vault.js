@@ -118,3 +118,19 @@ export async function deleteAgentToken(instanceOrigin, database) {
 export async function clearAllAgentTokens(database) {
 	await runVaultTransaction('readwrite', (store) => requestToPromise(store.clear()), database);
 }
+
+export async function pruneOtherAgentTokens(keepOrigin, database) {
+	const normalizedKeep = normalizeInstanceOrigin(keepOrigin);
+	await runVaultTransaction(
+		'readwrite',
+		async (store) => {
+			const keys = await requestToPromise(store.getAllKeys());
+			for (const key of keys) {
+				if (key !== normalizedKeep) {
+					await requestToPromise(store.delete(key));
+				}
+			}
+		},
+		database,
+	);
+}

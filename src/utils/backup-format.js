@@ -232,7 +232,10 @@ export async function encodeBackupContent(secrets, options = {}) {
 				format,
 				timestamp,
 				count: normalizedSecrets.length,
-				content: embedInlineBackupMetadata(buildCSVContent(normalizedSecrets, language), skippedInvalidCount),
+				content: embedInlineBackupMetadata(
+					buildCSVContent(normalizedSecrets, language, { sanitizeCsvFormulas: options.sanitizeCsvFormulas === true }),
+					skippedInvalidCount,
+				),
 				skippedInvalidCount,
 				invalidSecrets,
 			};
@@ -756,7 +759,8 @@ function buildOTPAuthText(secrets) {
 	return secrets.map((secret) => buildOTPAuthUrl(secret)).join('\n');
 }
 
-function buildCSVContent(secrets, language = 'zh-CN') {
+function buildCSVContent(secrets, language = 'zh-CN', options = {}) {
+	const sanitizeFormulas = options.sanitizeCsvFormulas === true;
 	const rows = [
 		BACKUP_DOCUMENT_LOCALES[language].headers.map((header) => (/[",\r\n]/.test(header) ? escapeCSV(header) : header)).join(','),
 	];
@@ -764,13 +768,13 @@ function buildCSVContent(secrets, language = 'zh-CN') {
 	secrets.forEach((secret) => {
 		rows.push(
 			[
-				escapeCSV(secret.name),
-				escapeCSV(secret.account || ''),
-				escapeCSV(secret.secret),
-				escapeCSV(secret.type || 'TOTP'),
+				escapeCSV(secret.name, sanitizeFormulas),
+				escapeCSV(secret.account || '', sanitizeFormulas),
+				escapeCSV(secret.secret, sanitizeFormulas),
+				escapeCSV(secret.type || 'TOTP', sanitizeFormulas),
 				secret.digits || 6,
 				secret.period || 30,
-				escapeCSV(secret.algorithm || 'SHA1'),
+				escapeCSV(secret.algorithm || 'SHA1', sanitizeFormulas),
 				secret.counter || 0,
 			].join(','),
 		);
@@ -1010,8 +1014,13 @@ function toBase64(value) {
 }
 
 function buildOTPAuthUrl(secret) {
-	const serviceName = String(secret.name || 'Unknown').trim() || 'Unknown';
-	const accountName = String(secret.account || '').trim();
+	const serviceName =
+		String(secret.name || 'Unknown')
+			.replace(/[\r\n]+/g, ' ')
+			.trim() || 'Unknown';
+	const accountName = String(secret.account || '')
+		.replace(/[\r\n]+/g, ' ')
+		.trim();
 	const label = accountName ? `${encodeURIComponent(serviceName)}:${encodeURIComponent(accountName)}` : encodeURIComponent(serviceName);
 	const type = String(secret.type || 'TOTP').toUpperCase();
 	const params = new URLSearchParams();
@@ -1169,12 +1178,15 @@ function pushCSVRow(rows, row) {
 	rows.push(row);
 }
 
-function escapeCSV(value) {
+function escapeCSV(value, sanitizeFormulas = false) {
 	if (value === null || value === undefined) {
 		return '""';
 	}
 
-	const text = String(value);
+	let text = String(value);
+	if (sanitizeFormulas && /^[=+\-@\t\r]/.test(text)) {
+		text = `'${text}`;
+	}
 	if (text.includes(',') || text.includes('"') || text.includes('\n')) {
 		return `"${text.replace(/"/g, '""')}"`;
 	}

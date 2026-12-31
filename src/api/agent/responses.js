@@ -58,6 +58,48 @@ export function createAgentErrorResponse(title, message, status = 400, request =
 }
 
 /**
+ * High-privilege Agent REST JSON response (no wildcard CORS, no Cookie, no credentials, Cache-Control: no-store).
+ * Works seamlessly for CLI / MCP / MV3 extensions without an Origin header, and only reflects Origin on exact same-origin.
+ */
+export function createStrictAgentJsonResponse(data, status = 200, request = null, additionalHeaders = {}) {
+	const headers = {
+		'Content-Type': 'application/json; charset=utf-8',
+		'Cache-Control': 'no-store',
+		'X-Content-Type-Options': 'nosniff',
+		'X-Frame-Options': 'DENY',
+		...additionalHeaders,
+	};
+	delete headers['Access-Control-Allow-Origin'];
+	delete headers['Access-Control-Allow-Credentials'];
+	delete headers['Set-Cookie'];
+
+	if (request) {
+		const origin = request.headers.get('Origin');
+		if (origin !== null && isExactSameOrigin(origin, request)) {
+			headers['Access-Control-Allow-Origin'] = origin;
+			headers.Vary = mergeVary(headers.Vary, 'Origin');
+		}
+		const languageHeaders = getLanguageHeaders(request);
+		headers['Content-Language'] = languageHeaders['Content-Language'];
+		headers.Vary = mergeVary(headers.Vary, languageHeaders.Vary);
+	}
+
+	const payload = request ? localizeResponseData(data, request) : data;
+	return new Response(JSON.stringify(payload), { status, headers });
+}
+
+export function createStrictAgentErrorResponse(title, message, status = 400, request = null, details = null, additionalHeaders = {}) {
+	const body = {
+		ok: false,
+		error: title,
+		message,
+		...(details ? { details } : {}),
+		timestamp: new Date().toISOString(),
+	};
+	return createStrictAgentJsonResponse(body, status, request, additionalHeaders);
+}
+
+/**
  * MCP 2025-03-26 Streamable HTTP response helper.
  * Never sends Access-Control-Allow-Origin: *, never sends credentials or Set-Cookie, always Cache-Control: no-store.
  */
@@ -117,11 +159,12 @@ export function extractAgentBearerToken(request) {
  * @returns {Promise<{ ok: true, value: any } | { ok: false, status: number, code: string, message: string }>}
  */
 export async function readBoundedJsonBody(request, maxBytes = AGENT_MAX_BODY_BYTES) {
+	const limitLabel = maxBytes >= 1024 ? `${Math.round(maxBytes / 1024)} KB` : `${maxBytes} B`;
 	const contentLengthHeader = request.headers?.get?.('content-length');
 	if (contentLengthHeader !== null && contentLengthHeader !== undefined) {
 		const declared = Number(contentLengthHeader);
 		if (Number.isFinite(declared) && declared > maxBytes) {
-			return { ok: false, status: 413, code: 'PAYLOAD_TOO_LARGE', message: '请求体超过 16 KB 限制' };
+			return { ok: false, status: 413, code: 'PAYLOAD_TOO_LARGE', message: `请求体超过 ${limitLabel} 限制` };
 		}
 	}
 
@@ -143,7 +186,7 @@ export async function readBoundedJsonBody(request, maxBytes = AGENT_MAX_BODY_BYT
 					} catch {
 						// ignore cancel failure
 					}
-					return { ok: false, status: 413, code: 'PAYLOAD_TOO_LARGE', message: '请求体超过 16 KB 限制' };
+					return { ok: false, status: 413, code: 'PAYLOAD_TOO_LARGE', message: `请求体超过 ${limitLabel} 限制` };
 				}
 				chunks.push(value);
 			}
@@ -157,7 +200,7 @@ export async function readBoundedJsonBody(request, maxBytes = AGENT_MAX_BODY_BYT
 		} else {
 			const raw = await request.text();
 			if (new TextEncoder().encode(raw).byteLength > maxBytes) {
-				return { ok: false, status: 413, code: 'PAYLOAD_TOO_LARGE', message: '请求体超过 16 KB 限制' };
+				return { ok: false, status: 413, code: 'PAYLOAD_TOO_LARGE', message: `请求体超过 ${limitLabel} 限制` };
 			}
 			text = raw;
 		}

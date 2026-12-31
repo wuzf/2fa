@@ -250,20 +250,40 @@ export function isExactSameOrigin(origin, request) {
 /**
  * 精确分类 Agent / MCP 路径（禁止按 /api/agent/ 前缀整段放行）
  * @param {string} pathname
- * @returns {{ kind: 'agent-bearer'|'agent-admin'|'mcp', methods: string[] }|null}
+ * @param {string} [requestedMethod] - 预检时的 Access-Control-Request-Method
+ * @returns {{ kind: 'agent-bearer'|'agent-strict'|'agent-admin'|'mcp', methods: string[] }|null}
  */
-export function classifyAgentRoute(pathname) {
+export function classifyAgentRoute(pathname, requestedMethod = '') {
+	const reqMethod = String(requestedMethod || '').toUpperCase();
 	if (pathname === '/api/agent/accounts') {
+		if (reqMethod === 'POST') {
+			return { kind: 'agent-strict', methods: ['POST', 'OPTIONS'] };
+		}
 		return { kind: 'agent-bearer', methods: ['GET', 'OPTIONS'] };
 	}
 	if (pathname === '/api/agent/otp') {
 		return { kind: 'agent-bearer', methods: ['GET', 'POST', 'OPTIONS'] };
 	}
 	if (pathname === '/api/agent/otp/hotp') {
-		return { kind: 'agent-bearer', methods: ['POST', 'OPTIONS'] };
+		return { kind: 'agent-strict', methods: ['POST', 'OPTIONS'] };
 	}
 	if (pathname === '/api/agent/pairings/exchange') {
-		return { kind: 'agent-bearer', methods: ['POST', 'OPTIONS'] };
+		return { kind: 'agent-strict', methods: ['POST', 'OPTIONS'] };
+	}
+	if (pathname === '/api/agent/accounts/batch') {
+		return { kind: 'agent-strict', methods: ['POST', 'OPTIONS'] };
+	}
+	if (pathname === '/api/agent/backups') {
+		return { kind: 'agent-strict', methods: ['GET', 'POST', 'OPTIONS'] };
+	}
+	if (pathname === '/api/agent/export') {
+		return { kind: 'agent-strict', methods: ['POST', 'OPTIONS'] };
+	}
+	if (/^\/api\/agent\/accounts\/[^/]+\/secret$/.test(pathname)) {
+		return { kind: 'agent-strict', methods: ['GET', 'OPTIONS'] };
+	}
+	if (/^\/api\/agent\/accounts\/[^/]+$/.test(pathname)) {
+		return { kind: 'agent-strict', methods: ['PUT', 'DELETE', 'OPTIONS'] };
 	}
 	if (pathname === '/mcp') {
 		return { kind: 'mcp', methods: ['POST', 'OPTIONS'] };
@@ -290,7 +310,7 @@ export function isPreflightRequest(request) {
 }
 
 /**
- * 创建 CORS 预检响应（按精确路径分流：agent-bearer 无凭据通配、mcp 严格精确同源、其余走原同源策略）
+ * 创建 CORS 预检响应（按精确路径分流：agent-bearer 无凭据通配、agent-strict/mcp/agent-admin 严格精确同源、其余走原同源策略）
  * @param {Request} request - HTTP 请求对象
  * @returns {Response|null} 预检响应或 null
  */
@@ -306,7 +326,8 @@ export function createPreflightResponse(request) {
 		pathname = '';
 	}
 
-	const agentRoute = classifyAgentRoute(pathname);
+	const requestedMethod = request.headers.get('Access-Control-Request-Method') || '';
+	const agentRoute = classifyAgentRoute(pathname, requestedMethod);
 	if (agentRoute?.kind === 'agent-bearer') {
 		return new Response(null, {
 			status: 204,
@@ -318,6 +339,63 @@ export function createPreflightResponse(request) {
 				'Cache-Control': 'no-store',
 			},
 		});
+	}
+
+	if (agentRoute?.kind === 'agent-strict') {
+		const origin = request.headers.get('Origin');
+		if (origin !== null && !isExactSameOrigin(origin, request)) {
+			return new Response('CORS policy violation', {
+				status: 403,
+				headers: {
+					'Content-Type': 'text/plain',
+					'Cache-Control': 'no-store',
+				},
+			});
+		}
+		const headers = {
+			'Access-Control-Allow-Methods': agentRoute.methods.join(', '),
+			'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept, X-Language',
+			'Access-Control-Max-Age': '86400',
+			'Cache-Control': 'no-store',
+		};
+		if (origin !== null) {
+			headers['Access-Control-Allow-Origin'] = origin;
+			headers.Vary = 'Origin';
+		}
+		return new Response(null, { status: 204, headers });
+	}
+
+	if (agentRoute?.kind === 'agent-admin') {
+		const origin = request.headers.get('Origin');
+		if (!isExactSameOrigin(origin, request)) {
+			return new Response('CORS policy violation', {
+				status: 403,
+				headers: {
+					'Content-Type': 'text/plain',
+					'Cache-Control': 'no-store',
+				},
+			});
+		}
+		const reqHeaders = String(request.headers.get('Access-Control-Request-Headers') || '')
+			.toLowerCase()
+			.split(',')
+			.map((h) => h.trim())
+			.filter(Boolean);
+		const isBearerPreflight = reqHeaders.includes('authorization');
+		const headers = {
+			'Access-Control-Allow-Origin': origin,
+			'Access-Control-Allow-Methods': agentRoute.methods.join(', '),
+			'Access-Control-Allow-Headers': isBearerPreflight
+				? 'Authorization, Content-Type, Accept, X-Language'
+				: 'Content-Type, X-Requested-With, X-Language, X-Confirm-Revoke-All, Accept',
+			'Access-Control-Max-Age': '86400',
+			'Cache-Control': 'no-store',
+			Vary: 'Origin',
+		};
+		if (!isBearerPreflight) {
+			headers['Access-Control-Allow-Credentials'] = 'true';
+		}
+		return new Response(null, { status: 204, headers });
 	}
 
 	if (agentRoute?.kind === 'mcp') {

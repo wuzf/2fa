@@ -423,8 +423,8 @@ async function revalidateShell(request, served, clientId, cacheUrl = request.url
 self.addEventListener('fetch', event => {
   const { request } = event;
   const url = new URL(request.url);
-  // MCP Streamable HTTP endpoint must always bypass Service Worker caching & offline queue.
-  if (url.origin === self.location.origin && url.pathname === '/mcp') {
+  // MCP Streamable HTTP & Agent API endpoints must always bypass Service Worker caching & offline queue.
+  if (url.origin === self.location.origin && (url.pathname === '/mcp' || url.pathname.startsWith('/api/agent/'))) {
     return;
   }
   const language = offlineRequestLanguage(request);

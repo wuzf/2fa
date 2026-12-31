@@ -453,7 +453,9 @@ export function getAgentAdminCode() {
       agentAdminState.loading = true;
       renderAgentTokenList();
       try {
-        const response = await authenticatedFetch('/api/agent/tokens');
+        const response = await authenticatedFetch('/api/agent/tokens', {
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
         const data = await response.json().catch(() => ({}));
         if (response.status === 401 || response.status === 403) {
           handleUnauthorized();

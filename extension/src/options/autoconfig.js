@@ -247,14 +247,10 @@ export function initAutoconfigPanel({ document, send, getCurrentOrigin, onPaired
 			}
 			const exchanged = await exchangePairingCode(payload);
 			await send({
-				type: MESSAGE.SAVE_AGENT_TOKEN,
-				instanceOrigin: exchanged.instanceOrigin,
-				token: exchanged.agentToken,
-			});
-			await send({
 				type: MESSAGE.SAVE_INSTANCE,
 				instanceOrigin: exchanged.instanceOrigin,
 				connection: { mode: 'token' },
+				agentToken: exchanged.agentToken,
 			});
 			statusEl.dataset.tone = 'success';
 			statusEl.textContent = t('optionsAutoconfigPaired', { origin: exchanged.instanceOrigin });

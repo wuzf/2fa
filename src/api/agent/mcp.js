@@ -24,10 +24,26 @@ import {
 	isJsonContentType,
 	readBoundedJsonBody,
 } from './responses.js';
-import { executeAgentAccountsQuery, executeAgentHotpAdvance, executeAgentOtpQuery } from './handlers.js';
+import { executeAgentAccountsQuery, executeAgentExport, executeAgentHotpAdvance, executeAgentOtpQuery } from './handlers.js';
+import { AGENT_LIMITS } from './store.js';
 
 export const MCP_PROTOCOL_VERSION = '2025-03-26';
 const MAX_BATCH_LENGTH = 10;
+const MCP_BATCH_MAX_HEAVY_CALLS = 1;
+const MCP_BATCH_MAX_RESPONSE_BYTES = 512 * 1024;
+const MCP_HEAVY_TOOLS = new Set(['export_accounts', 'list_backups']);
+const MCP_WRITE_TOOLS = new Set([
+	'add_account',
+	'update_account',
+	'delete_account',
+	'batch_add_accounts',
+	'trigger_backup',
+	'create_token',
+	'update_token',
+	'revoke_token',
+	'create_pairing',
+	'advance_hotp',
+]);
 
 function jsonRpcError(id, code, message, data = undefined) {
 	return {
@@ -166,10 +182,10 @@ function buildToolDefinitions(capabilities) {
 	}
 
 	if (caps.allowAccountWrite) {
-		tools.push(
-			{
+		if (caps.globalScope !== false) {
+			tools.push({
 				name: 'add_account',
-				description: 'Create a new 2FA account (requires allowAccountWrite permission).',
+				description: 'Create a new 2FA account (requires allowAccountWrite permission and all-account scope).',
 				annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
 				inputSchema: {
 					type: 'object',
@@ -186,7 +202,9 @@ function buildToolDefinitions(capabilities) {
 					},
 					additionalProperties: false,
 				},
-			},
+			});
+		}
+		tools.push(
 			{
 				name: 'update_account',
 				description: 'Update an authorized 2FA account by exact id (requires allowAccountWrite permission).',
@@ -222,7 +240,7 @@ function buildToolDefinitions(capabilities) {
 		);
 	}
 
-	if (caps.allowAccountImportBackup) {
+	if (caps.allowAccountImportBackup && caps.globalScope !== false) {
 		tools.push(
 			{
 				name: 'batch_add_accounts',
@@ -299,7 +317,7 @@ function buildToolDefinitions(capabilities) {
 				annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
 				inputSchema: {
 					type: 'object',
-					required: ['name'],
+					required: ['name', 'allowedAccounts'],
 					properties: {
 						name: { type: 'string' },
 						allowedAccounts: { type: ['array', 'null'], items: { type: 'string' } },
@@ -353,7 +371,7 @@ function buildToolDefinitions(capabilities) {
 				annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
 				inputSchema: {
 					type: 'object',
-					required: ['name'],
+					required: ['name', 'allowedAccounts'],
 					properties: {
 						name: { type: 'string' },
 						allowedAccounts: { type: ['array', 'null'], items: { type: 'string' } },
@@ -376,7 +394,40 @@ function buildToolDefinitions(capabilities) {
 }
 
 function isValidRpcId(id) {
-	return typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id));
+	return (typeof id === 'string' && id.length <= 128) || (typeof id === 'number' && Number.isFinite(id));
+}
+
+function classifyBatchItemForResponse(item) {
+	if (!item || typeof item !== 'object' || Array.isArray(item)) {
+		return { emitsResponse: true, id: null };
+	}
+	const hasId = Object.prototype.hasOwnProperty.call(item, 'id');
+	if (hasId) {
+		const validId = item.id !== null && !isValidRpcId(item.id) ? null : item.id;
+		return { emitsResponse: true, id: validId };
+	}
+	// Only structurally valid JSON-RPC 2.0 notifications are silent; malformed items without id return id: null errors.
+	const isValidNotification = item.jsonrpc === '2.0' && typeof item.method === 'string' && item.method.length > 0;
+	if (isValidNotification) {
+		return { emitsResponse: false, id: undefined };
+	}
+	return { emitsResponse: true, id: null };
+}
+
+function computeExactTailErrorBytes(payload, startIndex, encoder, skippedMessage, oversizedMessage, hasPrecedingResponses) {
+	let bytes = 0;
+	let hasAny = hasPrecedingResponses;
+	for (let i = startIndex; i < payload.length; i += 1) {
+		const { emitsResponse, id } = classifyBatchItemForResponse(payload[i]);
+		if (!emitsResponse) {
+			continue;
+		}
+		const skippedBytes = encoder.encode(JSON.stringify(jsonRpcError(id, -32000, skippedMessage))).byteLength;
+		const oversizedBytes = encoder.encode(JSON.stringify(jsonRpcError(id, -32000, oversizedMessage))).byteLength;
+		bytes += Math.max(skippedBytes, oversizedBytes) + (hasAny ? 1 : 0);
+		hasAny = true;
+	}
+	return bytes;
 }
 
 function makeToolResult(payload, isError = false) {
@@ -445,7 +496,7 @@ function sanitizeToolFilter(args, allowedKeys) {
 	return { ok: true, filter };
 }
 
-async function handleSingleRpcItem(item, { request, env, clientIp, bearerToken, capabilities }) {
+async function handleSingleRpcItem(item, { request, env, clientIp, bearerToken, capabilities, batchBudget = null }) {
 	if (!item || typeof item !== 'object' || Array.isArray(item)) {
 		return { response: jsonRpcError(null, -32600, localizeText('无效的 JSON-RPC 请求对象', request)) };
 	}
@@ -507,6 +558,32 @@ async function handleSingleRpcItem(item, { request, env, clientIp, bearerToken, 
 		const args = params.arguments === undefined ? {} : params.arguments;
 		if (!args || typeof args !== 'object' || Array.isArray(args)) {
 			return { response: jsonRpcError(id, -32602, localizeText('工具 arguments 必须是 JSON 对象', request)) };
+		}
+
+		// ALL JSON-RPC array batches (1..10) are strictly read-only: refuse ALL mutating/write tools before execution
+		// so a committed write can never lose its receipt, and cap heavy read tools to 1 per batch.
+		if (batchBudget) {
+			if (MCP_WRITE_TOOLS.has(toolName)) {
+				return {
+					response: jsonRpcError(
+						id,
+						-32600,
+						localizeText(`${toolName} 属于写操作，必须作为单个 JSON-RPC 对象发送，不能包含在批处理数组中`, request),
+					),
+				};
+			}
+			if (MCP_HEAVY_TOOLS.has(toolName)) {
+				if (batchBudget.heavyCalls >= MCP_BATCH_MAX_HEAVY_CALLS) {
+					return {
+						response: jsonRpcError(
+							id,
+							-32600,
+							localizeText(`单次 MCP 批处理最多允许执行 ${MCP_BATCH_MAX_HEAVY_CALLS} 个高成本只读操作（导出/备份列表）`, request),
+						),
+					};
+				}
+				batchBudget.heavyCalls += 1;
+			}
 		}
 
 		if (toolName === 'get_server_time') {
@@ -577,11 +654,17 @@ async function handleSingleRpcItem(item, { request, env, clientIp, bearerToken, 
 				return { response: jsonRpcError(id, -32602, localizeText('ids 模式不能与 batch=true 同时使用', request)) };
 			}
 
+			const maxWaitMs = batchBudget ? Math.max(0, batchBudget.remainingWaitMs) : AGENT_LIMITS.MAX_WAIT_MS;
 			const res = await executeAgentOtpQuery(env, {
 				clientIp,
 				bearerToken,
-				query: { filter: parsed.filter, minRemaining, batch, includeNext },
+				query: { filter: parsed.filter, minRemaining, batch, includeNext, maxWaitMs },
 			});
+			const actualWaitedMs =
+				typeof res?.data?.waitedMs === 'number' ? res.data.waitedMs : typeof res?.waitedMs === 'number' ? res.waitedMs : 0;
+			if (batchBudget && actualWaitedMs > 0) {
+				batchBudget.remainingWaitMs = Math.max(0, batchBudget.remainingWaitMs - actualWaitedMs);
+			}
 			if (!res.ok) {
 				if (res.status === 401 || res.status === 429 || res.status === 503) {
 					return {
@@ -785,7 +868,7 @@ async function handleSingleRpcItem(item, { request, env, clientIp, bearerToken, 
 				return { response: jsonRpcError(id, -32602, localizeText(unknownErr, request)) };
 			}
 			const { format = 'json', ...filter } = args;
-			const res = await invokeAgentStoreOperation(env, 'agent.accounts.export', {
+			const res = await executeAgentExport(env, {
 				clientIp,
 				bearerToken,
 				format,
@@ -996,10 +1079,49 @@ export async function handleMcpRequest(request, env) {
 			);
 		}
 
+		// Apply batch budget to ALL array requests (including 1-element arrays) so write tools must use single JSON-RPC objects.
+		const batchBudget = {
+			heavyCalls: 0,
+			remainingWaitMs: AGENT_LIMITS.MAX_WAIT_MS,
+		};
+		const encoder = new TextEncoder();
+		let totalResponseBytes = 2; // "[]"
+		let responseBudgetExhausted = false;
 		const responses = [];
-		for (const item of payload) {
-			const { response } = await handleSingleRpcItem(item, { request, env, clientIp, bearerToken, capabilities });
+		const skippedMessage = localizeText('MCP 批处理响应字节预算已耗尽，未执行此项', request);
+		const oversizedMessage = localizeText('该项响应体积超出 MCP 批处理总字节预算，请单独调用或缩小范围', request);
+		for (let idx = 0; idx < payload.length; idx += 1) {
+			const item = payload[idx];
+			const { emitsResponse, id: itemId } = classifyBatchItemForResponse(item);
+			const reservedTailBytes = computeExactTailErrorBytes(
+				payload,
+				idx + 1,
+				encoder,
+				skippedMessage,
+				oversizedMessage,
+				responses.length > 0 || emitsResponse,
+			);
+			if (responseBudgetExhausted) {
+				if (emitsResponse) {
+					const skipErr = jsonRpcError(itemId, -32000, skippedMessage);
+					totalResponseBytes += encoder.encode(JSON.stringify(skipErr)).byteLength + (responses.length > 0 ? 1 : 0);
+					responses.push(skipErr);
+				}
+				continue;
+			}
+			const { response } = await handleSingleRpcItem(item, { request, env, clientIp, bearerToken, capabilities, batchBudget });
 			if (response !== null) {
+				const itemBytes = encoder.encode(JSON.stringify(response)).byteLength + (responses.length > 0 ? 1 : 0);
+				if (totalResponseBytes + itemBytes + reservedTailBytes > MCP_BATCH_MAX_RESPONSE_BYTES) {
+					// Preserve all earlier receipts; replace ONLY this oversized read response with a bounded error
+					// and skip remaining items. Inductive invariant guarantees final UTF-8 bytes <= MCP_BATCH_MAX_RESPONSE_BYTES.
+					const errItem = jsonRpcError(response.id, -32000, oversizedMessage);
+					totalResponseBytes += encoder.encode(JSON.stringify(errItem)).byteLength + (responses.length > 0 ? 1 : 0);
+					responses.push(errItem);
+					responseBudgetExhausted = true;
+					continue;
+				}
+				totalResponseBytes += itemBytes;
 				responses.push(response);
 			}
 		}

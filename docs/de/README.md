@@ -1,6 +1,6 @@
 # 🔐 2FA
 
-Betreibe deine eigene Authenticator-App auf Cloudflare Workers. Lass Codes im Browser automatisch ausfüllen und rufe sie auf dem Handy auch offline ab.
+Betreibe deine eigene quelloffene Full-Stack-Authenticator-App (Web-UI + Browser-Erweiterung + AI Agent) serverlos auf Cloudflare Workers. Lass Codes im Browser automatisch ausfüllen, nutze sie offline auf dem Handy und binde KI-Agenten über den integrierten Remote-Streamable-HTTP-MCP-Server samt REST-API per widerrufbarem Least-Privilege-Token an – standardmäßig ohne Offenlegung von Roh-Secrets.
 
 **[Mit einem Klick bereitstellen](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [Live-Demo](https://2fa-dev.wzf.workers.dev) · [Anleitung](#guide) · [Designs online ausprobieren](https://2fa-themes.pages.dev/)**
 

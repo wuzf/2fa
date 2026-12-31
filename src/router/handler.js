@@ -228,7 +228,14 @@ export async function handleRequest(request, env, ctx) {
 			const [customCodes, appearance] = safeMode
 				? [[], null]
 				: await Promise.all([readCustomCodes(), buildId ? getPublicAppearance(env) : null]);
-			return await createMainPage({ customCodes, appearance, buildId, safeMode, lazyLoad: Boolean(buildId) });
+			return await createMainPage({
+				customCodes,
+				appearance,
+				buildId,
+				safeMode,
+				lazyLoad: Boolean(buildId),
+				agentStoreBound: Boolean(env.SECRETS_STORE),
+			});
 		}
 
 		// PWA Manifest

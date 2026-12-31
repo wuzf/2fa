@@ -10,11 +10,18 @@ import { KV_KEYS } from '../../utils/constants.js';
 import { decryptData, encryptData, isEncrypted } from '../../utils/encryption.js';
 import { AGENT_PAIRING_PREFIX, AGENT_TOKEN_PREFIX, sha256Hex, timingSafeEqualBytes } from '../../utils/auth.js';
 import { getAllSecrets, saveSecretsToKV } from '../secrets/shared.js';
-import { deleteHOTPCounterState, getHOTPCounterEpoch, readRawHOTPCounterState, saveHOTPCounterState } from '../secrets/counter-state.js';
+import {
+	deleteHOTPCounterState,
+	generateHOTPGenerationHash,
+	getHOTPCounterEpoch,
+	parseBaseHOTPCounter,
+	readRawHOTPCounterState,
+	saveHOTPCounterState,
+} from '../secrets/counter-state.js';
 import { handleBatchAddSecrets } from '../secrets/batch.js';
 import { handleBackupSecrets, handleGetBackups } from '../secrets/backup.js';
-import { addSecretSchema, createEditSecretSchema, findDuplicateSecret, hasSameOtpParameters } from '../../utils/validation.js';
-import { buildDownloadContent, normalizeBackupSecrets } from '../../utils/backup-format.js';
+import { addSecretSchema, createEditSecretSchema, findDuplicateSecret } from '../../utils/validation.js';
+import { normalizeBackupSecrets } from '../../utils/backup-format.js';
 import { generateOTP } from '../../otp/generator.js';
 import { isUsableSecretRecordForAgent, matchAccounts, normalizeId, toPublicAccountMetadata } from '../../shared/account-matcher.js';
 import { validateAutofillOrigins } from './responses.js';
@@ -116,6 +123,14 @@ export const AGENT_LIMITS = Object.freeze({
 	TOKEN_READ_WINDOW_MS: 60 * 1000,
 	ADMIN_OP_MAX: 10,
 	ADMIN_OP_WINDOW_MS: 60 * 1000,
+	ACCOUNT_WRITE_MAX: 20,
+	SECRET_READ_MAX: 30,
+	EXPORT_MAX: 10,
+	IMPORT_MAX: 5,
+	BACKUP_LIST_MAX: 15,
+	BACKUP_CREATE_MAX: 5,
+	BACKUP_LIST_LIMIT_MAX: 50,
+	BACKUP_LIST_DETAILS_LIMIT_MAX: 10,
 	MAX_BATCH_ACCOUNTS: 50,
 	MAX_IDS_PER_REQUEST: 32,
 	MAX_CANDIDATES: 20,
@@ -835,6 +850,14 @@ function parseExpiryInput({ expiresAt, expiresInDays }, now = Date.now()) {
 // Admin Token CRUD & Pairing Creation (Inside DO)
 // =============================================================================
 
+async function getLiveAdminPasswordDigest(env) {
+	const storedPasswordHash = await env.SECRETS_KV?.get?.('user_password');
+	if (!storedPasswordHash) {
+		return { ok: false, status: 503, code: 'ADMIN_PASSWORD_UNSET', message: '未配置管理员密码，操作被拒绝' };
+	}
+	return { ok: true, digest: await sha256Hex(storedPasswordHash) };
+}
+
 async function authorizeAdminOrTokenManager(storage, env, { verifiedPasswordDigest, bearerToken, clientIp = 'unknown', mutating = false }) {
 	await ensurePendingRevokeCompleted(storage, env);
 	if (verifiedPasswordDigest) {
@@ -844,6 +867,14 @@ async function authorizeAdminOrTokenManager(storage, env, { verifiedPasswordDige
 		}
 		return { ok: true, kind: 'admin', adminState: adminCheck.adminState, callerToken: null };
 	}
+	const livePassword = await getLiveAdminPasswordDigest(env);
+	if (!livePassword.ok) {
+		return livePassword;
+	}
+	const adminCheck = await resolveAdminPasswordDigest(storage, livePassword.digest, { mutating });
+	if (!adminCheck.ok) {
+		return adminCheck;
+	}
 	const auth = await authenticateAgentToken(storage, env, { clientIp, bearerToken, rateCost: 1, chargeRate: false });
 	if (!auth.ok) {
 		return auth;
@@ -851,10 +882,10 @@ async function authorizeAdminOrTokenManager(storage, env, { verifiedPasswordDige
 	if (!readTokenCapabilities(auth.token).allowTokenManage) {
 		return { ok: false, status: 403, code: 'TOKEN_MANAGE_FORBIDDEN', message: '当前 Agent Token 未授予 Token 管理权限' };
 	}
-	return { ok: true, kind: 'token', adminState: null, callerToken: auth.token };
+	return { ok: true, kind: 'token', adminState: adminCheck.adminState, callerToken: auth.token };
 }
 
-function checkTokenPrivilegeEscalation(callerToken, targetCaps, targetAllowedAccounts) {
+function checkTokenPrivilegeEscalation(callerToken, targetCaps, targetAllowedAccounts, targetExpiresAt = null) {
 	if (!callerToken) {
 		return { ok: true };
 	}
@@ -890,6 +921,34 @@ function checkTokenPrivilegeEscalation(callerToken, targetCaps, targetAllowedAcc
 			}
 		}
 	}
+	if (callerToken.expiresAt !== null && callerToken.expiresAt !== undefined) {
+		const callerExpiryMs = Date.parse(callerToken.expiresAt);
+		if (!Number.isFinite(callerExpiryMs)) {
+			return {
+				ok: false,
+				status: 403,
+				code: 'EXPIRY_ESCALATION',
+				message: '当前 Token 有效期异常，拒绝签发或修改目标 Token',
+			};
+		}
+		if (targetExpiresAt === null || targetExpiresAt === undefined) {
+			return {
+				ok: false,
+				status: 403,
+				code: 'EXPIRY_ESCALATION',
+				message: '有限期 Token 不能创建、修改或吊销永不过期的 Token',
+			};
+		}
+		const targetExpiryMs = Date.parse(targetExpiresAt);
+		if (!Number.isFinite(targetExpiryMs) || targetExpiryMs > callerExpiryMs) {
+			return {
+				ok: false,
+				status: 403,
+				code: 'EXPIRY_ESCALATION',
+				message: '目标有效期不能晚于当前 Token 的有效期',
+			};
+		}
+	}
 	return { ok: true };
 }
 
@@ -921,20 +980,37 @@ export async function createAgentTokenInStore(storage, env, { verifiedPasswordDi
 	if (!rate.allowed) {
 		return { ok: false, status: 429, code: 'RATE_LIMITED', message: '操作过于频繁，请稍后再试', rate };
 	}
+	if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+		return { ok: false, status: 400, code: 'INVALID_BODY', message: '请求体必须是 JSON 对象' };
+	}
 
-	const name = typeof payload?.name === 'string' ? payload.name.trim() : '';
+	const name = typeof payload.name === 'string' ? payload.name.trim() : '';
 	if (!name || name.length > AGENT_LIMITS.MAX_NAME_LENGTH) {
 		return { ok: false, status: 400, code: 'INVALID_NAME', message: `Token 名称必须在 1~${AGENT_LIMITS.MAX_NAME_LENGTH} 个字符之间` };
 	}
 
-	const expiry = parseExpiryInput(payload || {});
+	const hasExplicitExpiry =
+		Object.prototype.hasOwnProperty.call(payload, 'expiresAt') || Object.prototype.hasOwnProperty.call(payload, 'expiresInDays');
+	const expiry = parseExpiryInput(payload);
 	if (!expiry.ok) {
 		return { ok: false, status: 400, code: 'INVALID_EXPIRY', message: expiry.error };
+	}
+	let effectiveExpiresAt = expiry.expiresAt;
+	if (!hasExplicitExpiry && actor.callerToken?.expiresAt) {
+		effectiveExpiresAt = actor.callerToken.expiresAt;
 	}
 
 	const scopeField = extractAllowedAccountsField(payload);
 	if (!scopeField.ok) {
 		return { ok: false, status: 400, code: 'INVALID_SCOPE', message: scopeField.error };
+	}
+	if (!scopeField.provided) {
+		return {
+			ok: false,
+			status: 400,
+			code: 'INVALID_SCOPE',
+			message: '创建 Token 必须显式指定 allowedAccounts（null 表示全部账户，或传入账户 ID 数组）',
+		};
 	}
 	const scope = await resolveAllowedAccountsInput(scopeField.value, env);
 	if (!scope.ok) {
@@ -946,7 +1022,7 @@ export async function createAgentTokenInStore(storage, env, { verifiedPasswordDi
 		return { ok: false, status: 400, code: 'INVALID_PARAM', message: capsCheck.error };
 	}
 	const caps = capsCheck.caps;
-	const escalation = checkTokenPrivilegeEscalation(actor.callerToken, caps, scope.allowedAccounts);
+	const escalation = checkTokenPrivilegeEscalation(actor.callerToken, caps, scope.allowedAccounts, effectiveExpiresAt);
 	if (!escalation.ok) {
 		return escalation;
 	}
@@ -964,7 +1040,7 @@ export async function createAgentTokenInStore(storage, env, { verifiedPasswordDi
 		tokenHash: await sha256Hex(plainToken),
 		allowedAccounts: scope.allowedAccounts,
 		...caps,
-		expiresAt: expiry.expiresAt,
+		expiresAt: effectiveExpiresAt,
 		createdAt: new Date().toISOString(),
 	};
 	await saveAgentTokensStrict(env, [...tokens, record]);
@@ -989,6 +1065,9 @@ export async function updateAgentTokenInStore(storage, env, { verifiedPasswordDi
 	if (!rate.allowed) {
 		return { ok: false, status: 429, code: 'RATE_LIMITED', message: '操作过于频繁，请稍后再试', rate };
 	}
+	if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+		return { ok: false, status: 400, code: 'INVALID_BODY', message: '请求体必须是 JSON 对象' };
+	}
 
 	const tokens = await loadAgentTokensStrict(env);
 	const idx = tokens.findIndex((item) => item.id === tokenId);
@@ -997,33 +1076,62 @@ export async function updateAgentTokenInStore(storage, env, { verifiedPasswordDi
 	}
 
 	const current = tokens[idx];
-	// Prevent weaker delegated allowTokenManage tokens from modifying stronger or out-of-scope tokens
-	const currentCheck = checkTokenPrivilegeEscalation(actor.callerToken, readTokenCapabilities(current), current.allowedAccounts);
+	// Prevent weaker or shorter-lived delegated allowTokenManage tokens from modifying stronger/longer-lived tokens
+	const currentCheck = checkTokenPrivilegeEscalation(
+		actor.callerToken,
+		readTokenCapabilities(current),
+		current.allowedAccounts,
+		current.expiresAt ?? null,
+	);
 	if (!currentCheck.ok) {
 		return currentCheck;
 	}
+
+	const isSelfUpdate = Boolean(actor.callerToken && current.id === actor.callerToken.id);
+	const hasExpiryMutation =
+		Object.prototype.hasOwnProperty.call(payload, 'expiresAt') || Object.prototype.hasOwnProperty.call(payload, 'expiresInDays');
+	const hasCapMutation = AGENT_CAPABILITY_KEYS.some((key) => Object.prototype.hasOwnProperty.call(payload, key));
+	const scopeField = extractAllowedAccountsField(payload);
+	if (!scopeField.ok) {
+		return { ok: false, status: 400, code: 'INVALID_SCOPE', message: scopeField.error };
+	}
+	if (isSelfUpdate && (hasExpiryMutation || hasCapMutation || scopeField.provided)) {
+		return {
+			ok: false,
+			status: 403,
+			code: 'SELF_MODIFICATION_FORBIDDEN',
+			message: '委派 Token 仅允许修改自身名称，禁止修改自身权限、范围或有效期',
+		};
+	}
+
 	const next = { ...current, ...readTokenCapabilities(current) };
 
-	if (Object.prototype.hasOwnProperty.call(payload || {}, 'name')) {
+	if (Object.prototype.hasOwnProperty.call(payload, 'name')) {
 		const name = typeof payload.name === 'string' ? payload.name.trim() : '';
 		if (!name || name.length > AGENT_LIMITS.MAX_NAME_LENGTH) {
 			return { ok: false, status: 400, code: 'INVALID_NAME', message: `Token 名称必须在 1~${AGENT_LIMITS.MAX_NAME_LENGTH} 个字符之间` };
 		}
 		next.name = name;
 	}
-	if (
-		Object.prototype.hasOwnProperty.call(payload || {}, 'expiresAt') ||
-		Object.prototype.hasOwnProperty.call(payload || {}, 'expiresInDays')
-	) {
-		const expiry = parseExpiryInput(payload || {});
+	if (hasExpiryMutation) {
+		const expiry = parseExpiryInput(payload);
 		if (!expiry.ok) {
 			return { ok: false, status: 400, code: 'INVALID_EXPIRY', message: expiry.error };
 		}
+		// Delegated token cannot extend target expiry beyond target's original expiry either
+		if (actor.callerToken && current.expiresAt) {
+			const currentExpiryMs = Date.parse(current.expiresAt);
+			const nextExpiryMs = expiry.expiresAt ? Date.parse(expiry.expiresAt) : Infinity;
+			if (!Number.isFinite(currentExpiryMs) || nextExpiryMs > currentExpiryMs) {
+				return {
+					ok: false,
+					status: 403,
+					code: 'EXPIRY_ESCALATION',
+					message: '委派 Token 不能延长目标 Token 的既有有效期',
+				};
+			}
+		}
 		next.expiresAt = expiry.expiresAt;
-	}
-	const scopeField = extractAllowedAccountsField(payload);
-	if (!scopeField.ok) {
-		return { ok: false, status: 400, code: 'INVALID_SCOPE', message: scopeField.error };
 	}
 	if (scopeField.provided) {
 		const scope = await resolveAllowedAccountsInput(scopeField.value, env);
@@ -1033,7 +1141,7 @@ export async function updateAgentTokenInStore(storage, env, { verifiedPasswordDi
 		next.allowedAccounts = scope.allowedAccounts;
 	}
 	for (const key of AGENT_CAPABILITY_KEYS) {
-		if (Object.prototype.hasOwnProperty.call(payload || {}, key)) {
+		if (Object.prototype.hasOwnProperty.call(payload, key)) {
 			if (typeof payload[key] !== 'boolean') {
 				return { ok: false, status: 400, code: 'INVALID_PARAM', message: `${key} 必须是布尔值` };
 			}
@@ -1041,7 +1149,12 @@ export async function updateAgentTokenInStore(storage, env, { verifiedPasswordDi
 		}
 	}
 
-	const escalation = checkTokenPrivilegeEscalation(actor.callerToken, readTokenCapabilities(next), next.allowedAccounts);
+	const escalation = checkTokenPrivilegeEscalation(
+		actor.callerToken,
+		readTokenCapabilities(next),
+		next.allowedAccounts,
+		next.expiresAt ?? null,
+	);
 	if (!escalation.ok) {
 		return escalation;
 	}
@@ -1088,7 +1201,12 @@ export async function deleteAgentTokenInStore(storage, env, { verifiedPasswordDi
 	if (!targetToken) {
 		return { ok: false, status: 404, code: 'TOKEN_NOT_FOUND', message: '找不到指定的 Agent Token' };
 	}
-	const targetCheck = checkTokenPrivilegeEscalation(actor.callerToken, readTokenCapabilities(targetToken), targetToken.allowedAccounts);
+	const targetCheck = checkTokenPrivilegeEscalation(
+		actor.callerToken,
+		readTokenCapabilities(targetToken),
+		targetToken.allowedAccounts,
+		targetToken.expiresAt ?? null,
+	);
 	if (!targetCheck.ok) {
 		return targetCheck;
 	}
@@ -1109,23 +1227,40 @@ export async function createPairingInStore(storage, env, { verifiedPasswordDiges
 	if (!rate.allowed) {
 		return { ok: false, status: 429, code: 'RATE_LIMITED', message: '操作过于频繁，请稍后再试', rate };
 	}
+	if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+		return { ok: false, status: 400, code: 'INVALID_BODY', message: '请求体必须是 JSON 对象' };
+	}
 
-	const name = typeof payload?.name === 'string' ? payload.name.trim() : '';
+	const name = typeof payload.name === 'string' ? payload.name.trim() : '';
 	if (!name || name.length > AGENT_LIMITS.MAX_NAME_LENGTH) {
 		return { ok: false, status: 400, code: 'INVALID_NAME', message: `Token 名称必须在 1~${AGENT_LIMITS.MAX_NAME_LENGTH} 个字符之间` };
 	}
 
+	const hasExplicitExpiry =
+		Object.prototype.hasOwnProperty.call(payload, 'tokenExpiresAt') || Object.prototype.hasOwnProperty.call(payload, 'tokenExpiresInDays');
 	const expiry = parseExpiryInput({
-		expiresAt: payload?.tokenExpiresAt,
-		expiresInDays: payload?.tokenExpiresInDays,
+		expiresAt: payload.tokenExpiresAt,
+		expiresInDays: payload.tokenExpiresInDays,
 	});
 	if (!expiry.ok) {
 		return { ok: false, status: 400, code: 'INVALID_EXPIRY', message: expiry.error };
+	}
+	let effectiveTokenExpiresAt = expiry.expiresAt;
+	if (!hasExplicitExpiry && actor.callerToken?.expiresAt) {
+		effectiveTokenExpiresAt = actor.callerToken.expiresAt;
 	}
 
 	const scopeField = extractAllowedAccountsField(payload);
 	if (!scopeField.ok) {
 		return { ok: false, status: 400, code: 'INVALID_SCOPE', message: scopeField.error };
+	}
+	if (!scopeField.provided) {
+		return {
+			ok: false,
+			status: 400,
+			code: 'INVALID_SCOPE',
+			message: '创建配对码必须显式指定 allowedAccounts（null 表示全部账户，或传入账户 ID 数组）',
+		};
 	}
 	const scope = await resolveAllowedAccountsInput(scopeField.value, env);
 	if (!scope.ok) {
@@ -1137,12 +1272,12 @@ export async function createPairingInStore(storage, env, { verifiedPasswordDiges
 		return { ok: false, status: 400, code: 'INVALID_PARAM', message: capsCheck.error };
 	}
 	const caps = capsCheck.caps;
-	const escalation = checkTokenPrivilegeEscalation(actor.callerToken, caps, scope.allowedAccounts);
+	const escalation = checkTokenPrivilegeEscalation(actor.callerToken, caps, scope.allowedAccounts, effectiveTokenExpiresAt);
 	if (!escalation.ok) {
 		return escalation;
 	}
 
-	const originsCheck = validateAutofillOrigins(payload?.autofillOrigins, instanceOrigin);
+	const originsCheck = validateAutofillOrigins(payload.autofillOrigins, instanceOrigin);
 	if (!originsCheck.valid) {
 		return { ok: false, status: 400, code: 'INVALID_ORIGINS', message: originsCheck.error };
 	}
@@ -1156,18 +1291,18 @@ export async function createPairingInStore(storage, env, { verifiedPasswordDiges
 	const codeHash = await sha256Hex(pairingCode);
 	const now = Date.now();
 	const expiresAt = now + AGENT_LIMITS.PAIRING_TTL_MS;
-	const adminStateForPairing = actor.adminState || (await loadAdminState(storage));
 
 	await storage.put(`${AGENT_STORAGE_PREFIXES.PAIRING}${codeHash}`, {
 		template: {
 			name,
 			allowedAccounts: scope.allowedAccounts,
 			...caps,
-			tokenExpiresAt: expiry.expiresAt,
+			tokenExpiresAt: effectiveTokenExpiresAt,
 			autofillOrigins: originsCheck.origins,
 		},
 		instanceOrigin,
-		passwordDigest: adminStateForPairing?.activePasswordDigest || null,
+		passwordDigest: actor.adminState.activePasswordDigest,
+		createdByTokenId: actor.callerToken?.id || null,
 		createdAt: now,
 		expiresAt,
 	});
@@ -1210,8 +1345,14 @@ export async function exchangePairingInStore(storage, env, { clientIp, requestOr
 		return { ok: false, status: 401, code: 'INVALID_PAIRING_CODE', message: '配对码无效或已过期' };
 	}
 
-	// Verify admin password state is NOT frozen and password digest matches current activePasswordDigest
-	const adminState = await loadAdminState(storage);
+	// Reconcile against live KV admin password hash & password-change freeze fence
+	const livePassword = await getLiveAdminPasswordDigest(env);
+	if (!livePassword.ok) {
+		await storage.delete(key);
+		return livePassword;
+	}
+	const adminCheck = await resolveAdminPasswordDigest(storage, livePassword.digest, { mutating: true });
+	const adminState = adminCheck.ok ? adminCheck.adminState : null;
 	if (
 		!adminState ||
 		adminState.pendingPasswordDigest !== null ||
@@ -1226,6 +1367,29 @@ export async function exchangePairingInStore(storage, env, { clientIp, requestOr
 	const tokens = await loadAgentTokensStrict(env);
 	if (tokens.length >= AGENT_LIMITS.MAX_TOKENS) {
 		return { ok: false, status: 400, code: 'TOKEN_LIMIT_REACHED', message: `Agent Token 数量已达上限（${AGENT_LIMITS.MAX_TOKENS}）` };
+	}
+
+	// If created by a delegated allowTokenManage token, re-verify creator is still active, unrevoked,
+	// unexpired, and its live privileges/expiry still dominate the pairing template.
+	if (pairing.createdByTokenId) {
+		const creator = tokens.find((item) => item.id === pairing.createdByTokenId);
+		const creatorExpired = creator?.expiresAt ? Date.parse(creator.expiresAt) <= now : false;
+		if (!creator || creatorExpired || !readTokenCapabilities(creator).allowTokenManage) {
+			await storage.delete(key);
+			await recordAuthFailure(storage, clientIp, now);
+			return { ok: false, status: 401, code: 'PAIRING_INVALIDATED', message: '签发该配对码的委派 Token 已失效' };
+		}
+		const recheck = checkTokenPrivilegeEscalation(
+			creator,
+			readTokenCapabilities(pairing.template),
+			pairing.template?.allowedAccounts ?? null,
+			pairing.template?.tokenExpiresAt ?? null,
+		);
+		if (!recheck.ok) {
+			await storage.delete(key);
+			await recordAuthFailure(storage, clientIp, now);
+			return { ok: false, status: 401, code: 'PAIRING_INVALIDATED', message: '配对码模板超出签发者当前权限或有效期' };
+		}
 	}
 
 	// Re-validate template allowedAccounts against live secret fingerprints
@@ -1405,7 +1569,7 @@ export async function listAgentAccountsInStore(storage, env, { clientIp, bearerT
 
 export async function inspectTokenCapabilitiesInStore(storage, env, { clientIp, bearerToken }) {
 	const now = Date.now();
-	const auth = await authenticateAgentToken(storage, env, { clientIp, bearerToken, rateCost: 1, chargeRate: false, now });
+	const auth = await authenticateAgentToken(storage, env, { clientIp, bearerToken, rateCost: 1, chargeRate: true, now });
 	if (!auth.ok) {
 		return auth;
 	}
@@ -1414,6 +1578,7 @@ export async function inspectTokenCapabilitiesInStore(storage, env, { clientIp, 
 		status: 200,
 		data: {
 			tokenId: auth.token.id,
+			globalScope: auth.token.allowedAccounts === null,
 			...readTokenCapabilities(auth.token),
 		},
 	};
@@ -1443,7 +1608,11 @@ export async function checkTokenTimeInStore(storage, env, { clientIp, bearerToke
  */
 export async function resolveAgentOtpPhase1InStore(storage, env, { clientIp, bearerToken, query }) {
 	const now = Date.now();
-	const { filter = {}, minRemaining = 5, batch = false, includeNext = false } = query;
+	const { filter = {}, minRemaining = 5, batch = false, includeNext = false, maxWaitMs: rawMaxWaitMs } = query;
+	const effectiveMaxWaitMs =
+		typeof rawMaxWaitMs === 'number' && Number.isFinite(rawMaxWaitMs)
+			? Math.max(0, Math.min(AGENT_LIMITS.MAX_WAIT_MS, Math.floor(rawMaxWaitMs)))
+			: AGENT_LIMITS.MAX_WAIT_MS;
 	const isIdsMode = Array.isArray(filter.ids);
 
 	// Estimate rate cost up front (1 for single; ceil(count/5) for ids/batch)
@@ -1477,7 +1646,7 @@ export async function resolveAgentOtpPhase1InStore(storage, env, { clientIp, bea
 			const remainingMs = Math.max(0, validUntilMs - now);
 			if (minRemaining > 0 && remainingMs < minRemaining * 1000) {
 				const requiredWaitMs = remainingMs + 50;
-				if (requiredWaitMs <= AGENT_LIMITS.MAX_WAIT_MS) {
+				if (requiredWaitMs <= effectiveMaxWaitMs) {
 					maxRequiredWaitMs = Math.max(maxRequiredWaitMs, requiredWaitMs);
 					needsWaitIds.push({ id: slot.id, fingerprint: fingerprints.get(slot.id) });
 				}
@@ -1540,8 +1709,8 @@ export async function resolveAgentOtpPhase1InStore(storage, env, { clientIp, bea
 		};
 	}
 
-	// Case B: Filter matching (single or batch)
-	const matched = matchAccounts(authorized, filter);
+	// Case B: Filter matching (single or batch) — enforce strict URL/domain rules for OTP issuance
+	const matched = matchAccounts(authorized, filter, { strictOtpUrl: true });
 	if (matched.length === 0) {
 		return { ok: false, status: 404, code: 'ACCOUNT_NOT_FOUND', message: '未找到匹配的授权账户' };
 	}
@@ -1599,13 +1768,13 @@ export async function resolveAgentOtpPhase1InStore(storage, env, { clientIp, bea
 
 		if (minRemaining > 0 && remainingMs < minRemaining * 1000) {
 			const requiredWaitMs = remainingMs + 50;
-			if (requiredWaitMs > AGENT_LIMITS.MAX_WAIT_MS) {
+			if (requiredWaitMs > effectiveMaxWaitMs) {
 				return {
 					ok: false,
 					status: 400,
 					code: 'WAIT_EXCEEDS_BUDGET',
-					message: '换窗所需等待时间超出 10 秒上限',
-					details: { reason: 'wait_exceeds_budget', requiredWaitMs, maxWaitMs: AGENT_LIMITS.MAX_WAIT_MS },
+					message: '换窗所需等待时间超出上限',
+					details: { reason: 'wait_exceeds_budget', requiredWaitMs, maxWaitMs: effectiveMaxWaitMs },
 				};
 			}
 			const lease = await acquireWaitLease(storage, auth.token.id, now);
@@ -1689,7 +1858,7 @@ export async function resolveAgentOtpPhase1InStore(storage, env, { clientIp, bea
 		const remainingMs = Math.max(0, validUntilMs - now);
 		if (minRemaining > 0 && remainingMs < minRemaining * 1000) {
 			const requiredWaitMs = remainingMs + 50;
-			if (requiredWaitMs > AGENT_LIMITS.MAX_WAIT_MS) {
+			if (requiredWaitMs > effectiveMaxWaitMs) {
 				skipped.push({ id: meta.id, name: meta.name, reason: 'wait_exceeds_budget' });
 				continue;
 			}
@@ -2069,7 +2238,7 @@ export async function advanceAgentHotpInStore(storage, env, { clientIp, bearerTo
 // Opt-In Agent Management Operations (Account Write, Secret Read/Export, Batch/Backup)
 // =============================================================================
 
-export async function agentAddAccountInStore(storage, env, { clientIp, bearerToken, payload }) {
+export async function agentAddAccountInStore(storage, env, { clientIp, bearerToken, payload }, ctx = null) {
 	const now = Date.now();
 	const auth = await authenticateAgentToken(storage, env, { clientIp, bearerToken, rateCost: 1, chargeRate: true, now });
 	if (!auth.ok) {
@@ -2080,6 +2249,17 @@ export async function agentAddAccountInStore(storage, env, { clientIp, bearerTok
 	}
 	if (auth.token.allowedAccounts !== null) {
 		return { ok: false, status: 403, code: 'GLOBAL_SCOPE_REQUIRED', message: '新增账户仅限全部账户范围的 Token 调用' };
+	}
+	const writeRate = await consumeRateLimitBucket(
+		storage,
+		`agent-write:${auth.token.id}`,
+		AGENT_LIMITS.ACCOUNT_WRITE_MAX,
+		AGENT_LIMITS.ADMIN_OP_WINDOW_MS,
+		1,
+		now,
+	);
+	if (!writeRate.allowed) {
+		return { ok: false, status: 429, code: 'RATE_LIMITED', message: '账户写操作过于频繁，请稍后再试', rate: writeRate };
 	}
 	if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
 		return { ok: false, status: 400, code: 'INVALID_BODY', message: '请求体必须是 JSON 对象' };
@@ -2103,19 +2283,20 @@ export async function agentAddAccountInStore(storage, env, { clientIp, bearerTok
 			details: { existingId: normalizeId(dup.id) },
 		};
 	}
+	const normalizedType = validated.type || 'TOTP';
 	const created = {
 		id: crypto.randomUUID(),
 		name: normalizedName,
 		account: normalizedAccount,
 		secret: normalizedSecret,
-		type: validated.type || 'TOTP',
-		digits: validated.digits || (validated.type === 'STEAM' ? 5 : 6),
+		type: normalizedType,
+		digits: validated.digits || (normalizedType === 'STEAM' ? 5 : 6),
 		period: validated.period || 30,
 		algorithm: validated.algorithm || 'SHA1',
-		counter: validated.counter ?? 0,
+		...(normalizedType === 'HOTP' ? { counter: validated.counter ?? 0, hotpCounterNamespace: crypto.randomUUID() } : {}),
 		createdAt: new Date(now).toISOString(),
 	};
-	await saveSecretsToKV(env, [...secrets, created], 'agent-secret-added');
+	await saveSecretsToKV(env, [...secrets, created], 'agent-secret-added', {}, ctx);
 	await touchTokenUsageIfNeeded(storage, auth.token.id, now);
 	return {
 		ok: true,
@@ -2128,7 +2309,7 @@ export async function agentAddAccountInStore(storage, env, { clientIp, bearerTok
 	};
 }
 
-export async function agentUpdateAccountInStore(storage, env, { clientIp, bearerToken, accountId, payload }) {
+export async function agentUpdateAccountInStore(storage, env, { clientIp, bearerToken, accountId, payload }, ctx = null) {
 	const now = Date.now();
 	const auth = await authenticateAgentToken(storage, env, { clientIp, bearerToken, rateCost: 1, chargeRate: true, now });
 	if (!auth.ok) {
@@ -2136,6 +2317,20 @@ export async function agentUpdateAccountInStore(storage, env, { clientIp, bearer
 	}
 	if (!readTokenCapabilities(auth.token).allowAccountWrite) {
 		return { ok: false, status: 403, code: 'ACCOUNT_WRITE_FORBIDDEN', message: '当前 Agent Token 未授予账户管理权限' };
+	}
+	const writeRate = await consumeRateLimitBucket(
+		storage,
+		`agent-write:${auth.token.id}`,
+		AGENT_LIMITS.ACCOUNT_WRITE_MAX,
+		AGENT_LIMITS.ADMIN_OP_WINDOW_MS,
+		1,
+		now,
+	);
+	if (!writeRate.allowed) {
+		return { ok: false, status: 429, code: 'RATE_LIMITED', message: '账户写操作过于频繁，请稍后再试', rate: writeRate };
+	}
+	if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+		return { ok: false, status: 400, code: 'INVALID_BODY', message: '请求体必须是 JSON 对象' };
 	}
 	const targetId = normalizeId(accountId);
 	if (!targetId) {
@@ -2151,18 +2346,15 @@ export async function agentUpdateAccountInStore(storage, env, { clientIp, bearer
 		return { ok: false, status: 404, code: 'ACCOUNT_NOT_FOUND', message: '未找到匹配的授权账户' };
 	}
 	const current = secrets[idx];
-	const merged = {
-		name: payload?.name !== undefined ? payload.name : current.name,
-		account: payload?.account !== undefined ? payload.account : current.account || '',
-		secret: payload?.secret !== undefined ? payload.secret : current.secret,
-		type: payload?.type !== undefined ? payload.type : current.type || 'TOTP',
-		digits: payload?.digits !== undefined ? payload.digits : current.digits || 6,
-		period: payload?.period !== undefined ? payload.period : current.period || 30,
-		algorithm: payload?.algorithm !== undefined ? payload.algorithm : current.algorithm || 'SHA1',
-		counter: payload?.counter !== undefined ? payload.counter : (current.counter ?? 0),
+	// Only backfill required name/secret when omitted so createEditSecretSchema(current) can
+	// properly apply cross-type defaults and HOTP counter reset on secret rotation.
+	const input = {
+		...payload,
+		name: payload.name !== undefined ? payload.name : current.name,
+		secret: payload.secret !== undefined ? payload.secret : current.secret,
 	};
 	const schema = createEditSecretSchema(current);
-	const validation = schema.validate(merged);
+	const validation = schema.validate(input);
 	if (!validation.valid) {
 		return { ok: false, status: 400, code: 'INVALID_SECRET', message: validation.errors.join('; ') };
 	}
@@ -2171,7 +2363,7 @@ export async function agentUpdateAccountInStore(storage, env, { clientIp, bearer
 	const normalizedAccount = validated.account ? validated.account.trim() : '';
 	const normalizedSecret = validated.secret.replace(/\s+/g, '').toUpperCase();
 	const dup = findDuplicateSecret(secrets, normalizedName, normalizedAccount, normalizedSecret, idx);
-	if (dup && !hasSameOtpParameters(dup, validated)) {
+	if (dup) {
 		const isDupAuthorized = authorized.some((item) => normalizeId(item.id) === normalizeId(dup.id));
 		return {
 			ok: false,
@@ -2180,31 +2372,73 @@ export async function agentUpdateAccountInStore(storage, env, { clientIp, bearer
 			message: isDupAuthorized ? `该密钥已存在，服务名称为"${dup.name}"` : '存在冲突的账户记录',
 		};
 	}
-	const updatedType = validated.type || current.type || 'TOTP';
-	const hotpParamsChanged =
-		String(updatedType).toUpperCase() === 'HOTP' &&
-		(String(current.type || '').toUpperCase() !== 'HOTP' ||
-			String(current.secret || '')
-				.replace(/\s+/g, '')
-				.toUpperCase() !== normalizedSecret ||
-			Number(current.digits || 6) !== Number(validated.digits || 6) ||
-			String(current.algorithm || 'SHA1').toUpperCase() !== String(validated.algorithm || 'SHA1').toUpperCase());
+
+	const existingWasHOTP = String(current.type || '').toUpperCase() === 'HOTP';
+	const updatedType = String(validated.type || current.type || 'TOTP').toUpperCase();
+	const normalizedValidated = {
+		...validated,
+		name: normalizedName,
+		account: normalizedAccount,
+		secret: normalizedSecret,
+		type: updatedType,
+		digits: validated.digits || (updatedType === 'STEAM' ? 5 : 6),
+		period: validated.period || 30,
+		algorithm: validated.algorithm || 'SHA1',
+	};
+	const sameHOTPGeneration =
+		existingWasHOTP &&
+		updatedType === 'HOTP' &&
+		(await generateHOTPGenerationHash(current)) === (await generateHOTPGenerationHash(normalizedValidated));
+	const existingCounter = parseBaseHOTPCounter(current.counter);
+	if (sameHOTPGeneration && existingCounter === null) {
+		return {
+			ok: false,
+			status: 409,
+			code: 'HOTP_COUNTER_INVALID',
+			message: '现有 HOTP 计数器数据异常，拒绝覆盖写入',
+		};
+	}
+	if (sameHOTPGeneration && (validated.counter ?? 0) < existingCounter) {
+		return {
+			ok: false,
+			status: 409,
+			code: 'HOTP_COUNTER_ROLLBACK',
+			message: 'HOTP 计数器已推进，不能通过编辑操作降低计数器',
+		};
+	}
+
 	const updated = {
 		...current,
 		name: normalizedName,
 		account: normalizedAccount,
 		secret: normalizedSecret,
 		type: updatedType,
-		digits: validated.digits || (validated.type === 'STEAM' ? 5 : 6),
-		period: validated.period || 30,
-		algorithm: validated.algorithm || 'SHA1',
-		counter: validated.counter ?? 0,
-		...(hotpParamsChanged ? { hotpCounterNamespace: crypto.randomUUID() } : {}),
+		digits: normalizedValidated.digits,
+		period: normalizedValidated.period,
+		algorithm: normalizedValidated.algorithm,
 		updatedAt: new Date(now).toISOString(),
 	};
+	if (updatedType === 'HOTP') {
+		updated.counter = validated.counter ?? 0;
+		updated.hotpCounterNamespace = sameHOTPGeneration ? current.hotpCounterNamespace : crypto.randomUUID();
+		if (!updated.hotpCounterNamespace) {
+			updated.hotpCounterNamespace = crypto.randomUUID();
+		}
+	} else {
+		delete updated.counter;
+		delete updated.hotpCounterNamespace;
+	}
+
 	const nextSecrets = secrets.slice();
 	nextSecrets[idx] = updated;
-	await saveSecretsToKV(env, nextSecrets, 'agent-secret-updated');
+	await saveSecretsToKV(env, nextSecrets, 'agent-secret-updated', {}, ctx);
+	if (existingWasHOTP && !sameHOTPGeneration) {
+		try {
+			await deleteHOTPCounterState(env, current);
+		} catch {
+			// Counter cleanup is also handled by scheduled job
+		}
+	}
 	try {
 		await pruneTokenWhitelistsForSecrets(env);
 	} catch {
@@ -2222,7 +2456,7 @@ export async function agentUpdateAccountInStore(storage, env, { clientIp, bearer
 	};
 }
 
-export async function agentDeleteAccountInStore(storage, env, { clientIp, bearerToken, accountId }) {
+export async function agentDeleteAccountInStore(storage, env, { clientIp, bearerToken, accountId }, ctx = null) {
 	const now = Date.now();
 	const auth = await authenticateAgentToken(storage, env, { clientIp, bearerToken, rateCost: 1, chargeRate: true, now });
 	if (!auth.ok) {
@@ -2230,6 +2464,17 @@ export async function agentDeleteAccountInStore(storage, env, { clientIp, bearer
 	}
 	if (!readTokenCapabilities(auth.token).allowAccountWrite) {
 		return { ok: false, status: 403, code: 'ACCOUNT_WRITE_FORBIDDEN', message: '当前 Agent Token 未授予账户管理权限' };
+	}
+	const writeRate = await consumeRateLimitBucket(
+		storage,
+		`agent-write:${auth.token.id}`,
+		AGENT_LIMITS.ACCOUNT_WRITE_MAX,
+		AGENT_LIMITS.ADMIN_OP_WINDOW_MS,
+		1,
+		now,
+	);
+	if (!writeRate.allowed) {
+		return { ok: false, status: 429, code: 'RATE_LIMITED', message: '账户写操作过于频繁，请稍后再试', rate: writeRate };
 	}
 	const targetId = normalizeId(accountId);
 	if (!targetId) {
@@ -2246,7 +2491,7 @@ export async function agentDeleteAccountInStore(storage, env, { clientIp, bearer
 	}
 	const removed = secrets[idx];
 	const nextSecrets = secrets.filter((_, i) => i !== idx);
-	await saveSecretsToKV(env, nextSecrets, 'agent-secret-deleted');
+	await saveSecretsToKV(env, nextSecrets, 'agent-secret-deleted', {}, ctx);
 	if (String(removed.type || '').toUpperCase() === 'HOTP') {
 		try {
 			await deleteHOTPCounterState(env, removed);
@@ -2280,6 +2525,17 @@ export async function agentGetAccountSecretInStore(storage, env, { clientIp, bea
 	if (!readTokenCapabilities(auth.token).allowSecretRead) {
 		return { ok: false, status: 403, code: 'SECRET_READ_FORBIDDEN', message: '当前 Agent Token 未授予读取原始密钥与导出权限' };
 	}
+	const secretRate = await consumeRateLimitBucket(
+		storage,
+		`agent-secret:${auth.token.id}`,
+		AGENT_LIMITS.SECRET_READ_MAX,
+		AGENT_LIMITS.ADMIN_OP_WINDOW_MS,
+		1,
+		now,
+	);
+	if (!secretRate.allowed) {
+		return { ok: false, status: 429, code: 'RATE_LIMITED', message: '密钥读取过于频繁，请稍后再试', rate: secretRate };
+	}
 	const targetId = normalizeId(accountId);
 	if (!targetId) {
 		return { ok: false, status: 400, code: 'INVALID_ID', message: '无效的账户 ID' };
@@ -2304,11 +2560,7 @@ export async function agentGetAccountSecretInStore(storage, env, { clientIp, bea
 	};
 }
 
-export async function agentExportAccountsInStore(
-	storage,
-	env,
-	{ clientIp, bearerToken, format = 'json', filter = {}, language = 'zh-CN' },
-) {
+export async function agentExportAccountsInStore(storage, env, { clientIp, bearerToken, format = 'json', filter = {} }) {
 	const now = Date.now();
 	const auth = await authenticateAgentToken(storage, env, { clientIp, bearerToken, rateCost: 2, chargeRate: true, now });
 	if (!auth.ok) {
@@ -2317,25 +2569,42 @@ export async function agentExportAccountsInStore(
 	if (!readTokenCapabilities(auth.token).allowSecretRead) {
 		return { ok: false, status: 403, code: 'SECRET_READ_FORBIDDEN', message: '当前 Agent Token 未授予读取原始密钥与导出权限' };
 	}
+	const exportRate = await consumeRateLimitBucket(
+		storage,
+		`agent-export:${auth.token.id}`,
+		AGENT_LIMITS.EXPORT_MAX,
+		AGENT_LIMITS.ADMIN_OP_WINDOW_MS,
+		1,
+		now,
+	);
+	if (!exportRate.allowed) {
+		return { ok: false, status: 429, code: 'RATE_LIMITED', message: '导出操作过于频繁，请稍后再试', rate: exportRate };
+	}
 	const normalizedFormat = String(format || 'json').toLowerCase();
 	if (!['json', 'txt', 'csv', 'html'].includes(normalizedFormat)) {
 		return { ok: false, status: 400, code: 'INVALID_FORMAT', message: '导出格式仅支持 json、txt、csv 或 html' };
 	}
+	if (!filter || typeof filter !== 'object' || Array.isArray(filter) || Object.prototype.hasOwnProperty.call(filter, 'ids')) {
+		return { ok: false, status: 400, code: 'INVALID_FILTER', message: 'filter 必须是合法的筛选对象且不支持 ids' };
+	}
 	const { authorized } = await getAuthorizedSecrets(auth.token, env);
-	const matched = Object.keys(filter || {}).length > 0 ? matchAccounts(authorized, filter) : authorized;
+	const matched = Object.keys(filter).length > 0 ? matchAccounts(authorized, filter) : authorized;
+	if (matched.length === 0) {
+		return { ok: false, status: 404, code: 'ACCOUNT_NOT_FOUND', message: '未找到可导出的授权账户' };
+	}
 	const normalized = normalizeBackupSecrets(matched, new Date(now).toISOString(), { strict: false });
-	const exported = await buildDownloadContent(normalized, normalizedFormat, { language });
+	if (normalized.length === 0) {
+		return { ok: false, status: 404, code: 'ACCOUNT_NOT_FOUND', message: '未找到可导出的有效授权账户' };
+	}
 	await touchTokenUsageIfNeeded(storage, auth.token.id, now);
+	// Format encoding (including HTML QR SVG generation) runs outside the DO serial lock in the Worker layer.
 	return {
 		ok: true,
 		status: 200,
 		data: {
-			ok: true,
 			format: normalizedFormat,
+			normalized,
 			count: normalized.length,
-			filename: exported.filename,
-			contentType: exported.contentType,
-			content: exported.content,
 		},
 	};
 }
@@ -2352,10 +2621,24 @@ export async function agentBatchAddAccountsInStore(storage, env, { clientIp, bea
 	if (auth.token.allowedAccounts !== null) {
 		return { ok: false, status: 403, code: 'GLOBAL_SCOPE_REQUIRED', message: '批量导入与备份仅限全部账户范围的 Token 调用' };
 	}
+	const importRate = await consumeRateLimitBucket(
+		storage,
+		`agent-import:${auth.token.id}`,
+		AGENT_LIMITS.IMPORT_MAX,
+		AGENT_LIMITS.ADMIN_OP_WINDOW_MS,
+		1,
+		now,
+	);
+	if (!importRate.allowed) {
+		return { ok: false, status: 429, code: 'RATE_LIMITED', message: '批量导入过于频繁，请稍后再试', rate: importRate };
+	}
+	if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+		return { ok: false, status: 400, code: 'INVALID_BODY', message: '请求体必须是 JSON 对象' };
+	}
 	const req = new Request('https://agent.internal/api/secrets/batch', {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': clientIp },
-		body: JSON.stringify(payload || {}),
+		body: JSON.stringify(payload),
 	});
 	const resp = await handleBatchAddSecrets(req, env, ctx);
 	const body = await resp.json().catch(() => ({}));
@@ -2382,9 +2665,61 @@ export async function agentListBackupsInStore(storage, env, { clientIp, bearerTo
 	if (auth.token.allowedAccounts !== null) {
 		return { ok: false, status: 403, code: 'GLOBAL_SCOPE_REQUIRED', message: '批量导入与备份仅限全部账户范围的 Token 调用' };
 	}
-	const req = new Request(`https://agent.internal/api/backup${queryString ? `?${queryString}` : ''}`, {
+	const listRate = await consumeRateLimitBucket(
+		storage,
+		`agent-backup-list:${auth.token.id}`,
+		AGENT_LIMITS.BACKUP_LIST_MAX,
+		AGENT_LIMITS.ADMIN_OP_WINDOW_MS,
+		1,
+		now,
+	);
+	if (!listRate.allowed) {
+		return { ok: false, status: 429, code: 'RATE_LIMITED', message: '备份列表查询过于频繁，请稍后再试', rate: listRate };
+	}
+
+	// Sanitize and bound query parameters so Agent callers cannot trigger limit=all DO amplification.
+	const incoming = new URLSearchParams(String(queryString || ''));
+	const rawLimit = incoming.get('limit');
+	const rawDetails = incoming.get('details');
+	const rawCursor = incoming.get('cursor');
+
+	if (rawLimit !== null && rawLimit.trim().toLowerCase() === 'all') {
+		return {
+			ok: false,
+			status: 400,
+			code: 'INVALID_QUERY',
+			message: `Agent 备份列表不支持 limit=all，请使用 1~${AGENT_LIMITS.BACKUP_LIST_LIMIT_MAX} 的分页大小`,
+		};
+	}
+	const detailsEnabled = rawDetails !== null && ['1', 'true'].includes(rawDetails.trim().toLowerCase());
+	const maxAllowedLimit = detailsEnabled ? AGENT_LIMITS.BACKUP_LIST_DETAILS_LIMIT_MAX : AGENT_LIMITS.BACKUP_LIST_LIMIT_MAX;
+	let limit = detailsEnabled ? AGENT_LIMITS.BACKUP_LIST_DETAILS_LIMIT_MAX : 20;
+	if (rawLimit !== null && rawLimit.trim() !== '') {
+		const parsedLimit = /^\d+$/.test(rawLimit.trim()) ? Number(rawLimit.trim()) : NaN;
+		if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > maxAllowedLimit) {
+			return {
+				ok: false,
+				status: 400,
+				code: 'INVALID_QUERY',
+				message: `limit 必须是 1~${maxAllowedLimit} 之间的整数`,
+			};
+		}
+		limit = parsedLimit;
+	}
+
+	const sanitized = new URLSearchParams();
+	sanitized.set('limit', String(limit));
+	sanitized.set('details', detailsEnabled ? 'true' : 'false');
+	if (rawCursor && rawCursor.trim()) {
+		sanitized.set('cursor', rawCursor.trim());
+	}
+
+	const req = new Request(`https://agent.internal/api/backup?${sanitized.toString()}`, {
 		method: 'GET',
-		headers: { 'CF-Connecting-IP': clientIp },
+		headers: {
+			'CF-Connecting-IP': clientIp,
+			...(!detailsEnabled ? { 'X-Agent-Metadata-Only': '1' } : {}),
+		},
 	});
 	const resp = await handleGetBackups(req, env);
 	const body = await resp.json().catch(() => ({}));
@@ -2403,6 +2738,17 @@ export async function agentTriggerBackupInStore(storage, env, { clientIp, bearer
 	}
 	if (auth.token.allowedAccounts !== null) {
 		return { ok: false, status: 403, code: 'GLOBAL_SCOPE_REQUIRED', message: '批量导入与备份仅限全部账户范围的 Token 调用' };
+	}
+	const backupRate = await consumeRateLimitBucket(
+		storage,
+		`agent-backup:${auth.token.id}`,
+		AGENT_LIMITS.BACKUP_CREATE_MAX,
+		AGENT_LIMITS.ADMIN_OP_WINDOW_MS,
+		1,
+		now,
+	);
+	if (!backupRate.allowed) {
+		return { ok: false, status: 429, code: 'RATE_LIMITED', message: '触发备份过于频繁，请稍后再试', rate: backupRate };
 	}
 	const req = new Request('https://agent.internal/api/backup', {
 		method: 'POST',

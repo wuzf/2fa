@@ -1,6 +1,6 @@
 # 🔐 2FA
 
-Ospita il tuo autenticatore su Cloudflare Workers. Compila automaticamente i codici nel browser e consultali anche offline sul telefono.
+Ospita il tuo autenticatore open source full-stack (Web + estensione browser + AI Agent) serverless su Cloudflare Workers. Compila automaticamente i codici nel browser, consultali offline sul telefono e collega agenti IA tramite il server MCP remoto Streamable HTTP e l'API REST integrati, con token revocabili a privilegio minimo senza esporre i segreti originali per impostazione predefinita.
 
 **[Distribuisci con un clic](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [Demo](https://2fa-dev.wzf.workers.dev) · [Guida](#guide) · [Prova i temi online](https://2fa-themes.pages.dev/)**
 

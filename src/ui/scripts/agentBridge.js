@@ -31,7 +31,12 @@ export function getAgentBridgeCode() {
 
     if (typeof onAgentSessionChange === 'function') {
       onAgentSessionChange(verified => {
-        if (!verified) abortAllAgentBridgeWaits('SESSION_INVALIDATED');
+        if (!verified) {
+          abortAllAgentBridgeWaits('SESSION_INVALIDATED');
+          unregisterWebMcpTools();
+        } else {
+          registerWebMcpTools();
+        }
       });
     }
 
@@ -74,7 +79,7 @@ export function getAgentBridgeCode() {
       return { snapshot, accounts };
     }
 
-    function matchBridgeAccounts(accounts, filter) {
+    function matchBridgeAccounts(accounts, filter, options = {}) {
       const records = accounts.map(item => ({
         id: String(item.ref.id),
         name: String(item.service?.label || ''),
@@ -86,7 +91,7 @@ export function getAgentBridgeCode() {
         counter: Number(item.counter) || 0,
         __view: item
       }));
-      return agentAccountMatcher.matchAccounts(records, filter);
+      return agentAccountMatcher.matchAccounts(records, filter, options);
     }
 
     function waitForAgentWindow(ms, startSessionGeneration) {
@@ -199,7 +204,7 @@ export function getAgentBridgeCode() {
 
       const startSessionGeneration = secretSessionGeneration;
       const { accounts } = getBridgeRawAccounts();
-      const matches = matchBridgeAccounts(accounts, filter);
+      const matches = matchBridgeAccounts(accounts, filter, { strictOtpUrl: true });
       if (matches.length === 0) {
         return createAgentBridgeError('NO_MATCH', 'No matching account found.');
       }
@@ -364,18 +369,35 @@ export function getAgentBridgeCode() {
       }
     }
 
+    function unregisterWebMcpTools() {
+      if (!webMcpToolsRegistered) return false;
+      try {
+        if (typeof navigator !== 'undefined' && navigator.modelContext && typeof navigator.modelContext.unregisterTool === 'function') {
+          navigator.modelContext.unregisterTool('list_2fa_accounts');
+          navigator.modelContext.unregisterTool('get_2fa_otp');
+          webMcpToolsRegistered = false;
+          return true;
+        }
+      } catch {
+        // ignore unregister failures
+      }
+      return false;
+    }
+
     if (typeof window !== 'undefined') {
       try {
         Object.defineProperty(window, '__2FA_AGENT__', {
           value: webAgentBridge,
           writable: false,
-          enumerable: true,
+          enumerable: false,
           configurable: false
         });
       } catch {
         window.__2FA_AGENT__ = webAgentBridge;
       }
-      registerWebMcpTools();
+      if (isOnlineSessionVerified()) {
+        registerWebMcpTools();
+      }
     }
 `;
 }

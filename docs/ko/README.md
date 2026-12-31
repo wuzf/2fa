@@ -1,6 +1,6 @@
 # 🔐 2FA
 
-Cloudflare Workers에서 내 인증 앱을 직접 운영하세요. 브라우저에서 인증 코드를 자동으로 입력하고 휴대폰에서는 오프라인으로도 확인할 수 있습니다.
+Cloudflare Workers에서 서버 없이 오픈소스 풀스택 인증 앱(웹 UI + 브라우저 확장 프로그램 + AI Agent)을 직접 운영하세요. 브라우저 자동 입력과 모바일 오프라인 조회는 물론, 원격 Streamable HTTP MCP Server와 REST API를 기본 내장해 폐기 가능한 최소 권한 토큰으로 원본 시크릿을 기본 노출하지 않고 AI 에이전트에 안전하게 인증 코드를 제공할 수 있습니다.
 
 **[원클릭 배포](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [데모](https://2fa-dev.wzf.workers.dev) · [사용 가이드](#guide) · [온라인에서 테마 체험](https://2fa-themes.pages.dev/)**
 

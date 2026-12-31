@@ -270,3 +270,9 @@ npm run build:extension:agent
 - 具备确定性公开 RSA `key`（固定扩展 ID：`gbgloaomknccnjhkmbbefclamigochmk`）与 `host_permissions`（不含 `web_accessible_resources` 与 `externally_connectable`）。
 - **一次性配对确认流**：在管理页 **设置 → Agent / API** 生成 120 秒一次性配对码并复制配对地址（管理页不渲染可点击 `chrome-extension://` 超链接），在独立浏览器中打开该 `options.html#autoconfig=...` 页面；`<head>` 首位脚本立即擦除 URL 中的配对码，随后须在确认面板中显式点击「确认配对并连接」完成兑换；建议的自动填充网站默认不勾选，需再次显式勾选确认才会生效。
 - **受控填码**：打开 `chrome-extension://gbgloaomknccnjhkmbbefclamigochmk/popup.html?q=GitHub&tabId=<目标TabID>&autofill=1`，后台强绑定发起文档身份并核验目标站点授权、权威账户匹配及登录邮箱作用域（如 Google 缺失可验证邮箱时硬拒填并降级为 `data-agent-status="view_only"`）。
+
+### 5.3 安全边界与威胁模型说明
+
+- **防提权与生命周期上限**：委派 `allowTokenManage` Token 不可授予超出自身的权限开关或白名单范围，不可延长自身或目标 Token 的有效期，也不可签发/修改/吊销有效期晚于自身（含永不过期）的 Token 或配对码；创建 Token / 配对码必须显式指定 `allowedAccounts`（`null` 或账户 ID 数组），修改主密码默认同时吊销所有 Agent Token（`revokeAgentTokens: true`）。
+- **CORS 与批处理预算**：所有高危写操作（含 HOTP 推进）、密钥读取、导出、备份、配对兑换与 Token 管理接口均不返回通配 `Access-Control-Allow-Origin: *`（仅精确同源或无 `Origin` 的 CLI/扩展可访问）；MCP 批处理数组（1..10 项）仅限只读查询（所有写操作与一次性凭据签发必须作为单个 JSON-RPC 对象请求，防止写回执被批处理预算截断），单批最多 1 个高成本只读操作（导出/备份列表）、累计等待 ≤ 10 秒且总响应 ≤ 512 KB；`GET /api/agent/backups` 禁用 `limit=all`。
+- **扩展静态存储与权限边界**：`2fa-agent-token-vault`（IndexedDB）依靠浏览器扩展同源隔离阻断网页与其他扩展访问，但不提供独立于浏览器配置目录的静态加密；本地 Agent 扩展构建（`dist/extension-agent/`）因无人值守自动化需求声明了广域 `host_permissions`，仅限专用本机自动化 Profile 使用，切勿作为普通商店扩展分发。

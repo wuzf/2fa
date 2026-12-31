@@ -1,6 +1,6 @@
 # 🔐 2FA
 
-Tự lưu trữ ứng dụng xác thực trên Cloudflare Workers. Tự động điền mã trong trình duyệt và xem mã trên điện thoại ngay cả khi ngoại tuyến.
+Tự lưu trữ ứng dụng xác thực mã nguồn mở toàn diện (Web + tiện ích mở rộng trình duyệt + AI Agent) không cần máy chủ trên Cloudflare Workers. Tự động điền mã trong trình duyệt, xem mã ngoại tuyến trên điện thoại và kết nối AI Agent qua máy chủ MCP từ xa Streamable HTTP cùng REST API tích hợp sẵn với token đặc quyền tối thiểu có thể thu hồi, mặc định không lộ khóa bí mật gốc.
 
 **[Triển khai một lần nhấp](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [Dùng thử](https://2fa-dev.wzf.workers.dev) · [Hướng dẫn](#guide) · [Trải nghiệm giao diện trực tuyến](https://2fa-themes.pages.dev/)**
 
