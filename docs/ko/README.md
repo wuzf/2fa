@@ -39,6 +39,7 @@ Cloudflare Workers에서 내 인증 앱을 직접 운영하세요. 브라우저�
 - TOTP/HOTP 코드 자동 생성 · QR 코드 스캔/이미지 인식/스크린샷 붙여넣기/이미지 끌어놓기로 키 추가
 - Google Authenticator, Aegis, 2FAS, Bitwarden 등에서 일괄 가져오기 · 다양한 형식으로 내보내기(TXT/JSON/CSV/HTML/Google 이전용 QR 코드)
 - 자동 백업 및 복원 · WebDAV/S3/OneDrive/Google Drive 원격 백업 동기화
+- 네이티브 AI Agent 및 MCP 서버(`POST /mcp`, 프로토콜 `2025-03-26`) · 최소 권한 폐기 가능 Agent Token(선택적 5개 권한 스위치), REST API, 확장 프로그램 Agent Token 모드
 
 웹 앱, 브라우저 확장 프로그램, 초기 설정, 공개 OTP 페이지, API 메시지, 백업 문서는 중국어 간체, 중국어 번체, 영어, 일본어, 한국어, 독일어, 프랑스어, 스페인어, 포르투갈어(브라질), 이탈리아어, 러시아어, 튀르키예어, 인도네시아어, 베트남어, 태국어를 지원합니다. 인터페이스는 브라우저 언어 또는 직접 선택한 언어를 따르며, 지원하지 않는 브라우저 언어에는 영어를 사용합니다. CSV/HTML 백업은 생성 시점과 다른 인터페이스 언어에서도 가져올 수 있습니다.
 
@@ -234,6 +235,57 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 [설치 및 사용 가이드](../BROWSER_EXTENSION.md), [Chrome / Edge 개인정보 안내](../../extension/PRIVACY.md), [Firefox 개인정보 안내](../../extension/PRIVACY_FIREFOX.md)(현재 중국어)를 참고하세요.
 
+### 🤖 AI Agent 및 네이티브 MCP 서버
+
+관리 페이지의 **설정 → Agent / API**에서 언제든 폐기할 수 있는 최소 권한 Agent Token(`2fa_at_*`)을 발급하세요. 기본적으로 TOTP/Steam 코드 읽기 전용이며 원본 Base32 시드를 노출하지 않습니다. 토큰별로 5개의 선택 스위치(`allowHotpAdvance`, `allowAccountWrite`, `allowAccountImportBackup`, `allowSecretRead`, `allowTokenManage`)를 켜면 권한에 따라 3~17개의 MCP 도구와 REST 엔드포인트가 활성화됩니다.
+
+**Claude Code (`~/.claude.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"type": "http",
+			"url": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Codex (`~/.codex/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+
+[mcp_servers.2fa-manager.http_headers]
+Authorization = "Bearer YOUR_2FA_AGENT_TOKEN"
+```
+
+**Gemini / Antigravity (`~/.gemini/config/mcp_config.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"serverUrl": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Grok (`~/.grok/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+headers = { "Authorization" = "Bearer YOUR_2FA_AGENT_TOKEN" }
+```
+
+로그인된 웹 UI는 `/?q=` 검색, `data-otp-*` 속성, 읽기 전용 `window.__2FA_AGENT__` 및 WebMCP를 제공하며, 브라우저 확장 프로그램은 스토어 버전 **Agent Token 모드**(IndexedDB 격리)와 로컬 무인 빌드(`npm run build:extension:agent`)를 지원합니다. 자세한 내용은 [AI Agent 통합 가이드](../AGENT_INTEGRATION.md)(중국어 간체)를 참고하세요.
+
 ## 🔒 보안
 
 [**데이터 저장 및 복구**](../../.github/SECURITY.md#storage-en)
@@ -260,17 +312,18 @@ TOTP 페이지는 현재 코드와 다음 코드를 모두 표시하고 각각 �
 
 ## 📚 추가 문서
 
-| 문서                                              | 설명                                                      |
-| ------------------------------------------------- | --------------------------------------------------------- |
-| [배포 가이드](../DEPLOYMENT.md)                   | 수동 배포, KV 설정, Secrets(중국어)                       |
-| [클라우드 드라이브 설정](../CLOUD_DRIVE_SETUP.md) | OneDrive / Google Drive 설정 절차(중국어)                 |
-| [API 참조](../API_REFERENCE.md)                   | 전체 API 엔드포인트 문서(중국어)                          |
-| [아키텍처](../ARCHITECTURE.md)                    | 시스템 아키텍처 및 기술 설계(중국어)                      |
-| [개발 가이드](../DEVELOPMENT.md)                  | 로컬 개발, 테스트, 코드 스타일(중국어)                    |
-| [PWA 가이드](../PWA_GUIDE.md)                     | PWA 설치 및 오프라인 기능(중국어)                         |
-| [브라우저 확장 프로그램](../BROWSER_EXTENSION.md) | Chrome / Edge / Firefox 설치, 사용법, 권한(중국어)        |
-| [사용자 지정 테마](../THEMES.md)                  | 테마 설치, 전환 및 만들기(중국어)                         |
-| [테마 SDK](../THEME_APP_SDK.md)                   | 전체 프런트엔드 테마의 인터페이스, 패키징 및 검수(중국어) |
+| 문서                                              | 설명                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------- |
+| [배포 가이드](../DEPLOYMENT.md)                   | 수동 배포, KV 설정, Secrets(중국어)                           |
+| [클라우드 드라이브 설정](../CLOUD_DRIVE_SETUP.md) | OneDrive / Google Drive 설정 절차(중국어)                     |
+| [API 참조](../API_REFERENCE.md)                   | 전체 API 엔드포인트 문서(중국어)                              |
+| [AI Agent 및 MCP 가이드](../AGENT_INTEGRATION.md) | 네이티브 MCP 서버, Agent Token, REST API 및 확장 모드(중국어) |
+| [아키텍처](../ARCHITECTURE.md)                    | 시스템 아키텍처 및 기술 설계(중국어)                          |
+| [개발 가이드](../DEVELOPMENT.md)                  | 로컬 개발, 테스트, 코드 스타일(중국어)                        |
+| [PWA 가이드](../PWA_GUIDE.md)                     | PWA 설치 및 오프라인 기능(중국어)                             |
+| [브라우저 확장 프로그램](../BROWSER_EXTENSION.md) | Chrome / Edge / Firefox 설치, 사용법, 권한(중국어)            |
+| [사용자 지정 테마](../THEMES.md)                  | 테마 설치, 전환 및 만들기(중국어)                             |
+| [테마 SDK](../THEME_APP_SDK.md)                   | 전체 프런트엔드 테마의 인터페이스, 패키징 및 검수(중국어)     |
 
 ## 🤝 기여하기
 

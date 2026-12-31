@@ -39,6 +39,7 @@ Ini hanya sebagian tema komunitas; semua tema ada di [katalog tema komunitas](ht
 - Pembuatan kode TOTP/HOTP otomatis · Tambahkan kunci dengan memindai kode QR, mengenali gambar, menempel tangkapan layar, atau menyeret dan melepas gambar
 - Impor massal dari Google Authenticator, Aegis, 2FAS, Bitwarden, dan lainnya · Ekspor berbagai format (TXT/JSON/CSV/HTML/kode QR migrasi Google)
 - Pencadangan dan pemulihan otomatis · Sinkronisasi cadangan jarak jauh melalui WebDAV/S3/OneDrive/Google Drive
+- Server MCP bawaan & dukungan AI Agent (`POST /mcp`, protokol `2025-03-26`) · Agent Token dengan hak istimewa minimal yang dapat dicabut (5 opsi izin), REST API, dan mode Agent Token di ekstensi
 
 Aplikasi web, ekstensi browser, penyiapan awal, halaman OTP publik, pesan API, dan dokumen cadangan mendukung bahasa Tionghoa Sederhana, Tionghoa Tradisional, Inggris, Jepang, Korea, Jerman, Prancis, Spanyol, Portugis (Brasil), Italia, Rusia, Turki, Indonesia, Vietnam, dan Thai. Antarmuka mengikuti bahasa browser atau pilihan manual, dengan bahasa Inggris sebagai bahasa pengganti jika bahasa browser tidak didukung. Cadangan CSV/HTML dapat diimpor lintas bahasa antarmuka.
 
@@ -234,6 +235,57 @@ Setelah masuk ke instans 2FA dalam profil browser yang sama dan memberikan akses
 
 Lihat [panduan pemasangan dan penggunaan](../BROWSER_EXTENSION.md), [pemberitahuan privasi Chrome / Edge](../../extension/PRIVACY.md), dan [pemberitahuan privasi Firefox](../../extension/PRIVACY_FIREFOX.md) (saat ini dalam bahasa Tionghoa).
 
+### 🤖 AI Agent & Server MCP Bawaan
+
+Buat Agent Token (`2fa_at_*`) dengan hak istimewa minimal yang dapat dicabut di **Pengaturan → Agent / API**. Secara default token hanya dapat membaca kode TOTP/Steam tanpa pernah mengekspos kunci Base32 mentah. Lima opsi izin terpisah (`allowHotpAdvance`, `allowAccountWrite`, `allowAccountImportBackup`, `allowSecretRead`, `allowTokenManage`) dapat diaktifkan per token untuk membuka 3 hingga 17 alat MCP dan endpoint REST terkait.
+
+**Claude Code (`~/.claude.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"type": "http",
+			"url": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Codex (`~/.codex/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+
+[mcp_servers.2fa-manager.http_headers]
+Authorization = "Bearer YOUR_2FA_AGENT_TOKEN"
+```
+
+**Gemini / Antigravity (`~/.gemini/config/mcp_config.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"serverUrl": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Grok (`~/.grok/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+headers = { "Authorization" = "Bearer YOUR_2FA_AGENT_TOKEN" }
+```
+
+Antarmuka web yang sudah masuk juga menyediakan pencarian `/?q=`, atribut `data-otp-*`, `window.__2FA_AGENT__` baca-saja, dan WebMCP; ekstensi browser mendukung **mode Agent Token** (terisolasi di IndexedDB) serta build lokal tanpa pengawasan (`npm run build:extension:agent`). Lihat [Panduan Integrasi AI Agent](../AGENT_INTEGRATION.md) (Mandarin Sederhana).
+
 ## 🔒 Keamanan
 
 [**Penyimpanan dan pemulihan data**](../../.github/SECURITY.md#storage-en)
@@ -260,17 +312,18 @@ Halaman TOTP menampilkan kode saat ini dan kode berikutnya, keduanya dapat disal
 
 ## 📚 Dokumentasi lainnya
 
-| Dokumen                                          | Deskripsi                                                                            |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| [Panduan penerapan](../DEPLOYMENT.md)            | Penerapan manual, konfigurasi KV, Secrets                                            |
-| [Penyiapan drive cloud](../CLOUD_DRIVE_SETUP.md) | Langkah penyiapan OneDrive / Google Drive (bahasa Tionghoa)                          |
-| [Referensi API](../API_REFERENCE.md)             | Dokumentasi lengkap endpoint API                                                     |
-| [Arsitektur](../ARCHITECTURE.md)                 | Arsitektur sistem dan desain teknis                                                  |
-| [Panduan pengembangan](../DEVELOPMENT.md)        | Pengembangan lokal, pengujian, gaya kode                                             |
-| [Panduan PWA](../PWA_GUIDE.md)                   | Pemasangan PWA dan fitur offline                                                     |
-| [Ekstensi browser](../BROWSER_EXTENSION.md)      | Pemasangan, penggunaan, dan izin Chrome / Edge / Firefox (bahasa Tionghoa)           |
-| [Tema kustom](../THEMES.md)                      | Pemasangan, penggantian, dan pembuatan tema (bahasa Tionghoa)                        |
-| [SDK tema](../THEME_APP_SDK.md)                  | Antarmuka, pengemasan, dan pemeriksaan untuk tema frontend lengkap (bahasa Tionghoa) |
+| Dokumen                                           | Deskripsi                                                                            |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [Panduan penerapan](../DEPLOYMENT.md)             | Penerapan manual, konfigurasi KV, Secrets                                            |
+| [Penyiapan drive cloud](../CLOUD_DRIVE_SETUP.md)  | Langkah penyiapan OneDrive / Google Drive (bahasa Tionghoa)                          |
+| [Referensi API](../API_REFERENCE.md)              | Dokumentasi lengkap endpoint API                                                     |
+| [Panduan AI Agent & MCP](../AGENT_INTEGRATION.md) | Server MCP bawaan, Agent Token, REST API, dan mode ekstensi (Mandarin)               |
+| [Arsitektur](../ARCHITECTURE.md)                  | Arsitektur sistem dan desain teknis                                                  |
+| [Panduan pengembangan](../DEVELOPMENT.md)         | Pengembangan lokal, pengujian, gaya kode                                             |
+| [Panduan PWA](../PWA_GUIDE.md)                    | Pemasangan PWA dan fitur offline                                                     |
+| [Ekstensi browser](../BROWSER_EXTENSION.md)       | Pemasangan, penggunaan, dan izin Chrome / Edge / Firefox (bahasa Tionghoa)           |
+| [Tema kustom](../THEMES.md)                       | Pemasangan, penggantian, dan pembuatan tema (bahasa Tionghoa)                        |
+| [SDK tema](../THEME_APP_SDK.md)                   | Antarmuka, pengemasan, dan pemeriksaan untuk tema frontend lengkap (bahasa Tionghoa) |
 
 ## 🤝 Berkontribusi
 

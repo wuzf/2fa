@@ -40,6 +40,7 @@
 - **Steam Guard**　支持 Steam 令牌（5 位字符、30 秒周期、SHA1），可直接添加，也可从 Watt Toolkit（Steam++）导出的 `.mpo`（含密码保护与旧版无密码）或 `.mafile` 文件批量导入。
 - **迁移账号**　从 Google Authenticator、Aegis、2FAS、Bitwarden 等批量导入，支持 TXT、JSON、CSV、HTML 和 Google 迁移二维码导出。
 - **备份与恢复**　可将自动备份同步到 WebDAV、S3、OneDrive 或 Google Drive。配置 `ENCRYPTION_KEY` 后，新建备份使用 AES-256-GCM 加密。
+- **原生 AI Agent 与 MCP Server**　在 **设置 → Agent / API** 签发可随时吊销的最小权限 Agent Token，原生支持无状态远程 MCP（`POST /mcp`，协议 `2025-03-26`）与 REST API，兼容 Claude Code、Codex、Gemini / Antigravity、Grok 及扩展 Agent Token 模式。
 
 网页和扩展支持 15 种语言，可跟随浏览器或手动切换。不同界面语言导出的 CSV 和 HTML 备份可相互导入。
 
@@ -238,6 +239,57 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 详见[安装与使用指南](../BROWSER_EXTENSION.md)、[Chrome / Edge 隐私说明](../../extension/PRIVACY.md)及[Firefox 隐私说明](../../extension/PRIVACY_FIREFOX.md)。
 
+### 🤖 AI Agent 与原生 MCP Server
+
+在管理后台 **设置 → Agent / API** 创建可随时吊销的最小权限 Agent Token（`2fa_at_*`）。默认仅可只读获取 TOTP / Steam 验证码、不暴露原始密钥种子；并可按令牌粒度独立开启 5 项写/高危开关（`allowHotpAdvance`、`allowAccountWrite`、`allowAccountImportBackup`、`allowSecretRead`、`allowTokenManage`），按权限动态暴露 3~17 个 MCP 工具与对应 REST 接口。
+
+**Claude Code（`~/.claude.json`）：**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"type": "http",
+			"url": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Codex（`~/.codex/config.toml`）：**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+
+[mcp_servers.2fa-manager.http_headers]
+Authorization = "Bearer YOUR_2FA_AGENT_TOKEN"
+```
+
+**Gemini / Antigravity（`~/.gemini/config/mcp_config.json`）：**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"serverUrl": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Grok（`~/.grok/config.toml`）：**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+headers = { "Authorization" = "Bearer YOUR_2FA_AGENT_TOKEN" }
+```
+
+已登录网页还支持 `/?q=` 直达过滤、`data-otp-*` 语义属性、只读 `window.__2FA_AGENT__` 与 WebMCP；浏览器扩展支持商店版 **Agent Token 模式**（IndexedDB 隔离）及本地无人值守构建（`npm run build:extension:agent`）。完整说明见 [AI Agent 集成指南](../AGENT_INTEGRATION.md)。
+
 ## 🔒 安全
 
 [**数据如何存储与恢复**](../../.github/SECURITY.md#storage-zh)
@@ -264,17 +316,18 @@ TOTP 网页同时显示当前和下一个验证码，均可点击复制，到期
 
 ## 📚 更多文档
 
-| 文档                                        | 说明                                               |
-| ------------------------------------------- | -------------------------------------------------- |
-| [部署指南](../DEPLOYMENT.md)                | 手动部署、KV 配置、Secrets 管理                    |
-| [网盘备份配置指南](../CLOUD_DRIVE_SETUP.md) | OneDrive / Google Drive 中文配置步骤与简化设计建议 |
-| [API 参考](../API_REFERENCE.md)             | 完整 API 端点文档                                  |
-| [架构设计](../ARCHITECTURE.md)              | 系统架构与技术实现                                 |
-| [开发指南](../DEVELOPMENT.md)               | 本地开发、测试、代码规范                           |
-| [PWA 指南](../PWA_GUIDE.md)                 | PWA 安装与离线功能                                 |
-| [浏览器扩展指南](../BROWSER_EXTENSION.md)   | Chrome / Edge / Firefox 扩展安装、使用与权限       |
-| [自定义主题](../THEMES.md)                  | 安装、切换和制作主题                               |
-| [主题 SDK](../THEME_APP_SDK.md)             | 完整前端主题的接口、打包与验收                     |
+| 文档                                            | 说明                                               |
+| ----------------------------------------------- | -------------------------------------------------- |
+| [部署指南](../DEPLOYMENT.md)                    | 手动部署、KV 配置、Secrets 管理                    |
+| [网盘备份配置指南](../CLOUD_DRIVE_SETUP.md)     | OneDrive / Google Drive 中文配置步骤与简化设计建议 |
+| [API 参考](../API_REFERENCE.md)                 | 完整 API 端点文档                                  |
+| [AI Agent 与 MCP 指南](../AGENT_INTEGRATION.md) | 原生 MCP Server、Agent Token、REST API 与扩展模式  |
+| [架构设计](../ARCHITECTURE.md)                  | 系统架构与技术实现                                 |
+| [开发指南](../DEVELOPMENT.md)                   | 本地开发、测试、代码规范                           |
+| [PWA 指南](../PWA_GUIDE.md)                     | PWA 安装与离线功能                                 |
+| [浏览器扩展指南](../BROWSER_EXTENSION.md)       | Chrome / Edge / Firefox 扩展安装、使用与权限       |
+| [自定义主题](../THEMES.md)                      | 安装、切换和制作主题                               |
+| [主题 SDK](../THEME_APP_SDK.md)                 | 完整前端主题的接口、打包与验收                     |
 
 ## 🤝 参与贡献
 

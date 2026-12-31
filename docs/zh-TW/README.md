@@ -39,6 +39,7 @@
 - TOTP/HOTP 驗證碼自動產生 · QR Code 掃描/圖片識別/貼上截圖/拖曳圖片新增金鑰
 - 從 Google Authenticator、Aegis、2FAS、Bitwarden 等應用程式批次匯入 · 多格式匯出（TXT/JSON/CSV/HTML/Google 轉移 QR Code）
 - 自動備份與還原 · WebDAV/S3/OneDrive/Google Drive 遠端備份同步
+- 原生 AI Agent 與 MCP Server（`POST /mcp`，協議 `2025-03-26`）· 最小權限可撤銷 Agent Token（5 項選配權限開關）、REST API 與擴充功能 Agent Token 模式
 
 網頁、瀏覽器擴充功能、初始設定、公開 OTP 頁面、API 提示與備份文件統一支援：簡體中文、繁體中文、English、日本語、한국어、Deutsch、Français、Español、Português (Brasil)、Italiano、Русский、Türkçe、Bahasa Indonesia、Tiếng Việt、ไทย。介面可依瀏覽器自動判定或手動選擇，未支援的瀏覽器語言使用英文；不同語言匯出的 CSV/HTML 備份可互相匯入。
 
@@ -185,6 +186,57 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 - **製作主題** — 只換配色和版面用 v1（不寫 JavaScript）；自行設計整個介面用 v2，從 [主題範本](https://github.com/wuzf/2fa-theme-template) 開始。詳見 [自訂主題](../THEMES.md) 與 [主題 SDK](../THEME_APP_SDK.md)（簡體中文）
 
 主題導致頁面無法操作時，造訪 `https://你的網域/?safeMode=1` 暫時停用主題。
+
+### 🤖 AI Agent 與原生 MCP Server
+
+在管理頁面 **設定 → Agent / API** 建立可隨時撤銷的最小權限 Agent Token（`2fa_at_*`）。預設僅可唯讀取得 TOTP / Steam 驗證碼、不暴露原始金鑰種子；可依權杖獨立勾選 5 項選配開關（`allowHotpAdvance`、`allowAccountWrite`、`allowAccountImportBackup`、`allowSecretRead`、`allowTokenManage`），條件開放 3~17 個 MCP 工具與對應 REST 端點。
+
+**Claude Code（`~/.claude.json`）：**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"type": "http",
+			"url": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Codex（`~/.codex/config.toml`）：**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+
+[mcp_servers.2fa-manager.http_headers]
+Authorization = "Bearer YOUR_2FA_AGENT_TOKEN"
+```
+
+**Gemini / Antigravity（`~/.gemini/config/mcp_config.json`）：**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"serverUrl": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Grok（`~/.grok/config.toml`）：**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+headers = { "Authorization" = "Bearer YOUR_2FA_AGENT_TOKEN" }
+```
+
+已登入網頁同時提供 `/?q=` 搜尋直達、`data-otp-*` 語意屬性、唯讀 `window.__2FA_AGENT__` 與 WebMCP；瀏覽器擴充功能支援商店版 **Agent Token 模式**與本機無人值守建置（`npm run build:extension:agent`）。完整說明見 [AI Agent 整合指南](../AGENT_INTEGRATION.md)（簡體中文）。
 
 ---
 

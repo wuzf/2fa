@@ -39,6 +39,7 @@
 - สร้างรหัส TOTP/HOTP อัตโนมัติ · เพิ่มคีย์ด้วยการสแกน QR Code/อ่านจากรูปภาพ/วางภาพหน้าจอ/ลากและวางรูปภาพ
 - นำเข้าหลายรายการจาก Google Authenticator, Aegis, 2FAS, Bitwarden และแอปอื่น ๆ · ส่งออกได้หลายรูปแบบ (TXT/JSON/CSV/HTML/QR Code สำหรับย้ายข้อมูล Google)
 - สำรองและกู้คืนข้อมูลอัตโนมัติ · ซิงค์ข้อมูลสำรองระยะไกลผ่าน WebDAV/S3/OneDrive/Google Drive
+- เซิร์ฟเวอร์ MCP ในตัวและรองรับ AI Agent (`POST /mcp`, โปรโตคอล `2025-03-26`) · Agent Token สิทธิ์ขั้นต่ำที่เพิกถอนได้ (5 สวิตช์สิทธิ์เพิ่มเติม), REST API และโหมด Agent Token ในส่วนขยาย
 
 เว็บแอป ส่วนขยายเบราว์เซอร์ การตั้งค่าเริ่มต้น หน้า OTP สาธารณะ ข้อความ API และเอกสารสำรองข้อมูล รองรับภาษาจีนตัวย่อ จีนตัวเต็ม อังกฤษ ญี่ปุ่น เกาหลี เยอรมัน ฝรั่งเศส สเปน โปรตุเกส (บราซิล) อิตาลี รัสเซีย ตุรกี อินโดนีเซีย เวียดนาม และไทย อินเทอร์เฟซจะใช้ภาษาตามเบราว์เซอร์หรือภาษาที่เลือกเอง และใช้ภาษาอังกฤษหากไม่รองรับภาษาของเบราว์เซอร์ สามารถนำเข้าไฟล์สำรอง CSV/HTML ได้แม้อินเทอร์เฟซจะใช้ภาษาต่างจากตอนสร้างไฟล์
 
@@ -234,6 +235,57 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 ดู[คู่มือติดตั้งและใช้งาน](../BROWSER_EXTENSION.md), [ประกาศความเป็นส่วนตัวสำหรับ Chrome / Edge](../../extension/PRIVACY.md) และ[ประกาศความเป็นส่วนตัวสำหรับ Firefox](../../extension/PRIVACY_FIREFOX.md) (ขณะนี้เป็นภาษาจีน)
 
+### 🤖 AI Agent และเซิร์ฟเวอร์ MCP ในตัว
+
+สร้าง Agent Token (`2fa_at_*`) สิทธิ์ขั้นต่ำที่เพิกถอนได้ใน **การตั้งค่า → Agent / API** โดยค่าเริ่มต้นโทเค็นจะอ่านได้เฉพาะรหัส TOTP/Steam และไม่เปิดเผยคีย์ Base32 ดิบ สามารถเปิดสวิตช์สิทธิ์เพิ่มเติม 5 รายการต่อโทเค็น (`allowHotpAdvance`, `allowAccountWrite`, `allowAccountImportBackup`, `allowSecretRead`, `allowTokenManage`) เพื่อเปิดใช้งานเครื่องมือ MCP 3–17 รายการและ REST API ที่เกี่ยวข้อง
+
+**Claude Code (`~/.claude.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"type": "http",
+			"url": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Codex (`~/.codex/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+
+[mcp_servers.2fa-manager.http_headers]
+Authorization = "Bearer YOUR_2FA_AGENT_TOKEN"
+```
+
+**Gemini / Antigravity (`~/.gemini/config/mcp_config.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"serverUrl": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Grok (`~/.grok/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+headers = { "Authorization" = "Bearer YOUR_2FA_AGENT_TOKEN" }
+```
+
+หน้าเว็บที่เข้าสู่ระบบแล้วยังรองรับการค้นหา `/?q=`, แอตทริบิวต์ `data-otp-*`, `window.__2FA_AGENT__` แบบอ่านอย่างเดียว และ WebMCP ส่วนขยายเบราว์เซอร์รองรับ **โหมด Agent Token** (แยกเก็บใน IndexedDB) และบิลด์อัตโนมัติในเครื่อง (`npm run build:extension:agent`) ดูรายละเอียดที่ [คู่มือการเชื่อมต่อ AI Agent](../AGENT_INTEGRATION.md) (ภาษาจีนตัวย่อ)
+
 ## 🔒 ความปลอดภัย
 
 [**การจัดเก็บและกู้คืนข้อมูล**](../../.github/SECURITY.md#storage-en)
@@ -260,17 +312,18 @@ https://your-worker.workers.dev/otp/YOUR_SECRET_KEY?type=hotp&counter=5
 
 ## 📚 เอกสารเพิ่มเติม
 
-| เอกสาร                                           | รายละเอียด                                                                     |
-| ------------------------------------------------ | ------------------------------------------------------------------------------ |
-| [คู่มือการติดตั้ง](../DEPLOYMENT.md)             | ติดตั้งด้วยตนเอง การตั้งค่า KV และ Secrets (ภาษาจีน)                           |
-| [การตั้งค่าคลาวด์ไดรฟ์](../CLOUD_DRIVE_SETUP.md) | ขั้นตอนตั้งค่า OneDrive / Google Drive (ภาษาจีน)                               |
-| [เอกสารอ้างอิง API](../API_REFERENCE.md)         | เอกสารเอนด์พอยต์ API ฉบับสมบูรณ์ (ภาษาจีน)                                     |
-| [สถาปัตยกรรม](../ARCHITECTURE.md)                | สถาปัตยกรรมระบบและการออกแบบทางเทคนิค (ภาษาจีน)                                 |
-| [คู่มือการพัฒนา](../DEVELOPMENT.md)              | พัฒนาภายในเครื่อง ทดสอบ และรูปแบบการเขียนโค้ด (ภาษาจีน)                        |
-| [คู่มือ PWA](../PWA_GUIDE.md)                    | ติดตั้ง PWA และคุณสมบัติออฟไลน์ (ภาษาจีน)                                      |
-| [ส่วนขยายเบราว์เซอร์](../BROWSER_EXTENSION.md)   | ติดตั้ง ใช้งาน และจัดการสิทธิ์ Chrome / Edge / Firefox (ภาษาจีน)               |
-| [ธีมที่กำหนดเอง](../THEMES.md)                   | ติดตั้ง สลับ และสร้างธีม (ภาษาจีน)                                             |
-| [SDK ธีม](../THEME_APP_SDK.md)                   | อินเทอร์เฟซ การทำแพ็กเกจ และการตรวจสอบธีมที่เปลี่ยนส่วนติดต่อทั้งหมด (ภาษาจีน) |
+| เอกสาร                                             | รายละเอียด                                                                     |
+| -------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [คู่มือการติดตั้ง](../DEPLOYMENT.md)               | ติดตั้งด้วยตนเอง การตั้งค่า KV และ Secrets (ภาษาจีน)                           |
+| [การตั้งค่าคลาวด์ไดรฟ์](../CLOUD_DRIVE_SETUP.md)   | ขั้นตอนตั้งค่า OneDrive / Google Drive (ภาษาจีน)                               |
+| [เอกสารอ้างอิง API](../API_REFERENCE.md)           | เอกสารเอนด์พอยต์ API ฉบับสมบูรณ์ (ภาษาจีน)                                     |
+| [คู่มือ AI Agent และ MCP](../AGENT_INTEGRATION.md) | เซิร์ฟเวอร์ MCP ในตัว, Agent Token, REST API และโหมดส่วนขยาย (ภาษาจีน)         |
+| [สถาปัตยกรรม](../ARCHITECTURE.md)                  | สถาปัตยกรรมระบบและการออกแบบทางเทคนิค (ภาษาจีน)                                 |
+| [คู่มือการพัฒนา](../DEVELOPMENT.md)                | พัฒนาภายในเครื่อง ทดสอบ และรูปแบบการเขียนโค้ด (ภาษาจีน)                        |
+| [คู่มือ PWA](../PWA_GUIDE.md)                      | ติดตั้ง PWA และคุณสมบัติออฟไลน์ (ภาษาจีน)                                      |
+| [ส่วนขยายเบราว์เซอร์](../BROWSER_EXTENSION.md)     | ติดตั้ง ใช้งาน และจัดการสิทธิ์ Chrome / Edge / Firefox (ภาษาจีน)               |
+| [ธีมที่กำหนดเอง](../THEMES.md)                     | ติดตั้ง สลับ และสร้างธีม (ภาษาจีน)                                             |
+| [SDK ธีม](../THEME_APP_SDK.md)                     | อินเทอร์เฟซ การทำแพ็กเกจ และการตรวจสอบธีมที่เปลี่ยนส่วนติดต่อทั้งหมด (ภาษาจีน) |
 
 ## 🤝 ร่วมพัฒนา
 

@@ -39,6 +39,7 @@ Bunlar topluluk temalarından yalnızca birkaçı; tümünü [topluluk tema kata
 - Otomatik TOTP/HOTP kodu üretimi · QR kod tarama, görsel tanıma, ekran görüntüsü yapıştırma ve görsel sürükleyip bırakarak anahtar ekleme
 - Google Authenticator, Aegis, 2FAS, Bitwarden ve diğer uygulamalardan toplu içe aktarma · Birden fazla biçimde dışa aktarma (TXT/JSON/CSV/HTML/Google taşıma QR kodları)
 - Otomatik yedekleme ve geri yükleme · WebDAV/S3/OneDrive/Google Drive ile uzak yedek senkronizasyonu
+- Yerleşik AI Agent ve MCP Sunucusu (`POST /mcp`, protokol `2025-03-26`) · İptal edilebilir en az yetkili Agent Token’lar (5 isteğe bağlı izin anahtarı), REST API ve uzantı Agent Token modu
 
 Web uygulaması, tarayıcı eklentileri, ilk kurulum, herkese açık OTP sayfaları, API iletileri ve yedek belgeleri; Basitleştirilmiş Çince, Geleneksel Çince, İngilizce, Japonca, Korece, Almanca, Fransızca, İspanyolca, Portekizce (Brezilya), İtalyanca, Rusça, Türkçe, Endonezce, Vietnamca ve Taycayı destekler. Arayüzler tarayıcının dilini veya elle yapılan seçimi izler; desteklenmeyen tarayıcı dillerinde İngilizce kullanılır. CSV/HTML yedekleri farklı arayüz dilleri arasında içe aktarılabilir.
 
@@ -234,6 +235,57 @@ Aynı tarayıcı profilinde 2FA kurulumuna giriş yaptıktan ve kurulum erişimi
 
 [Yükleme ve kullanım kılavuzuna](../BROWSER_EXTENSION.md), [Chrome / Edge gizlilik bildirimine](../../extension/PRIVACY.md) ve [Firefox gizlilik bildirimine](../../extension/PRIVACY_FIREFOX.md) bakın (şu anda Çince).
 
+### 🤖 AI Agent ve Yerleşik MCP Sunucusu
+
+**Ayarlar → Agent / API** altında iptal edilebilir, en az yetkili Agent Token’lar (`2fa_at_*`) oluşturun. Varsayılan olarak token’lar yalnızca TOTP/Steam kodlarını okur ve ham Base32 anahtarlarını asla paylaşmaz. Token başına 5 isteğe bağlı anahtar (`allowHotpAdvance`, `allowAccountWrite`, `allowAccountImportBackup`, `allowSecretRead`, `allowTokenManage`) açılarak 3 ila 17 MCP aracı ve ilgili REST uç noktaları etkinleştirilebilir.
+
+**Claude Code (`~/.claude.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"type": "http",
+			"url": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Codex (`~/.codex/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+
+[mcp_servers.2fa-manager.http_headers]
+Authorization = "Bearer YOUR_2FA_AGENT_TOKEN"
+```
+
+**Gemini / Antigravity (`~/.gemini/config/mcp_config.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"serverUrl": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Grok (`~/.grok/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+headers = { "Authorization" = "Bearer YOUR_2FA_AGENT_TOKEN" }
+```
+
+Oturum açılmış web arayüzü ayrıca `/?q=` araması, `data-otp-*` öznitelikleri, salt okunur `window.__2FA_AGENT__` ve WebMCP sunar; tarayıcı uzantısı **Agent Token modunu** (IndexedDB izole) ve yerel gözetimsiz derlemeyi (`npm run build:extension:agent`) destekler. Ayrıntılar için [AI Agent Entegrasyon Kılavuzu](../AGENT_INTEGRATION.md) (Basitleştirilmiş Çince) belgesine bakın.
+
 ## 🔒 Güvenlik
 
 [**Veri depolama ve kurtarma**](../../.github/SECURITY.md#storage-en)
@@ -260,17 +312,18 @@ TOTP sayfaları hem geçerli hem de sonraki kodu gösterir; her ikisi de kopyala
 
 ## 📚 Diğer belgeler
 
-| Belge                                              | Açıklama                                                            |
-| -------------------------------------------------- | ------------------------------------------------------------------- |
-| [Dağıtım kılavuzu](../DEPLOYMENT.md)               | Elle dağıtım, KV yapılandırması, Secrets                            |
-| [Bulut sürücüsü kurulumu](../CLOUD_DRIVE_SETUP.md) | OneDrive / Google Drive kurulum adımları (Çince)                    |
-| [API başvuru belgesi](../API_REFERENCE.md)         | Tüm API uç noktalarının belgeleri                                   |
-| [Mimari](../ARCHITECTURE.md)                       | Sistem mimarisi ve teknik tasarım                                   |
-| [Geliştirme kılavuzu](../DEVELOPMENT.md)           | Yerel geliştirme, testler, kod biçemi                               |
-| [PWA kılavuzu](../PWA_GUIDE.md)                    | PWA kurulumu ve çevrimdışı özellikler                               |
-| [Tarayıcı eklentisi](../BROWSER_EXTENSION.md)      | Chrome / Edge / Firefox yükleme, kullanım ve izinler (Çince)        |
-| [Özel temalar](../THEMES.md)                       | Tema yükleme, değiştirme ve oluşturma (Çince)                       |
-| [Tema SDK'sı](../THEME_APP_SDK.md)                 | Tam ön yüz temaları için arayüzler, paketleme ve denetimler (Çince) |
+| Belge                                               | Açıklama                                                            |
+| --------------------------------------------------- | ------------------------------------------------------------------- |
+| [Dağıtım kılavuzu](../DEPLOYMENT.md)                | Elle dağıtım, KV yapılandırması, Secrets                            |
+| [Bulut sürücüsü kurulumu](../CLOUD_DRIVE_SETUP.md)  | OneDrive / Google Drive kurulum adımları (Çince)                    |
+| [API başvuru belgesi](../API_REFERENCE.md)          | Tüm API uç noktalarının belgeleri                                   |
+| [AI Agent ve MCP Kılavuzu](../AGENT_INTEGRATION.md) | Yerleşik MCP sunucusu, Agent Token, REST API ve uzantı modu (Çince) |
+| [Mimari](../ARCHITECTURE.md)                        | Sistem mimarisi ve teknik tasarım                                   |
+| [Geliştirme kılavuzu](../DEVELOPMENT.md)            | Yerel geliştirme, testler, kod biçemi                               |
+| [PWA kılavuzu](../PWA_GUIDE.md)                     | PWA kurulumu ve çevrimdışı özellikler                               |
+| [Tarayıcı eklentisi](../BROWSER_EXTENSION.md)       | Chrome / Edge / Firefox yükleme, kullanım ve izinler (Çince)        |
+| [Özel temalar](../THEMES.md)                        | Tema yükleme, değiştirme ve oluşturma (Çince)                       |
+| [Tema SDK'sı](../THEME_APP_SDK.md)                  | Tam ön yüz temaları için arayüzler, paketleme ve denetimler (Çince) |
 
 ## 🤝 Katkıda bulunma
 

@@ -42,6 +42,7 @@ Explore the [full community catalog](https://github.com/wuzf/2fa-theme-mytheme).
 - **Use codes offline** on your phone after opening the installed web app once while online.
 - **Move your accounts** between 2FA and other authenticators, including Google Authenticator, Aegis, Ente Auth and Bitwarden. You can also import from 2FAS and export to TXT, JSON, CSV or HTML.
 - **Back up automatically** to WebDAV, S3, OneDrive or Google Drive. Set `ENCRYPTION_KEY` to encrypt new backups with AES-256-GCM.
+- **Native AI Agent & MCP Server** — Connect Claude Code, Codex, Gemini/Antigravity, Grok, or scripts via stateless MCP (`POST /mcp`, protocol `2025-03-26`) or REST (`/api/agent/*`) using revocable least-privilege Agent Tokens with optional per-token write/backup/export/token-admin switches.
 
 The web app and extensions support 15 languages. CSV and HTML backups work across languages.
 
@@ -237,6 +238,57 @@ After signing in to the 2FA instance in the same browser profile and granting in
 
 The [installation guide](docs/BROWSER_EXTENSION.md) and privacy policies for [Chrome and Edge](extension/PRIVACY.md) and [Firefox](extension/PRIVACY_FIREFOX.md) are available in Simplified Chinese.
 
+### 🤖 AI Agent & Native MCP Server
+
+Create revocable least-privilege Agent Tokens (`2fa_at_*`) under **Settings → Agent / API**. By default, tokens are read-only for TOTP / Steam codes and never expose raw Base32 seeds. Five opt-in switches (`allowHotpAdvance`, `allowAccountWrite`, `allowAccountImportBackup`, `allowSecretRead`, `allowTokenManage`) can be enabled per token to unlock up to 17 MCP tools and REST management endpoints.
+
+**Claude Code (`~/.claude.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"type": "http",
+			"url": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Codex (`~/.codex/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+
+[mcp_servers.2fa-manager.http_headers]
+Authorization = "Bearer YOUR_2FA_AGENT_TOKEN"
+```
+
+**Gemini / Antigravity (`~/.gemini/config/mcp_config.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"serverUrl": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Grok (`~/.grok/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+headers = { "Authorization" = "Bearer YOUR_2FA_AGENT_TOKEN" }
+```
+
+The web UI also exposes `/?q=` URL search, machine-readable `data-otp-*` attributes, read-only `window.__2FA_AGENT__`, and WebMCP while signed in online; the browser extension supports **Agent Token mode** (IndexedDB-isolated) and a local unattended Agent build (`npm run build:extension:agent`). See the full [AI Agent Integration Guide](docs/AGENT_INTEGRATION.md) (Simplified Chinese).
+
 <a name="security"></a>
 
 ## 🔒 Security
@@ -269,17 +321,18 @@ TOTP pages show both the current and next codes, each available to copy, and upd
 
 The detailed guides below are in Simplified Chinese. For instructions in English, see [Quick Deployment](#quick-deployment), the [User Guide](#guide) and [Data storage and recovery](.github/SECURITY.md#storage-en).
 
-| Document                                       | Description                                                  |
-| ---------------------------------------------- | ------------------------------------------------------------ |
-| [Deployment Guide](docs/DEPLOYMENT.md)         | Manual deployment, KV config, Secrets                        |
-| [Cloud Drive Setup](docs/CLOUD_DRIVE_SETUP.md) | OneDrive / Google Drive setup steps                          |
-| [API Reference](docs/API_REFERENCE.md)         | Complete API endpoint documentation                          |
-| [Architecture](docs/ARCHITECTURE.md)           | System architecture & technical design                       |
-| [Development Guide](docs/DEVELOPMENT.md)       | Local development, testing, code style                       |
-| [PWA Guide](docs/PWA_GUIDE.md)                 | PWA installation & offline features                          |
-| [Browser Extension](docs/BROWSER_EXTENSION.md) | Chrome / Edge / Firefox installation, usage, and permissions |
-| [Custom Themes](docs/THEMES.md)                | Installing, switching and making themes                      |
-| [Theme SDK](docs/THEME_APP_SDK.md)             | Interfaces, packaging and checks for full frontend themes    |
+| Document                                          | Description                                                  |
+| ------------------------------------------------- | ------------------------------------------------------------ |
+| [Deployment Guide](docs/DEPLOYMENT.md)            | Manual deployment, KV config, Secrets                        |
+| [Cloud Drive Setup](docs/CLOUD_DRIVE_SETUP.md)    | OneDrive / Google Drive setup steps                          |
+| [API Reference](docs/API_REFERENCE.md)            | Complete API endpoint documentation                          |
+| [AI Agent & MCP Guide](docs/AGENT_INTEGRATION.md) | Native MCP Server, Agent Tokens, REST API & extension mode   |
+| [Architecture](docs/ARCHITECTURE.md)              | System architecture & technical design                       |
+| [Development Guide](docs/DEVELOPMENT.md)          | Local development, testing, code style                       |
+| [PWA Guide](docs/PWA_GUIDE.md)                    | PWA installation & offline features                          |
+| [Browser Extension](docs/BROWSER_EXTENSION.md)    | Chrome / Edge / Firefox installation, usage, and permissions |
+| [Custom Themes](docs/THEMES.md)                   | Installing, switching and making themes                      |
+| [Theme SDK](docs/THEME_APP_SDK.md)                | Interfaces, packaging and checks for full frontend themes    |
 
 ## 🤝 Contributing
 

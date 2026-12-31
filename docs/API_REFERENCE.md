@@ -2250,20 +2250,25 @@ if login_response.ok:
 
 ## Agent API 与原生 MCP Server
 
-除面向管理员网页的 Cookie 会话接口外，项目提供基于最小权限 `Agent Token`（`2fa_at_*`）的受限取码与原生 MCP 接口。所有 Agent 接口强制依赖 `SECRETS_STORE` Durable Object，未配置或不可用时失败关闭返回 `503`。详细接入示例与安全边界说明见 [AI Agent 集成指南](AGENT_INTEGRATION.md)。
+除面向管理员网页的 Cookie 会话接口外，项目提供基于最小权限 `Agent Token`（`2fa_at_*`）的受限取码、可选管理接口与原生 MCP Server。所有 Agent 接口强制依赖 `SECRETS_STORE` Durable Object，未配置或不可用时失败关闭返回 `503`。新建 Token 默认仅拥有只读取码权限，5 项敏感/写权限开关（`allowHotpAdvance`、`allowAccountWrite`、`allowAccountImportBackup`、`allowSecretRead`、`allowTokenManage`）均默认关闭，按需勾选开启。完整接入示例（含 Claude Code / Codex / Gemini / Grok MCP 配置）见 [AI Agent 集成指南](AGENT_INTEGRATION.md)。
 
-| 端点                           | 允许方法                     | 鉴权方式                                | 说明                                                                                                                       |
-| ------------------------------ | ---------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `/api/agent/tokens`            | `GET, POST, DELETE, OPTIONS` | 管理员 JWT（同源 + `X-Requested-With`） | 列出、创建或全部吊销 Agent Token                                                                                           |
-| `/api/agent/tokens/{id}`       | `PUT, DELETE, OPTIONS`       | 管理员 JWT（同源 + `X-Requested-With`） | 更新或吊销单个 Agent Token                                                                                                 |
-| `/api/agent/pairings`          | `POST, OPTIONS`              | 管理员 JWT（同源 + `X-Requested-With`） | 签发 120 秒一次性扩展配对模板                                                                                              |
-| `/api/agent/pairings/exchange` | `POST, OPTIONS`              | 一次性 `pairingCode`（忽略 Cookie）     | 兑换并现场签发全新 `2fa_at_*` Token                                                                                        |
-| `/api/agent/accounts`          | `GET, OPTIONS`               | `Authorization: Bearer 2fa_at_...`      | 列出当前令牌授权范围内的账户元数据（无种子、无验证码）                                                                     |
-| `/api/agent/otp`               | `GET, POST, OPTIONS`         | `Authorization: Bearer 2fa_at_...`      | 获取实时 TOTP / Steam 验证码（支持 `minRemaining`、`includeNext`、批量与保序 `ids`；命中 HOTP 返回 `409`）                 |
-| `/api/agent/otp/hotp`          | `POST, OPTIONS`              | `Authorization: Bearer 2fa_at_...`      | 显式推进 HOTP 计数器并返回验证码（需 `allowHotpAdvance: true` + `idempotencyKey`）                                         |
-| `/mcp`                         | `POST, OPTIONS`              | `Authorization: Bearer 2fa_at_...`      | 无状态 MCP `2025-03-26` Streamable HTTP（严格 `Content-Type: application/json`、`Accept` JSON 协商与精确同源 Origin 校验） |
+| 端点                              | 允许方法                     | 鉴权方式                                                            | 说明                                                                                                                          |
+| --------------------------------- | ---------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `/api/agent/tokens`               | `GET, POST, DELETE, OPTIONS` | 管理员 JWT（同源 + `X-Requested-With`）或 `allowTokenManage` Bearer | 列出、创建或全部吊销 Agent Token（`DELETE` 全部吊销仅限管理员 Cookie 且必填 `X-Confirm-Revoke-All: revoke-all-agent-tokens`） |
+| `/api/agent/tokens/{id}`          | `PUT, DELETE, OPTIONS`       | 管理员 JWT（同源 + `X-Requested-With`）或 `allowTokenManage` Bearer | 更新或吊销单个 Agent Token（Bearer 调用方禁止越权修改/吊销超出自身权限或范围的 Token）                                        |
+| `/api/agent/pairings`             | `POST, OPTIONS`              | 管理员 JWT（同源 + `X-Requested-With`）或 `allowTokenManage` Bearer | 签发 120 秒一次性扩展配对模板（Bearer 调用方权限与范围不得超出自身）                                                          |
+| `/api/agent/pairings/exchange`    | `POST, OPTIONS`              | 一次性 `pairingCode`（忽略 Cookie）                                 | 兑换并现场签发全新 `2fa_at_*` Token                                                                                           |
+| `/api/agent/accounts`             | `GET, POST, OPTIONS`         | `Authorization: Bearer 2fa_at_...`                                  | `GET` 列出授权账户元数据（无种子、无验证码）；`POST` 新增账户（需 `allowAccountWrite: true` 且全部账户范围）                  |
+| `/api/agent/accounts/{id}`        | `PUT, DELETE, OPTIONS`       | `Authorization: Bearer 2fa_at_...`                                  | 修改或删除已授权账户（需 `allowAccountWrite: true`，受白名单约束）                                                            |
+| `/api/agent/accounts/{id}/secret` | `GET, OPTIONS`               | `Authorization: Bearer 2fa_at_...`                                  | 读取已授权账户的原始 Base32 `secret` 与 `otpauthUri`（需 `allowSecretRead: true`）                                            |
+| `/api/agent/accounts/batch`       | `POST, OPTIONS`              | `Authorization: Bearer 2fa_at_...`                                  | 批量导入多个账户（需 `allowAccountImportBackup: true` 且全部账户范围）                                                        |
+| `/api/agent/backups`              | `GET, POST, OPTIONS`         | `Authorization: Bearer 2fa_at_...`                                  | 列出备份快照或触发手动备份及远端推送（需 `allowAccountImportBackup: true` 且全部账户范围）                                    |
+| `/api/agent/export`               | `POST, OPTIONS`              | `Authorization: Bearer 2fa_at_...`                                  | 按 `json`/`txt`/`csv`/`html` 导出授权账户（需 `allowSecretRead: true`，受白名单约束）                                         |
+| `/api/agent/otp`                  | `GET, POST, OPTIONS`         | `Authorization: Bearer 2fa_at_...`                                  | 获取实时 TOTP / Steam 验证码（支持 `minRemaining`、`includeNext`、批量与保序 `ids`；命中 HOTP 返回 `409`）                    |
+| `/api/agent/otp/hotp`             | `POST, OPTIONS`              | `Authorization: Bearer 2fa_at_...`                                  | 显式推进 HOTP 计数器并返回验证码（需 `allowHotpAdvance: true` + `idempotencyKey`）                                            |
+| `/mcp`                            | `POST, OPTIONS`              | `Authorization: Bearer 2fa_at_...`                                  | 无状态 MCP `2025-03-26` Streamable HTTP（严格 `Content-Type` / `Accept` / 同源校验，按权限条件暴露 3~17 个工具）              |
 
-> 管理员接口统一拦截混合凭证：只要请求包含 `Authorization: Bearer 2fa_at_...`（或 `2fa_at_...`），即便同时携带有效管理员 Cookie 也一律返回 `401`。
+> 所有接口统一拦截混合凭证：只要请求同时包含有效管理员 Cookie 与 `Authorization: Bearer 2fa_at_...`（或访问普通管理端接口时携带 `2fa_at_...`），一律返回 `401`。
 
 ---
 

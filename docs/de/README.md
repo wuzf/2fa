@@ -39,6 +39,7 @@ Das ist eine Auswahl der Community-Designs; alle finden Sie im [Katalog der Comm
 - Automatische Erzeugung von TOTP-/HOTP-Codes · Schlüssel per QR-Code-Scan, Bilderkennung, eingefügtem Screenshot oder Drag-and-drop hinzufügen
 - Sammelimport aus Google Authenticator, Aegis, 2FAS, Bitwarden usw. · Export in mehreren Formaten (TXT/JSON/CSV/HTML/Google-Migrations-QR-Codes)
 - Automatische Sicherung und Wiederherstellung · Synchronisierung von Remote-Sicherungen über WebDAV/S3/OneDrive/Google Drive
+- Nativer AI-Agent- & MCP-Server (`POST /mcp`, Protokoll `2025-03-26`) · Widerrufbare Least-Privilege-Agent-Tokens (5 optionale Berechtigungsschalter), REST-API und Erweiterungs-Token-Modus
 
 Die Web-App, Browser-Erweiterungen, Ersteinrichtung, öffentlichen OTP-Seiten, API-Meldungen und Sicherungsdokumente unterstützen vereinfachtes Chinesisch, traditionelles Chinesisch, Englisch, Japanisch, Koreanisch, Deutsch, Französisch, Spanisch, Portugiesisch (Brasilien), Italienisch, Russisch, Türkisch, Indonesisch, Vietnamesisch und Thailändisch. Die Oberfläche folgt der Browsersprache oder einer manuellen Auswahl; bei nicht unterstützten Browsersprachen wird Englisch verwendet. CSV-/HTML-Sicherungen lassen sich unabhängig von der Sprache der Oberfläche importieren.
 
@@ -234,6 +235,57 @@ Nachdem Sie sich im selben Browserprofil bei der 2FA-Instanz angemeldet und den 
 
 Siehe [Installations- und Nutzungsanleitung](../BROWSER_EXTENSION.md), [Datenschutzhinweise für Chrome / Edge](../../extension/PRIVACY.md) und [Datenschutzhinweise für Firefox](../../extension/PRIVACY_FIREFOX.md) (derzeit auf Chinesisch).
 
+### 🤖 AI Agent & Nativer MCP-Server
+
+Erstellen Sie unter **Einstellungen → Agent / API** jederzeit widerrufbare Least-Privilege-Agent-Tokens (`2fa_at_*`). Standardmäßig sind Tokens schreibgeschützt für TOTP-/Steam-Codes und geben niemals rohe Base32-Schlüssel aus. Fünf optionale Schalter (`allowHotpAdvance`, `allowAccountWrite`, `allowAccountImportBackup`, `allowSecretRead`, `allowTokenManage`) schalten pro Token 3 bis 17 MCP-Tools und entsprechende REST-Endpunkte frei.
+
+**Claude Code (`~/.claude.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"type": "http",
+			"url": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Codex (`~/.codex/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+
+[mcp_servers.2fa-manager.http_headers]
+Authorization = "Bearer YOUR_2FA_AGENT_TOKEN"
+```
+
+**Gemini / Antigravity (`~/.gemini/config/mcp_config.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"serverUrl": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Grok (`~/.grok/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+headers = { "Authorization" = "Bearer YOUR_2FA_AGENT_TOKEN" }
+```
+
+Die angemeldete Web-Oberfläche bietet zudem `/?q=`-Suche, maschinenlesbare `data-otp-*`-Attribute, das schreibgeschützte `window.__2FA_AGENT__` und WebMCP; die Browser-Erweiterung unterstützt den **Agent-Token-Modus** (IndexedDB-isoliert) sowie einen lokalen unbeaufsichtigten Agent-Build (`npm run build:extension:agent`). Details im [AI-Agent-Integrationsleitfaden](../AGENT_INTEGRATION.md) (Vereinfachtes Chinesisch).
+
 ## 🔒 Sicherheit
 
 [**Datenspeicherung und Wiederherstellung**](../../.github/SECURITY.md#storage-en)
@@ -265,6 +317,7 @@ TOTP-Seiten zeigen den aktuellen und den nächsten Code an. Beide können kopier
 | [Bereitstellungsanleitung](../DEPLOYMENT.md)         | Manuelle Bereitstellung, KV-Konfiguration, Secrets                                  |
 | [Cloud-Speicher einrichten](../CLOUD_DRIVE_SETUP.md) | Einrichtung von OneDrive / Google Drive (Chinesisch)                                |
 | [API-Referenz](../API_REFERENCE.md)                  | Vollständige Dokumentation der API-Endpunkte                                        |
+| [AI Agent & MCP-Leitfaden](../AGENT_INTEGRATION.md)  | Nativer MCP-Server, Agent-Tokens, REST-API und Erweiterungsmodus (Chinesisch)       |
 | [Architektur](../ARCHITECTURE.md)                    | Systemarchitektur und technisches Design                                            |
 | [Entwicklungsanleitung](../DEVELOPMENT.md)           | Lokale Entwicklung, Tests, Codestil                                                 |
 | [PWA-Anleitung](../PWA_GUIDE.md)                     | PWA-Installation und Offline-Funktionen                                             |

@@ -39,6 +39,7 @@ Cloudflare Workers で自分専用の認証アプリを運用できます。ブ�
 - TOTP/HOTP コードの自動生成 · QR コードのスキャン／画像認識／スクリーンショットの貼り付け／画像のドラッグ＆ドロップによるキー追加
 - Google Authenticator、Aegis、2FAS、Bitwarden などからの一括インポート · 複数形式へのエクスポート（TXT/JSON/CSV/HTML/Google 移行用 QR コード）
 - 自動バックアップと復元 · WebDAV/S3/OneDrive/Google Drive へのリモートバックアップ同期
+- ネイティブ AI Agent・MCP サーバー（`POST /mcp`、プロトコル `2025-03-26`）· 最小権限で失効可能な Agent Token（5 つの任意権限スイッチ）、REST API、拡張機能 Agent Token モード
 
 Web アプリ、ブラウザー拡張機能、初期設定、公開 OTP ページ、API メッセージ、バックアップ文書は、簡体字中国語、繁体字中国語、英語、日本語、韓国語、ドイツ語、フランス語、スペイン語、ポルトガル語（ブラジル）、イタリア語、ロシア語、トルコ語、インドネシア語、ベトナム語、タイ語に対応しています。表示言語はブラウザーの設定または手動選択に従い、ブラウザーの言語が未対応の場合は英語を使用します。CSV/HTML バックアップは、作成時と異なる表示言語でもインポートできます。
 
@@ -234,6 +235,57 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 [インストールと使用方法](../BROWSER_EXTENSION.md)、[Chrome / Edge プライバシーに関する説明](../../extension/PRIVACY.md)、[Firefox プライバシーに関する説明](../../extension/PRIVACY_FIREFOX.md)（現在は中国語）を参照してください。
 
+### 🤖 AI Agent・ネイティブ MCP サーバー
+
+管理画面の **設定 → Agent / API** で失効可能な最小権限 Agent Token（`2fa_at_*`）を作成できます。既定では TOTP / Steam コードの読み取り専用で生の Base32 シークレットは返しません。トークンごとに 5 つの任意スイッチ（`allowHotpAdvance`、`allowAccountWrite`、`allowAccountImportBackup`、`allowSecretRead`、`allowTokenManage`）を有効化でき、権限に応じて 3〜17 個の MCP ツールと REST エンドポイントが解放されます。
+
+**Claude Code (`~/.claude.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"type": "http",
+			"url": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Codex (`~/.codex/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+
+[mcp_servers.2fa-manager.http_headers]
+Authorization = "Bearer YOUR_2FA_AGENT_TOKEN"
+```
+
+**Gemini / Antigravity (`~/.gemini/config/mcp_config.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"serverUrl": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Grok (`~/.grok/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+headers = { "Authorization" = "Bearer YOUR_2FA_AGENT_TOKEN" }
+```
+
+ログイン済み Web UI は `/?q=` 検索、`data-otp-*` 属性、読み取り専用 `window.__2FA_AGENT__`、WebMCP に対応します。ブラウザー拡張機能はストア版の **Agent Token モード**（IndexedDB 隔離）とローカル無人ビルド（`npm run build:extension:agent`）をサポートします。詳細は [AI Agent 統合ガイド](../AGENT_INTEGRATION.md)（簡体字中国語）を参照してください。
+
 ## 🔒 セキュリティ
 
 [**データの保存と復元**](../../.github/SECURITY.md#storage-en)
@@ -265,6 +317,7 @@ TOTP ページは現在と次のコードを表示し、どちらもコピーで
 | [デプロイガイド](../DEPLOYMENT.md)                | 手動デプロイ、KV 設定、Secrets（中国語）                                             |
 | [クラウドドライブの設定](../CLOUD_DRIVE_SETUP.md) | OneDrive / Google Drive の設定手順（中国語）                                         |
 | [API リファレンス](../API_REFERENCE.md)           | API エンドポイントの完全なドキュメント（中国語）                                     |
+| [AI Agent・MCP ガイド](../AGENT_INTEGRATION.md)   | ネイティブ MCP サーバー、Agent Token、REST API、拡張機能モード（中国語）             |
 | [アーキテクチャ](../ARCHITECTURE.md)              | システム構成と技術設計（中国語）                                                     |
 | [開発ガイド](../DEVELOPMENT.md)                   | ローカル開発、テスト、コードスタイル（中国語）                                       |
 | [PWA ガイド](../PWA_GUIDE.md)                     | PWA のインストールとオフライン機能（中国語）                                         |

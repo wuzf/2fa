@@ -39,6 +39,7 @@ Estes são apenas alguns temas da comunidade; todos estão no [catálogo de tema
 - Geração automática de códigos TOTP/HOTP · Adição de chaves por leitura de QR code, reconhecimento de imagem, captura de tela colada ou imagem arrastada
 - Importação em lote do Google Authenticator, Aegis, 2FAS, Bitwarden e outros · Exportação em vários formatos (TXT/JSON/CSV/HTML/QR codes de migração do Google)
 - Backup e restauração automáticos · Sincronização de backups remotos com WebDAV/S3/OneDrive/Google Drive
+- Servidor MCP nativo e suporte a AI Agents (`POST /mcp`, protocolo `2025-03-26`) · Agent Tokens revogáveis de menor privilégio (5 permissões opcionais), API REST e modo Agent Token na extensão
 
 O aplicativo web, as extensões de navegador, a configuração inicial, as páginas públicas de OTP, as mensagens da API e os documentos de backup oferecem suporte a chinês simplificado, chinês tradicional, inglês, japonês, coreano, alemão, francês, espanhol, português (Brasil), italiano, russo, turco, indonésio, vietnamita e tailandês. As interfaces seguem o idioma do navegador ou uma seleção manual, usando inglês quando o idioma do navegador não é compatível. Backups CSV/HTML podem ser importados independentemente do idioma da interface.
 
@@ -234,6 +235,57 @@ Depois de entrar na instância do 2FA no mesmo perfil de navegador e conceder ac
 
 Consulte o [guia de instalação e uso](../BROWSER_EXTENSION.md), o [aviso de privacidade do Chrome / Edge](../../extension/PRIVACY.md) e o [aviso de privacidade do Firefox](../../extension/PRIVACY_FIREFOX.md) (atualmente em chinês).
 
+### 🤖 AI Agent e servidor MCP nativo
+
+Crie Agent Tokens (`2fa_at_*`) revogáveis de menor privilégio em **Configurações → Agent / API**. Por padrão são somente leitura para códigos TOTP/Steam e nunca expõem chaves Base32 puras. Cinco opções independentes (`allowHotpAdvance`, `allowAccountWrite`, `allowAccountImportBackup`, `allowSecretRead`, `allowTokenManage`) liberam de 3 a 17 ferramentas MCP e endpoints REST de gerenciamento.
+
+**Claude Code (`~/.claude.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"type": "http",
+			"url": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Codex (`~/.codex/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+
+[mcp_servers.2fa-manager.http_headers]
+Authorization = "Bearer YOUR_2FA_AGENT_TOKEN"
+```
+
+**Gemini / Antigravity (`~/.gemini/config/mcp_config.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"serverUrl": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Grok (`~/.grok/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+headers = { "Authorization" = "Bearer YOUR_2FA_AGENT_TOKEN" }
+```
+
+A interface web autenticada também disponibiliza busca `/?q=`, atributos `data-otp-*`, `window.__2FA_AGENT__` somente leitura e WebMCP; a extensão oferece o **modo Agent Token** (isolado em IndexedDB) e um build local autônomo (`npm run build:extension:agent`). Veja o [guia de integração AI Agent](../AGENT_INTEGRATION.md) (chinês simplificado).
+
 ## 🔒 Segurança
 
 [**Armazenamento e recuperação de dados**](../../.github/SECURITY.md#storage-en)
@@ -265,6 +317,7 @@ As páginas TOTP mostram os códigos atual e seguinte, ambos disponíveis para c
 | [Guia de implantação](../DEPLOYMENT.md)                           | Implantação manual, configuração KV, Secrets                                         |
 | [Configuração de armazenamento em nuvem](../CLOUD_DRIVE_SETUP.md) | Etapas de configuração do OneDrive / Google Drive (em chinês)                        |
 | [Referência da API](../API_REFERENCE.md)                          | Documentação completa dos endpoints da API                                           |
+| [Guia de AI Agent e MCP](../AGENT_INTEGRATION.md)                 | Servidor MCP nativo, Agent Tokens, API REST e modo extensão (chinês)                 |
 | [Arquitetura](../ARCHITECTURE.md)                                 | Arquitetura do sistema e projeto técnico                                             |
 | [Guia de desenvolvimento](../DEVELOPMENT.md)                      | Desenvolvimento local, testes e estilo de código                                     |
 | [Guia de PWA](../PWA_GUIDE.md)                                    | Instalação do PWA e recursos offline                                                 |

@@ -39,6 +39,7 @@ Mật khẩu dùng thử `2fa-Demo.` · Không nhập khóa bí mật thật tr�
 - Tự động tạo mã TOTP/HOTP · Thêm khóa bằng cách quét mã QR, nhận diện hình ảnh, dán ảnh chụp màn hình hoặc kéo thả ảnh
 - Nhập hàng loạt từ Google Authenticator, Aegis, 2FAS, Bitwarden và các ứng dụng khác · Xuất nhiều định dạng (TXT/JSON/CSV/HTML/mã QR di chuyển của Google)
 - Tự động sao lưu và khôi phục · Đồng bộ bản sao lưu từ xa qua WebDAV/S3/OneDrive/Google Drive
+- Máy chủ MCP tích hợp & hỗ trợ AI Agent (`POST /mcp`, giao thức `2025-03-26`) · Agent Token quyền tối thiểu có thể thu hồi (5 công tắc quyền tùy chọn), REST API và chế độ Agent Token trên tiện ích mở rộng
 
 Ứng dụng web, tiện ích trình duyệt, thiết lập ban đầu, trang OTP công khai, thông báo API và tài liệu sao lưu hỗ trợ tiếng Trung giản thể, tiếng Trung phồn thể, tiếng Anh, tiếng Nhật, tiếng Hàn, tiếng Đức, tiếng Pháp, tiếng Tây Ban Nha, tiếng Bồ Đào Nha (Brazil), tiếng Ý, tiếng Nga, tiếng Thổ Nhĩ Kỳ, tiếng Indonesia, tiếng Việt và tiếng Thái. Giao diện dùng ngôn ngữ của trình duyệt hoặc lựa chọn thủ công; nếu ngôn ngữ trình duyệt không được hỗ trợ thì dùng tiếng Anh. Có thể nhập bản sao lưu CSV/HTML giữa các ngôn ngữ giao diện khác nhau.
 
@@ -234,6 +235,57 @@ Sau khi đăng nhập vào hệ thống 2FA trong cùng hồ sơ trình duyệt 
 
 Xem [hướng dẫn cài đặt và sử dụng](../BROWSER_EXTENSION.md), [thông báo quyền riêng tư Chrome / Edge](../../extension/PRIVACY.md) và [thông báo quyền riêng tư Firefox](../../extension/PRIVACY_FIREFOX.md) (hiện bằng tiếng Trung).
 
+### 🤖 AI Agent & Máy chủ MCP tích hợp
+
+Tạo Agent Token (`2fa_at_*`) quyền tối thiểu có thể thu hồi tại **Cài đặt → Agent / API**. Mặc định token chỉ đọc mã TOTP/Steam và không bao giờ tiết lộ khóa Base32 gốc. Năm công tắc tùy chọn (`allowHotpAdvance`, `allowAccountWrite`, `allowAccountImportBackup`, `allowSecretRead`, `allowTokenManage`) có thể bật theo từng token để mở từ 3 đến 17 công cụ MCP cùng các endpoint REST tương ứng.
+
+**Claude Code (`~/.claude.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"type": "http",
+			"url": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Codex (`~/.codex/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+
+[mcp_servers.2fa-manager.http_headers]
+Authorization = "Bearer YOUR_2FA_AGENT_TOKEN"
+```
+
+**Gemini / Antigravity (`~/.gemini/config/mcp_config.json`):**
+
+```json
+{
+	"mcpServers": {
+		"2fa-manager": {
+			"serverUrl": "https://your-2fa.example.com/mcp",
+			"headers": { "Authorization": "Bearer YOUR_2FA_AGENT_TOKEN" }
+		}
+	}
+}
+```
+
+**Grok (`~/.grok/config.toml`):**
+
+```toml
+[mcp_servers.2fa-manager]
+url = "https://your-2fa.example.com/mcp"
+headers = { "Authorization" = "Bearer YOUR_2FA_AGENT_TOKEN" }
+```
+
+Giao diện web đã đăng nhập cũng cung cấp tìm kiếm `/?q=`, thuộc tính `data-otp-*`, `window.__2FA_AGENT__` chỉ đọc và WebMCP; tiện ích trình duyệt hỗ trợ **chế độ Agent Token** (cô lập bằng IndexedDB) và bản build tự động cục bộ (`npm run build:extension:agent`). Xem thêm [Hướng dẫn tích hợp AI Agent](../AGENT_INTEGRATION.md) (Tiếng Trung giản thể).
+
 ## 🔒 Bảo mật
 
 [**Lưu trữ và khôi phục dữ liệu**](../../.github/SECURITY.md#storage-en)
@@ -260,17 +312,18 @@ Trang TOTP hiển thị cả mã hiện tại và mã kế tiếp, mỗi mã đ�
 
 ## 📚 Tài liệu khác
 
-| Tài liệu                                           | Mô tả                                                                  |
-| -------------------------------------------------- | ---------------------------------------------------------------------- |
-| [Hướng dẫn triển khai](../DEPLOYMENT.md)           | Triển khai thủ công, cấu hình KV, Secrets                              |
-| [Thiết lập ổ đĩa đám mây](../CLOUD_DRIVE_SETUP.md) | Các bước thiết lập OneDrive / Google Drive (tiếng Trung)               |
-| [Tài liệu tham khảo API](../API_REFERENCE.md)      | Tài liệu đầy đủ về các điểm cuối API                                   |
-| [Kiến trúc](../ARCHITECTURE.md)                    | Kiến trúc hệ thống và thiết kế kỹ thuật                                |
-| [Hướng dẫn phát triển](../DEVELOPMENT.md)          | Phát triển cục bộ, kiểm thử, quy cách mã nguồn                         |
-| [Hướng dẫn PWA](../PWA_GUIDE.md)                   | Cài đặt PWA và các tính năng ngoại tuyến                               |
-| [Tiện ích trình duyệt](../BROWSER_EXTENSION.md)    | Cài đặt, sử dụng và quyền của Chrome / Edge / Firefox (tiếng Trung)    |
-| [Chủ đề tùy chỉnh](../THEMES.md)                   | Cài đặt, chuyển đổi và tạo chủ đề (tiếng Trung)                        |
-| [SDK chủ đề](../THEME_APP_SDK.md)                  | API, đóng gói và kiểm tra cho chủ đề frontend hoàn chỉnh (tiếng Trung) |
+| Tài liệu                                            | Mô tả                                                                        |
+| --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [Hướng dẫn triển khai](../DEPLOYMENT.md)            | Triển khai thủ công, cấu hình KV, Secrets                                    |
+| [Thiết lập ổ đĩa đám mây](../CLOUD_DRIVE_SETUP.md)  | Các bước thiết lập OneDrive / Google Drive (tiếng Trung)                     |
+| [Tài liệu tham khảo API](../API_REFERENCE.md)       | Tài liệu đầy đủ về các điểm cuối API                                         |
+| [Hướng dẫn AI Agent & MCP](../AGENT_INTEGRATION.md) | Máy chủ MCP tích hợp, Agent Token, REST API và chế độ tiện ích (Tiếng Trung) |
+| [Kiến trúc](../ARCHITECTURE.md)                     | Kiến trúc hệ thống và thiết kế kỹ thuật                                      |
+| [Hướng dẫn phát triển](../DEVELOPMENT.md)           | Phát triển cục bộ, kiểm thử, quy cách mã nguồn                               |
+| [Hướng dẫn PWA](../PWA_GUIDE.md)                    | Cài đặt PWA và các tính năng ngoại tuyến                                     |
+| [Tiện ích trình duyệt](../BROWSER_EXTENSION.md)     | Cài đặt, sử dụng và quyền của Chrome / Edge / Firefox (tiếng Trung)          |
+| [Chủ đề tùy chỉnh](../THEMES.md)                    | Cài đặt, chuyển đổi và tạo chủ đề (tiếng Trung)                              |
+| [SDK chủ đề](../THEME_APP_SDK.md)                   | API, đóng gói và kiểm tra cho chủ đề frontend hoàn chỉnh (tiếng Trung)       |
 
 ## 🤝 Đóng góp
 
