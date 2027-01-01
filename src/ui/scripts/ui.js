@@ -439,20 +439,38 @@ export function getUICode() {
     }
 
 
+    function isFABHidden(fab) {
+      if (!fab || fab.isConnected === false) return true;
+      if (document.documentElement?.hasAttribute?.('data-app-theme-startup')) return true;
+      if (fab.closest?.('[hidden]')) return true;
+      if (typeof window.getComputedStyle === 'function') {
+        const cs = window.getComputedStyle(fab);
+        if (cs && cs.display === 'none') return true;
+      }
+      return false;
+    }
+
     function loadFABPosition() {
       try {
         const raw = localStorage.getItem(FAB_POSITION_STORAGE_KEY);
         if (!raw) return null;
         const pos = JSON.parse(raw);
-        if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) return pos;
+        if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return null;
+        // 自愈旧版隐藏/0x0 视口 resize 污染导致的左上角 (8, 8) 坐标，恢复默认右下角
+        if (pos.v !== 2 && pos.x <= 8 && pos.y <= 8) {
+          localStorage.removeItem(FAB_POSITION_STORAGE_KEY);
+          return null;
+        }
+        return pos;
       } catch (e) {}
       return null;
     }
 
     function saveFABPosition(x, y) {
       if (actionPresentation !== 'floating') return;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
       try {
-        localStorage.setItem(FAB_POSITION_STORAGE_KEY, JSON.stringify({ x: x, y: y }));
+        localStorage.setItem(FAB_POSITION_STORAGE_KEY, JSON.stringify({ x: x, y: y, v: 2 }));
       } catch (e) {}
     }
 
@@ -464,28 +482,35 @@ export function getUICode() {
       const maxY = Math.max(margin, vh - h - margin);
       const clampedX = Math.min(Math.max(x, margin), maxX);
       const clampedY = Math.min(Math.max(y, margin), maxY);
-      const headerControls = document.querySelector('.search-action-row');
-      if (headerControls) {
-        const controlsRect = headerControls.getBoundingClientRect();
-        const overlapsHeader =
-          clampedX < controlsRect.right + margin &&
-          clampedX + w > controlsRect.left - margin &&
-          clampedY < controlsRect.bottom + margin &&
-          clampedY + h > controlsRect.top - margin;
-        if (overlapsHeader) {
-          // Move only as far as needed to clear the controls; never reset to the bottom.
-          const candidates = [
-            { x: clampedX, y: controlsRect.bottom + margin },
-            { x: clampedX, y: controlsRect.top - h - margin },
-            { x: controlsRect.left - w - margin, y: clampedY },
-            { x: controlsRect.right + margin, y: clampedY }
-          ].filter(pos => pos.x >= margin && pos.x <= maxX && pos.y >= margin && pos.y <= maxY);
-          if (candidates.length) {
-            return candidates.reduce((nearest, pos) =>
-              Math.hypot(pos.x - clampedX, pos.y - clampedY) < Math.hypot(nearest.x - clampedX, nearest.y - clampedY)
-                ? pos : nearest
-            );
-          }
+      const obstacleRects = ['#appearanceSafeBanner', '.search-action-row']
+        .map(sel => document.querySelector(sel)?.getBoundingClientRect?.())
+        .filter(r => r && (r.right > r.left || r.bottom > r.top));
+      const overlapsRect = (px, py, r) =>
+        px < r.right + margin &&
+        px + w > r.left - margin &&
+        py < r.bottom + margin &&
+        py + h > r.top - margin;
+      const overlapsAny = (px, py) => obstacleRects.some(r => overlapsRect(px, py, r));
+      if (overlapsAny(clampedX, clampedY)) {
+        // Move only as far as needed to clear all top obstacles; never reset to the bottom.
+        const candidates = [];
+        for (let i = 0; i < obstacleRects.length; i++) {
+          const r = obstacleRects[i];
+          candidates.push(
+            { x: clampedX, y: r.bottom + margin },
+            { x: clampedX, y: r.top - h - margin },
+            { x: r.left - w - margin, y: clampedY },
+            { x: r.right + margin, y: clampedY }
+          );
+        }
+        const clearCandidates = candidates.filter(
+          pos => pos.x >= margin && pos.x <= maxX && pos.y >= margin && pos.y <= maxY && !overlapsAny(pos.x, pos.y)
+        );
+        if (clearCandidates.length) {
+          return clearCandidates.reduce((best, pos) =>
+            Math.hypot(pos.x - clampedX, pos.y - clampedY) < Math.hypot(best.x - clampedX, best.y - clampedY)
+              ? pos : best
+          );
         }
       }
       return {
@@ -497,9 +522,12 @@ export function getUICode() {
     function applyFABPosition(x, y) {
       if (actionPresentation !== 'floating') return null;
       const fab = document.querySelector('.action-menu-float');
-      if (!fab) return null;
+      if (!fab || isFABHidden(fab)) return null;
       const w = fab.offsetWidth || 48;
       const h = fab.offsetHeight || 48;
+      const vw = window.innerWidth || document.documentElement.clientWidth;
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      if (!vw || !vh || vw < w + 16 || vh < h + 16) return null;
       const c = clampFABPosition(x, y, w, h);
       fab.style.left = c.x + 'px';
       fab.style.top = c.y + 'px';
@@ -550,13 +578,10 @@ export function getUICode() {
         initStyle.parentNode.removeChild(initStyle);
       }
 
-      // 还原上次保存的位置
+      // 仅按已保存位置做视觉还原，不在初始化阶段反向覆盖 storage
       const saved = loadFABPosition();
       if (saved) {
-        const restored = applyFABPosition(saved.x, saved.y);
-        if (restored && (restored.x !== saved.x || restored.y !== saved.y)) {
-          saveFABPosition(restored.x, restored.y);
-        }
+        applyFABPosition(saved.x, saved.y);
       }
 
       let dragging = false;
@@ -565,7 +590,8 @@ export function getUICode() {
       let startPy = 0;
       let startFx = 0;
       let startFy = 0;
-      const DRAG_THRESHOLD = 5;
+      let activeDragThreshold = 5;
+      let lastAppliedPosition = null;
       let dragClickSuppressTimer = null;
 
       function getPoint(e) {
@@ -575,12 +601,15 @@ export function getUICode() {
       }
 
       function onDown(e) {
-        if (actionPresentation !== 'floating') return;
+        if (actionPresentation !== 'floating' || isFABHidden(fab)) return;
         if (e.button !== undefined && e.button !== 0) return;
         const p = getPoint(e);
+        if (!p || !Number.isFinite(p.clientX) || !Number.isFinite(p.clientY)) return;
         const rect = fab.getBoundingClientRect();
         dragging = true;
         moved = false;
+        lastAppliedPosition = null;
+        activeDragThreshold = e.touches ? 10 : 5;
         startPx = p.clientX;
         startPy = p.clientY;
         startFx = rect.left;
@@ -591,9 +620,10 @@ export function getUICode() {
       function onMove(e) {
         if (!dragging || actionPresentation !== 'floating') return;
         const p = getPoint(e);
+        if (!p || !Number.isFinite(p.clientX) || !Number.isFinite(p.clientY)) return;
         const dx = p.clientX - startPx;
         const dy = p.clientY - startPy;
-        if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+        if (!moved && Math.hypot(dx, dy) < activeDragThreshold) return;
         if (!moved) {
           moved = true;
           // 一旦判定为拖动，关闭已展开的菜单
@@ -603,7 +633,7 @@ export function getUICode() {
           }
         }
         if (e.cancelable) e.preventDefault();
-        applyFABPosition(startFx + dx, startFy + dy);
+        lastAppliedPosition = applyFABPosition(startFx + dx, startFy + dy);
       }
 
       function onUp(e) {
@@ -611,8 +641,9 @@ export function getUICode() {
         dragging = false;
         fab.classList.remove('dragging');
         if (moved) {
-          const rect = fab.getBoundingClientRect();
-          saveFABPosition(rect.left, rect.top);
+          if (lastAppliedPosition && !isFABHidden(fab)) {
+            saveFABPosition(lastAppliedPosition.x, lastAppliedPosition.y);
+          }
           // 触摸结束时阻止浏览器合成 click，避免拖完立刻弹菜单
           if (e && e.cancelable && e.type && e.type.indexOf('touch') === 0) {
             e.preventDefault();
@@ -652,14 +683,13 @@ export function getUICode() {
       }
       document.addEventListener('click', onDragClick, true);
 
-      // 窗口尺寸变化时重新约束位置，并把约束后的坐标写回 storage，
-      // 保证下次进入显示的位置与上次可见状态一致
+      // 窗口尺寸变化时仅基于已保存坐标做视觉约束，不反向覆盖 storage，
+      // 避免隐藏状态（display:none 返回 0,0）或 0x0 瞬态视口把位置永久污染到左上角
       function onFABResize() {
-        if (actionPresentation !== 'floating') return;
-        if (fab.style.left || fab.style.top) {
-          const rect = fab.getBoundingClientRect();
-          const next = applyFABPosition(rect.left, rect.top);
-          if (next) saveFABPosition(next.x, next.y);
+        if (actionPresentation !== 'floating' || isFABHidden(fab)) return;
+        const currentSaved = loadFABPosition();
+        if (currentSaved) {
+          applyFABPosition(currentSaved.x, currentSaved.y);
         }
       }
       window.addEventListener('resize', onFABResize);

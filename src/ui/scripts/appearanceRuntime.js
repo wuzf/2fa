@@ -407,6 +407,7 @@ export function createAppearanceController(document, options = {}) {
 			const used = new Set();
 			const usedCustom = new Set();
 			const required = ['search', 'view-controls', 'system-status', 'accounts', 'actions'];
+			let actionMode = 'floating';
 			regions.forEach((region) => {
 				const target = layoutRoot.querySelector('[data-region="' + region + '"]');
 				for (const item of layout[region] || []) {
@@ -466,7 +467,7 @@ export function createAppearanceController(document, options = {}) {
 						used.add(type);
 					}
 					if (type === 'actions') {
-						options.setActionMode?.(definition.mode === 'toolbar' ? 'toolbar' : 'floating');
+						actionMode = definition.mode === 'toolbar' ? 'toolbar' : 'floating';
 					}
 				}
 			});
@@ -478,7 +479,7 @@ export function createAppearanceController(document, options = {}) {
 					main.append(node);
 					used.add(type);
 					if (type === 'actions') {
-						options.setActionMode?.('floating');
+						actionMode = 'floating';
 					}
 				}
 			});
@@ -519,6 +520,9 @@ export function createAppearanceController(document, options = {}) {
 					}
 				});
 			}
+			// Apply action presentation after final layout (including nativeLayout restore)
+			// so FAB restoration measures the settled header/search coordinates.
+			options.setActionMode?.(actionMode);
 		}
 		options.onApplied?.(snapshot);
 		restoreInteraction(saved);
