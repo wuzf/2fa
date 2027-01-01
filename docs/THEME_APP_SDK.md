@@ -394,17 +394,17 @@ HOTP 复制包含独立事实：`clipboard`、`reservation`、`localCommit`、`r
 
 账户表单、密码、备份、同步服务等使用现有主机流程；主题不重复实现账户 API。`host.open()` 开始返回 opening 并带 closed Promise，立即拒绝也带已决议的 closed。`closed` 只是弹窗已关闭，不等于保存成功；可能结果还包括 cancelled/committed/queued-offline/completed/rejected/unknown/session-invalidated。根据快照和明确业务结果更新界面。
 
-| `request.kind`                                                | 参数                                                                              |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| login、logout、account-add                                    | 无                                                                                |
-| account-edit、account-delete、account-qr                      | `account: account.ref`，必须是最新代次                                            |
-| scan-import、import、export、backup、tools                    | 无                                                                                |
-| tool                                                          | `tool: 'qr-decode'/'qr-generate'/'base32'/'timestamp'/'key-check'/'key-generate'` |
-| settings                                                      | 可选 `section: 'security'/'preferences'/'sync'/'custom-code'`，默认 security      |
-| sync-provider                                                 | `provider: 'webdav'/'s3'/'onedrive'/'gdrive'`                                     |
-| appearance、recovery、hidden-accounts、offline-queue          | 无                                                                                |
-| offline-queue-edit、offline-queue-retry、offline-queue-cancel | `operationId` 来自队列摘要                                                        |
-| offline-queue-status-retry、extension、pwa-install、quick-otp | 无                                                                                |
+| `request.kind`                                                | 参数                                                                                         |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| login、logout、account-add                                    | 无                                                                                           |
+| account-edit、account-delete、account-qr                      | `account: account.ref`，必须是最新代次                                                       |
+| scan-import、import、export、backup、tools                    | 无                                                                                           |
+| tool                                                          | `tool: 'qr-decode'/'qr-generate'/'base32'/'timestamp'/'key-check'/'key-generate'`            |
+| settings                                                      | 可选 `section: 'security'/'sync'/'preferences'/'custom-code'/'agent'/'about'`，默认 security |
+| sync-provider                                                 | `provider: 'webdav'/'s3'/'onedrive'/'gdrive'`                                                |
+| appearance、recovery、hidden-accounts、offline-queue          | 无                                                                                           |
+| offline-queue-edit、offline-queue-retry、offline-queue-cancel | `operationId` 来自队列摘要                                                                   |
+| offline-queue-status-retry、extension、pwa-install、quick-otp | 无                                                                                           |
 
 `listActions()` 的账户/队列入口提供 requires 标记，不能把缺少 account/operationId 的模板直接提交。填写最新 ref 或真实队列 operationId，不把库内 HOTP operationId 当作离线队列 ID。仅使用表内字段，额外未知参数会被拒绝，最终许可仍由 open 检查。
 

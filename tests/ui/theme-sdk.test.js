@@ -217,6 +217,7 @@ describe('host about data', () => {
 			'settings:sync',
 			'settings:preferences',
 			'settings:custom-code',
+			'settings:agent',
 			'appearance',
 			'settings:about',
 		]);
@@ -226,11 +227,13 @@ describe('host about data', () => {
 		expect(ids.indexOf('pwa-install')).toBeLessThan(ids.indexOf('logout'));
 	});
 
-	it('opens the about section of the settings', async () => {
+	it('opens the about and agent sections of the settings', async () => {
 		const settings = vi.fn(() => ({ status: 'completed' }));
 		const host = createHostFlows({ handlers: { settings } });
 		expect(await host.open({ kind: 'settings', section: 'about' }).closed).toEqual({ status: 'completed' });
 		expect(settings.mock.calls[0][0]).toEqual({ kind: 'settings', section: 'about' });
+		expect(await host.open({ kind: 'settings', section: 'agent' }).closed).toEqual({ status: 'completed' });
+		expect(settings.mock.calls[1][0]).toEqual({ kind: 'settings', section: 'agent' });
 	});
 });
 

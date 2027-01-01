@@ -5,7 +5,7 @@ export function createHostFlows(ports = {}) {
 	const tools = ['qr-decode', 'qr-generate', 'base32', 'timestamp', 'key-check', 'key-generate'];
 	const providers = ['webdav', 's3', 'onedrive', 'gdrive'];
 	// Themes list the actions in this order: the settings follow the settings dialog's tabs.
-	const sections = ['security', 'sync', 'preferences', 'custom-code', 'about'];
+	const sections = ['security', 'sync', 'preferences', 'custom-code', 'agent', 'about'];
 	const definitions = [
 		['account-add', 'fabAddSecret'],
 		['account-edit', 'cardMenuEdit', 'account'],
@@ -157,6 +157,7 @@ export function createHostFlows(ports = {}) {
 			preferences: 'settingsTabPreferences',
 			sync: 'settingsTabSync',
 			'custom-code': 'settingsTabCustomCode',
+			agent: 'settingsTabAgent',
 			about: 'settingsTabAbout',
 		};
 		const actions = definitions.flatMap(([kind, labelKey, parameter]) => {
