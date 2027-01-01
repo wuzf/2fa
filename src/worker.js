@@ -14,6 +14,7 @@
  */
 
 import { handleRequest, handleCORS } from './router/handler.js';
+import { applyEdgeResponseHeaders } from './utils/security.js';
 import { cleanupAgentRuntimeState, cleanupHOTPCounterStates, readSecretsSnapshot } from './storage/secrets-store.js';
 import { runThemeAutoUpdate } from './api/themes.js';
 import { getLogger, createRequestLogger, PerformanceTimer, sanitizeUrlForLog } from './utils/logger.js';
@@ -263,15 +264,16 @@ export default {
 			// 处理CORS预检请求
 			const corsResponse = handleCORS(request);
 			if (corsResponse) {
+				const finalCorsResponse = applyEdgeResponseHeaders(request, corsResponse);
 				monitoring.getPerformanceMonitor().endTrace(traceId, {
 					type: 'cors-preflight',
-					status: corsResponse.status,
+					status: finalCorsResponse.status,
 				});
-				return corsResponse;
+				return finalCorsResponse;
 			}
 
 			// 处理实际请求
-			const response = await handleRequest(request, env, ctx);
+			const response = applyEdgeResponseHeaders(request, await handleRequest(request, env, ctx));
 
 			// 记录响应
 			requestLogger.logResponse(timer, response);
@@ -312,30 +314,25 @@ export default {
 				errorId: errorInfo.errorId,
 			});
 
-			// 返回错误响应（对 /api/agent/* 与 /mcp 显式补齐 Cache-Control: no-store）
-			const isSensitiveAgentPath = (() => {
-				try {
-					const p = new URL(request.url).pathname;
-					return p === '/mcp' || p === '/api/agent' || p.startsWith('/api/agent/');
-				} catch {
-					return false;
-				}
-			})();
-			return new Response(
-				JSON.stringify({
-					error: '服务器错误',
-					message: '请求处理失败，请稍后重试',
-					errorId: errorInfo.errorId,
-					timestamp: new Date().toISOString(),
-				}),
-				{
-					status: 500,
-					headers: {
-						'Content-Type': 'application/json',
-						'X-Error-Id': errorInfo.errorId,
-						...(isSensitiveAgentPath ? { 'Cache-Control': 'no-store' } : {}),
+			// 返回错误响应（统一禁止缓存并在正式 HTTPS 主机附加 HSTS）
+			return applyEdgeResponseHeaders(
+				request,
+				new Response(
+					JSON.stringify({
+						error: '服务器错误',
+						message: '请求处理失败，请稍后重试',
+						errorId: errorInfo.errorId,
+						timestamp: new Date().toISOString(),
+					}),
+					{
+						status: 500,
+						headers: {
+							'Content-Type': 'application/json',
+							'Cache-Control': 'no-store',
+							'X-Error-Id': errorInfo.errorId,
+						},
 					},
-				},
+				),
 			);
 		}
 	},

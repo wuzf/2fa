@@ -432,22 +432,79 @@ describe('Rate Limiting Utils', () => {
       expect(identifier).toBe('203.0.113.1');
     });
 
-    it('应该回退到 X-Real-IP', () => {
+    it('默认生产模式缺 CF-Connecting-IP 时应忽略 X-Real-IP 返回 unknown', () => {
       const request = createMockRequest({
         'X-Real-IP': '198.51.100.1'
       });
 
       const identifier = getClientIdentifier(request, 'ip');
-      expect(identifier).toBe('198.51.100.1');
+      expect(identifier).toBe('unknown');
+
+      const prodRequest = new Request('https://2fa.example.com/api/login', {
+        headers: {
+          'X-Real-IP': '198.51.100.1',
+          'X-Forwarded-For': '192.0.2.1'
+        }
+      });
+      expect(getClientIdentifier(prodRequest, 'ip')).toBe('unknown');
     });
 
-    it('应该回退到 X-Forwarded-For 的第一个 IP', () => {
-      const request = createMockRequest({
-        'X-Forwarded-For': '192.0.2.1, 198.51.100.1, 203.0.113.1'
+    it('仅在显式开启 allowProxyHeaders 或确定本机回环地址时回退，拒绝 0.0.0.0 自动回退', () => {
+      const explicitReal = createMockRequest({
+        'X-Real-IP': ' 198.51.100.1 '
       });
+      expect(getClientIdentifier(explicitReal, 'ip', { allowProxyHeaders: true })).toBe('198.51.100.1');
 
-      const identifier = getClientIdentifier(request, 'ip');
-      expect(identifier).toBe('192.0.2.1');
+      const loopbackUrls = [
+        'http://localhost:8787/api/login',
+        'http://dev.localhost:8787/api/login',
+        'http://127.0.0.1:8787/api/login',
+        'http://127.0.0.2:8787/api/login',
+        'http://[::1]:8787/api/login'
+      ];
+      for (const url of loopbackUrls) {
+        const req = new Request(url, {
+          headers: { 'X-Forwarded-For': ' 192.0.2.1 , 198.51.100.1' }
+        });
+        expect(getClientIdentifier(req, 'ip'), `URL=${url}`).toBe('192.0.2.1');
+      }
+
+      // 0.0.0.0 是未指定地址而非回环地址，未显式授权时不得回退
+      const unspecified = new Request('http://0.0.0.0:8787/api/login', {
+        headers: { 'X-Forwarded-For': '192.0.2.1' }
+      });
+      expect(getClientIdentifier(unspecified, 'ip')).toBe('unknown');
+      expect(getClientIdentifier(unspecified, 'ip', { allowProxyHeaders: true })).toBe('192.0.2.1');
+    });
+
+    it('应该拒绝非法 IP、不配对括号与前导零 IPv4，并将等价 IPv6 与映射地址归并到唯一键', () => {
+      const invalidCandidates = [
+        'not-an-ip;drop',
+        '192.00.2.1',
+        '127.0.0.01',
+        '256.0.0.1',
+        '192.0.2.1:54321',
+        '[192.0.2.1]',
+        '[2001:db8::1',
+        '2001:db8::1]',
+        '2001:db8:1',
+        ':::',
+        '::ffff:999.999.999.999'
+      ];
+      for (const bad of invalidCandidates) {
+        const req = createMockRequest({ 'CF-Connecting-IP': bad });
+        expect(getClientIdentifier(req, 'ip'), `candidate=${bad}`).toBe('unknown');
+      }
+
+      // 等价 IPv6 规范化为完全相同的键
+      const fullV6 = createMockRequest({ 'CF-Connecting-IP': '2001:0db8:0:0:0:0:0:1' });
+      const bracketUpperV6 = createMockRequest({ 'CF-Connecting-IP': ' [2001:DB8::1] ' });
+      expect(getClientIdentifier(fullV6, 'ip')).toBe('2001:db8::1');
+      expect(getClientIdentifier(bracketUpperV6, 'ip')).toBe('2001:db8::1');
+
+      // IPv4-mapped IPv6 规范化
+      const mapped = createMockRequest({ 'CF-Connecting-IP': '::ffff:192.0.2.1' });
+      expect(getClientIdentifier(mapped, 'ip')).toBe('::ffff:c000:201');
     });
 
     it('优先级: CF-Connecting-IP > X-Real-IP > X-Forwarded-For', () => {
@@ -457,7 +514,7 @@ describe('Rate Limiting Utils', () => {
         'X-Forwarded-For': '192.0.2.1'
       });
 
-      const identifier = getClientIdentifier(request, 'ip');
+      const identifier = getClientIdentifier(request, 'ip', { allowProxyHeaders: true });
       expect(identifier).toBe('203.0.113.1');
     });
 

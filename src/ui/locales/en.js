@@ -322,6 +322,7 @@ export const en = {
 	setupSuccess: 'Password set successfully! Redirecting...',
 	setupErrMismatch: 'Passwords do not match',
 	setupErrLength: 'Password must be at least 8 characters',
+	setupErrMaxLength: 'Password must be at most 128 characters',
 	setupErrUppercase: 'Password must contain at least one uppercase letter',
 	setupErrLowercase: 'Password must contain at least one lowercase letter',
 	setupErrNumber: 'Password must contain at least one number',

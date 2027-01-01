@@ -356,14 +356,14 @@ export async function createSetupPage(request, appearance = null) {
       let strength = 0;
 
       // 检查长度
-      if (password.length >= 8) strength++;
-      if (password.length >= 12) strength++;
+      if (password.length >= 8 && password.length <= 128) strength++;
+      if (password.length >= 12 && password.length <= 128) strength++;
 
       // 检查复杂性
       if (/[a-z]/.test(password)) strength++;
       if (/[A-Z]/.test(password)) strength++;
       if (/[0-9]/.test(password)) strength++;
-      if (/[^A-Za-z0-9]/.test(password)) strength++;
+      if (/[^A-Za-z0-9\\s]/.test(password)) strength++;
 
       // 更新进度条
       strengthBar.className = 'password-strength-bar';
@@ -416,6 +416,11 @@ export async function createSetupPage(request, appearance = null) {
         return;
       }
 
+      if (password.length > 128) {
+        showError(t('setupErrMaxLength'));
+        return;
+      }
+
       if (!/[A-Z]/.test(password)) {
         showError(t('setupErrUppercase'));
         return;
@@ -431,7 +436,7 @@ export async function createSetupPage(request, appearance = null) {
         return;
       }
 
-      if (!/[^A-Za-z0-9]/.test(password)) {
+      if (!/[^A-Za-z0-9\\s]/.test(password)) {
         showError(t('setupErrSpecial'));
         return;
       }

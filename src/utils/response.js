@@ -38,12 +38,16 @@ export function _resetWarningFlag() {
 export function createJsonResponse(data, status = 200, request = null, additionalHeaders = {}) {
 	let headers;
 
+	const hasExplicitCacheControl = Object.keys(additionalHeaders).some((name) => name.toLowerCase() === 'cache-control');
+	const defaultCacheHeaders = hasExplicitCacheControl ? {} : { 'Cache-Control': 'no-store' };
+
 	// 添加安全头（如果提供了 request）
 	if (request) {
 		const securityHeaders = getSecurityHeaders(request);
 		// 性能优化：减少对象展开次数
 		headers = {
 			'Content-Type': 'application/json',
+			...defaultCacheHeaders,
 			...securityHeaders,
 			...additionalHeaders, // 额外的 headers 优先级更高
 		};
@@ -59,11 +63,13 @@ export function createJsonResponse(data, status = 200, request = null, additiona
 		if (Object.keys(additionalHeaders).length === 0) {
 			headers = {
 				'Content-Type': 'application/json',
+				...defaultCacheHeaders,
 				...DEFAULT_CORS_HEADERS,
 			};
 		} else {
 			headers = {
 				'Content-Type': 'application/json',
+				...defaultCacheHeaders,
 				...DEFAULT_CORS_HEADERS,
 				...additionalHeaders,
 			};

@@ -48,15 +48,139 @@ const CONTENT_SECURITY_POLICY = [
 	'upgrade-insecure-requests',
 ].join('; ');
 
+export const HSTS_HEADER_VALUE = 'max-age=15552000';
+
+/**
+ * 判断主机名是否为本机回环地址或纯 IP 字面量（IPv4 / IPv6）
+ * @param {string} hostname - 规范化前的主机名
+ * @returns {boolean}
+ */
+function isLocalOrIpHostname(hostname) {
+	if (typeof hostname !== 'string' || !hostname) {
+		return true;
+	}
+	const normalized = hostname
+		.trim()
+		.toLowerCase()
+		.replace(/^\[|\]$/g, '')
+		.replace(/\.+$/, '');
+	if (
+		!normalized ||
+		normalized === 'localhost' ||
+		normalized.endsWith('.localhost') ||
+		normalized === '127.0.0.1' ||
+		normalized === '0.0.0.0' ||
+		normalized === '::1'
+	) {
+		return true;
+	}
+	// IPv4 字面量
+	if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(normalized)) {
+		return true;
+	}
+	// IPv6 字面量
+	if (normalized.includes(':')) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * 判断是否应为该请求下发主机级 HSTS 头（不含 includeSubDomains / preload）。
+ * 匹配规则：协议为 https: 且主机名不是 localhost / *.localhost / 回环 / 纯 IPv4 / IPv6 字面量。
+ * 注意：该检查基于请求 URL 主机名本身，不额外区分内网自定义域名，部署方需确认 HTTPS 可持续性。
+ * @param {Request} request - HTTP 请求对象
+ * @returns {boolean}
+ */
+export function shouldSendHSTS(request) {
+	if (!request?.url) {
+		return false;
+	}
+	try {
+		const url = new URL(request.url);
+		return url.protocol === 'https:' && !isLocalOrIpHostname(url.hostname);
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * 判断响应是否应强制补齐 Cache-Control: no-store
+ * 仅覆盖动态敏感接口、/mcp、带密钥的 /otp/<secret> 及初始化跳转，不破坏静态/模块/favicon 缓存策略。
+ * @param {Request} request - HTTP 请求对象
+ * @param {Response} response - HTTP 响应对象
+ * @returns {boolean}
+ */
+export function shouldEnsureNoStore(request, response) {
+	if (!request?.url || !response) {
+		return false;
+	}
+	if (request.method === 'OPTIONS') {
+		return false;
+	}
+	const existingCacheControl = response.headers.get('Cache-Control') || '';
+	if (/\bno-store\b/i.test(existingCacheControl)) {
+		return false;
+	}
+	let pathname = '';
+	try {
+		pathname = new URL(request.url).pathname;
+	} catch {
+		return false;
+	}
+	if (pathname === '/mcp') {
+		return true;
+	}
+	if (pathname === '/api' || pathname.startsWith('/api/')) {
+		return !pathname.startsWith('/api/favicon/');
+	}
+	if (pathname.startsWith('/otp/') && pathname.length > 5) {
+		return true;
+	}
+	if ((pathname === '/' || pathname === '/setup') && response.status >= 300 && response.status < 400) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * 在 Worker 统一响应出口补齐敏感路径 no-store 与 HTTPS 主机级 HSTS（保留已有头与多值 Set-Cookie，不消费 body）
+ * @param {Request} request - HTTP 请求对象
+ * @param {Response} response - 原始响应对象
+ * @returns {Response}
+ */
+export function applyEdgeResponseHeaders(request, response) {
+	if (!(response instanceof Response)) {
+		return response;
+	}
+	const needNoStore = shouldEnsureNoStore(request, response);
+	const needHsts = shouldSendHSTS(request) && !response.headers.has('Strict-Transport-Security');
+	if (!needNoStore && !needHsts) {
+		return response;
+	}
+	const headers = new Headers(response.headers);
+	if (needNoStore) {
+		headers.set('Cache-Control', 'no-store');
+	}
+	if (needHsts) {
+		headers.set('Strict-Transport-Security', HSTS_HEADER_VALUE);
+	}
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers,
+	});
+}
+
 /**
  * 主页面和设置页的安全头
- * 只禁止被其他网站嵌入（防点击劫持）和 MIME 嗅探。
- * 不套用 API 的完整 CSP 和 Permissions-Policy：页面要请求 GitHub 检查新版本、用摄像头扫码。
+ * 禁止被其他网站嵌入（防点击劫持）、限制 base-uri 与插件对象，并禁止 MIME 嗅探。
+ * 不套用 API 的完整 CSP（script-src/connect-src）和 Permissions-Policy：页面要支持自定义代码、请求 GitHub 检查新版本、用摄像头扫码。
  * @returns {Object} 响应头
  */
 export function getPageSecurityHeaders() {
 	return {
-		'Content-Security-Policy': "frame-ancestors 'none'",
+		'Content-Security-Policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
 		'X-Frame-Options': 'DENY',
 		'X-Content-Type-Options': 'nosniff',
 	};

@@ -103,7 +103,7 @@ describe('custom code in the main document', () => {
 		// Custom code changes the exact shell identity, while all security/cache headers remain identical.
 		expect(response.headers.get('X-2FA-Shell-Config')).toMatch(/^[a-f0-9]{64}$/);
 		expect(response.headers.get('X-2FA-Shell-Config')).not.toBe(baseline.headers.get('X-2FA-Shell-Config'));
-		expect(response.headers.get('Content-Security-Policy')).toBe("frame-ancestors 'none'");
+		expect(response.headers.get('Content-Security-Policy')).toBe("frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
 		expect(response.headers.get('X-Frame-Options')).toBe('DENY');
 		expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
 		expect(response.headers.get('Cache-Control')).toContain('no-store');

@@ -849,6 +849,41 @@ export function getSettingsCode() {
         return;
       }
 
+      if (newPassword.length > 128) {
+        setSettingsText('changePasswordResult', 'passwordTooLong');
+        resultEl.className = 'change-password-result error';
+        resultEl.style.display = 'block';
+        return;
+      }
+
+      if (!/[A-Z]/.test(newPassword)) {
+        setSettingsText('changePasswordResult', 'setupErrUppercase');
+        resultEl.className = 'change-password-result error';
+        resultEl.style.display = 'block';
+        return;
+      }
+
+      if (!/[a-z]/.test(newPassword)) {
+        setSettingsText('changePasswordResult', 'setupErrLowercase');
+        resultEl.className = 'change-password-result error';
+        resultEl.style.display = 'block';
+        return;
+      }
+
+      if (!/[0-9]/.test(newPassword)) {
+        setSettingsText('changePasswordResult', 'setupErrNumber');
+        resultEl.className = 'change-password-result error';
+        resultEl.style.display = 'block';
+        return;
+      }
+
+      if (!/[^A-Za-z0-9\\s]/.test(newPassword)) {
+        setSettingsText('changePasswordResult', 'setupErrSpecial');
+        resultEl.className = 'change-password-result error';
+        resultEl.style.display = 'block';
+        return;
+      }
+
       const btn = document.getElementById('changePasswordBtn');
       btn.textContent = t('changePasswordSubmitting');
       btn.disabled = true;

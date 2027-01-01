@@ -317,6 +317,7 @@ export const zhCN = {
 	setupSuccess: '密码设置成功！正在跳转...',
 	setupErrMismatch: '两次输入的密码不一致',
 	setupErrLength: '密码长度至少为 8 位',
+	setupErrMaxLength: '密码长度不能超过 128 位',
 	setupErrUppercase: '密码必须包含至少一个大写字母',
 	setupErrLowercase: '密码必须包含至少一个小写字母',
 	setupErrNumber: '密码必须包含至少一个数字',

@@ -68,7 +68,7 @@ function createMockRequest(body = {}, method = 'POST', url = 'https://example.co
     method,
     headers: {
       'Content-Type': 'application/json',
-      'X-Forwarded-For': '203.0.113.1'
+      'CF-Connecting-IP': '203.0.113.1'
     },
     body: JSON.stringify(body)
   });

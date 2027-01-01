@@ -79,6 +79,7 @@ export const serverMessages = [
 	['缺少必需的配置: {0}', '缺少必要設定：{0}', 'Missing required configuration: {0}'],
 	['存储操作失败: {0}', '儲存操作失敗：{0}', 'Storage operation failed: {0}'],
 	['密码长度至少为 {0} 位', '密碼長度至少為 {0} 位', 'Password must be at least {0} characters long'],
+	['密码长度不能超过 {0} 位', '密碼長度不能超過 {0} 位', 'Password must be at most {0} characters long'],
 	['密码必须包含至少一个大写字母', '密碼必須包含至少一個大寫字母', 'Password must contain at least one uppercase letter'],
 	['密码必须包含至少一个小写字母', '密碼必須包含至少一個小寫字母', 'Password must contain at least one lowercase letter'],
 	['密码必须包含至少一个数字', '密碼必須包含至少一個數字', 'Password must contain at least one number'],

@@ -4,119 +4,31 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { requiresAuth } from '../../src/utils/auth.js';
+import {
+  requiresAuth,
+  validatePasswordStrength,
+  hashPassword,
+  verifyPassword,
+  PASSWORD_MAX_LENGTH
+} from '../../src/utils/auth.js';
 
 /**
- * 由于 auth.js 中的关键函数未导出，我们需要复制它们用于测试
- * 这些是实际生产代码的副本，用于单元测试
+ * 辅助：直接按现有 PBKDF2 格式构造历史遗留密码哈希（跳过新密码强度校验，用于验证老密码兼容性）
  */
-
-// ==================== 密码强度验证 ====================
-const PASSWORD_MIN_LENGTH = 8;
-
-function validatePasswordStrength(password) {
-  if (!password || password.length < PASSWORD_MIN_LENGTH) {
-    return {
-      valid: false,
-      message: `密码长度至少为 ${PASSWORD_MIN_LENGTH} 位`
-    };
-  }
-
-  const hasUpperCase = /[A-Z]/.test(password);
-  const hasLowerCase = /[a-z]/.test(password);
-  const hasNumber = /[0-9]/.test(password);
-  const hasSymbol = /[^A-Za-z0-9]/.test(password);
-
-  if (!hasUpperCase) {
-    return { valid: false, message: '密码必须包含至少一个大写字母' };
-  }
-  if (!hasLowerCase) {
-    return { valid: false, message: '密码必须包含至少一个小写字母' };
-  }
-  if (!hasNumber) {
-    return { valid: false, message: '密码必须包含至少一个数字' };
-  }
-  if (!hasSymbol) {
-    return { valid: false, message: '密码必须包含至少一个特殊字符' };
-  }
-
-  return { valid: true, message: '密码强度符合要求' };
-}
-
-// ==================== PBKDF2 密码哈希 ====================
 const PBKDF2_ITERATIONS = 100000;
 
-async function hashPassword(password) {
-  // 🔒 强制验证密码强度（防御性编程）
-  const validation = validatePasswordStrength(password);
-  if (!validation.valid) {
-    throw new Error(`密码强度不足: ${validation.message}`);
-  }
-
+async function createLegacyPasswordHash(password) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  const encoder = new TextEncoder();
-  const passwordBuffer = encoder.encode(password);
-
-  const keyMaterial = await crypto.subtle.importKey(
-    'raw',
-    passwordBuffer,
-    { name: 'PBKDF2' },
-    false,
-    ['deriveBits']
-  );
-
+  const passwordBuffer = new TextEncoder().encode(password);
+  const keyMaterial = await crypto.subtle.importKey('raw', passwordBuffer, { name: 'PBKDF2' }, false, ['deriveBits']);
   const hashBuffer = await crypto.subtle.deriveBits(
-    {
-      name: 'PBKDF2',
-      salt: salt,
-      iterations: PBKDF2_ITERATIONS,
-      hash: 'SHA-256'
-    },
+    { name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
     keyMaterial,
     256
   );
-
   const saltB64 = btoa(String.fromCharCode(...salt));
   const hashB64 = btoa(String.fromCharCode(...new Uint8Array(hashBuffer)));
-
   return `${saltB64}$${hashB64}`;
-}
-
-async function verifyPassword(password, storedHash) {
-  try {
-    const [saltB64, hashB64] = storedHash.split('$');
-    if (!saltB64 || !hashB64) {
-      return false;
-    }
-
-    const salt = Uint8Array.from(atob(saltB64), c => c.charCodeAt(0));
-    const encoder = new TextEncoder();
-    const passwordBuffer = encoder.encode(password);
-
-    const keyMaterial = await crypto.subtle.importKey(
-      'raw',
-      passwordBuffer,
-      { name: 'PBKDF2' },
-      false,
-      ['deriveBits']
-    );
-
-    const hashBuffer = await crypto.subtle.deriveBits(
-      {
-        name: 'PBKDF2',
-        salt: salt,
-        iterations: PBKDF2_ITERATIONS,
-        hash: 'SHA-256'
-      },
-      keyMaterial,
-      256
-    );
-
-    const calculatedHashB64 = btoa(String.fromCharCode(...new Uint8Array(hashBuffer)));
-    return calculatedHashB64 === hashB64;
-  } catch {
-    return false;
-  }
 }
 
 // ==================== JWT 生成和验证 ====================
@@ -395,7 +307,7 @@ describe('JWT Authentication Utils', () => {
 
       await expect(async () => {
         await hashPassword(weakPassword);
-      }).rejects.toThrow('密码强度不足');
+      }).rejects.toThrow('密码长度至少为 8 位');
     });
 
     it('应该强制验证密码包含大写字母', async () => {
@@ -442,11 +354,32 @@ describe('JWT Authentication Utils', () => {
     it('空密码应该被拒绝', async () => {
       await expect(async () => {
         await hashPassword('');
-      }).rejects.toThrow('密码强度不足');
+      }).rejects.toThrow('密码长度至少为 8 位');
 
       await expect(async () => {
         await hashPassword(null);
-      }).rejects.toThrow('密码强度不足');
+      }).rejects.toThrow('密码长度至少为 8 位');
+    });
+
+    it('空白字符不能充当特殊字符，但包含非空白特殊字符与空格应通过', async () => {
+      for (const spaceOnly of ['Password1 ', 'Password1\t', 'Password1\n', '   Aa12345']) {
+        expect(validatePasswordStrength(spaceOnly).valid).toBe(false);
+        await expect(hashPassword(spaceOnly)).rejects.toThrow('密码必须包含至少一个特殊字符');
+      }
+      expect(validatePasswordStrength('Pass word1!').valid).toBe(true);
+    });
+
+    it('新密码超过 128 位应被拒绝，正好 128 位应通过', async () => {
+      const maxValid = 'Aa1!' + 'a'.repeat(PASSWORD_MAX_LENGTH - 4);
+      const tooLong = 'Aa1!' + 'a'.repeat(PASSWORD_MAX_LENGTH - 3);
+      expect(maxValid).toHaveLength(PASSWORD_MAX_LENGTH);
+      expect(tooLong).toHaveLength(PASSWORD_MAX_LENGTH + 1);
+
+      expect(validatePasswordStrength(maxValid).valid).toBe(true);
+      const result = validatePasswordStrength(tooLong);
+      expect(result.valid).toBe(false);
+      expect(result.message).toContain(`不能超过 ${PASSWORD_MAX_LENGTH} 位`);
+      await expect(hashPassword(tooLong)).rejects.toThrow(`不能超过 ${PASSWORD_MAX_LENGTH} 位`);
     });
   });
 
@@ -774,12 +707,16 @@ describe('JWT Authentication Utils', () => {
       expect(payload.exp).toBeDefined();
     });
 
-    it('应该处理极长的密码', async () => {
-      const longPassword = 'A1!' + 'a'.repeat(1000);
-      const hash = await hashPassword(longPassword);
-      const isValid = await verifyPassword(longPassword, hash);
-
-      expect(isValid).toBe(true);
+    it('历史遗留的超长密码与仅空白特殊字符密码仍应能通过 verifyPassword 验证', async () => {
+      const legacyCases = [
+        'A1!' + 'a'.repeat(1000),
+        'LegacyPass1 ',
+        '  LeadingSpace1!  '
+      ];
+      for (const legacyPassword of legacyCases) {
+        const legacyHash = await createLegacyPasswordHash(legacyPassword);
+        expect(await verifyPassword(legacyPassword, legacyHash)).toBe(true);
+      }
     });
 
     it('应该处理极长的 JWT payload', async () => {

@@ -318,6 +318,7 @@ export const zhTW = {
 	setupSuccess: '密碼設定成功！正在跳轉...',
 	setupErrMismatch: '兩次輸入的密碼不一致',
 	setupErrLength: '密碼長度至少為 8 碼',
+	setupErrMaxLength: '密碼長度不能超過 128 碼',
 	setupErrUppercase: '密碼必須包含至少一個大寫字母',
 	setupErrLowercase: '密碼必須包含至少一個小寫字母',
 	setupErrNumber: '密碼必須包含至少一個數字',

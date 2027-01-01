@@ -11,7 +11,7 @@ describe('HTML page security headers', () => {
 	it.each(pages)('forbids other sites from framing the %s', async (_name, create) => {
 		const response = await create();
 		expect(response.headers.get('X-Frame-Options')).toBe('DENY');
-		expect(response.headers.get('Content-Security-Policy')).toBe("frame-ancestors 'none'");
+		expect(response.headers.get('Content-Security-Policy')).toBe("frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
 		expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
 	});
 

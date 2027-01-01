@@ -385,6 +385,7 @@ export function createRateLimitResponse(rateLimitInfo, request = null) {
 
 	let headers = {
 		'Content-Type': 'application/json',
+		'Cache-Control': 'no-store',
 		...getLanguageHeaders(request),
 		'Retry-After': retryAfter.toString(),
 		'X-RateLimit-Limit': rateLimitInfo.limit.toString(),
@@ -428,24 +429,117 @@ export function createRateLimitResponse(rateLimitInfo, request = null) {
 	);
 }
 
+function normalizeIpv4(candidate) {
+	if (!/^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/.test(candidate)) {
+		return null;
+	}
+	const parts = candidate.split('.');
+	for (const part of parts) {
+		const n = Number(part);
+		if (n < 0 || n > 255) {
+			return null;
+		}
+	}
+	return candidate;
+}
+
+function normalizeIpv6(candidate) {
+	if (!candidate.includes(':') || /[/\\?#@%\s[\]]/.test(candidate)) {
+		return null;
+	}
+	try {
+		const parsed = new URL(`http://[${candidate}]/`);
+		if (!parsed.hostname.startsWith('[') || !parsed.hostname.endsWith(']')) {
+			return null;
+		}
+		return parsed.hostname.slice(1, -1).toLowerCase();
+	} catch {
+		return null;
+	}
+}
+
+function normalizeIpCandidate(raw) {
+	if (typeof raw !== 'string') {
+		return null;
+	}
+	const trimmed = raw.trim();
+	if (!trimmed || trimmed.length > 64 || /\s/.test(trimmed)) {
+		return null;
+	}
+
+	const startsWithBracket = trimmed.startsWith('[');
+	const endsWithBracket = trimmed.endsWith(']');
+	if (startsWithBracket !== endsWithBracket) {
+		return null;
+	}
+	if (startsWithBracket) {
+		// 带成对方括号时仅接受合法 IPv6 字面量
+		return normalizeIpv6(trimmed.slice(1, -1));
+	}
+
+	if (trimmed.includes(':')) {
+		return normalizeIpv6(trimmed);
+	}
+	return normalizeIpv4(trimmed);
+}
+
+function isLocalLoopbackRequest(request) {
+	if (!request?.url) {
+		return false;
+	}
+	try {
+		const rawHost = new URL(request.url).hostname.trim().toLowerCase().replace(/\.+$/, '');
+		if (!rawHost) {
+			return false;
+		}
+		if (rawHost === 'localhost' || rawHost.endsWith('.localhost')) {
+			return true;
+		}
+		const normalizedIp = normalizeIpCandidate(rawHost);
+		if (!normalizedIp) {
+			return false;
+		}
+		// IPv4 回环网段 127.0.0.0/8 或 IPv6 回环 ::1（排除未指定地址 0.0.0.0）
+		return normalizedIp === '::1' || normalizedIp.startsWith('127.');
+	} catch {
+		return false;
+	}
+}
+
 /**
  * 从请求中提取客户端标识
+ * 生产环境仅信任 Cloudflare 边缘写入的 CF-Connecting-IP，防止客户端伪造代理头绕过频控；
+ * 仅在显式开启 allowProxyHeaders 或本地回环地址（localhost / *.localhost / 127.0.0.0/8 / ::1）时
+ * 才允许回退到 X-Real-IP / X-Forwarded-For。
  * @param {Request} request - HTTP 请求对象
  * @param {string} type - 标识类型 ('ip' | 'token' | 'combined')
+ * @param {Object} [options] - 可选配置
+ * @param {boolean} [options.allowProxyHeaders=false] - 是否显式允许回退至 X-Real-IP / X-Forwarded-For
  * @returns {string} 客户端标识
  */
-export function getClientIdentifier(request, type = 'ip') {
+export function getClientIdentifier(request, type = 'ip', options = {}) {
+	const cfIp = normalizeIpCandidate(request?.headers?.get?.('CF-Connecting-IP'));
+
 	switch (type) {
-		case 'ip':
-			return (
-				request.headers.get('CF-Connecting-IP') ||
-				request.headers.get('X-Real-IP') ||
-				request.headers.get('X-Forwarded-For')?.split(',')[0] ||
-				'unknown'
-			);
+		case 'ip': {
+			if (cfIp) {
+				return cfIp;
+			}
+			if (options?.allowProxyHeaders === true || isLocalLoopbackRequest(request)) {
+				const realIp = normalizeIpCandidate(request?.headers?.get?.('X-Real-IP'));
+				if (realIp) {
+					return realIp;
+				}
+				const forwardedFirst = normalizeIpCandidate(request?.headers?.get?.('X-Forwarded-For')?.split(',')[0]);
+				if (forwardedFirst) {
+					return forwardedFirst;
+				}
+			}
+			return 'unknown';
+		}
 
 		case 'token': {
-			const authHeader = request.headers.get('Authorization');
+			const authHeader = request?.headers?.get?.('Authorization');
 			if (authHeader && authHeader.startsWith('Bearer ')) {
 				const token = authHeader.substring(7);
 				return `token:${token.substring(0, 16)}`;
@@ -454,8 +548,8 @@ export function getClientIdentifier(request, type = 'ip') {
 		}
 
 		case 'combined': {
-			const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-			const auth = request.headers.get('Authorization');
+			const ip = getClientIdentifier(request, 'ip', options);
+			const auth = request?.headers?.get?.('Authorization');
 			if (auth && auth.startsWith('Bearer ')) {
 				const token = auth.substring(7);
 				return `${ip}:${token.substring(0, 16)}`;
@@ -464,7 +558,7 @@ export function getClientIdentifier(request, type = 'ip') {
 		}
 
 		default:
-			return request.headers.get('CF-Connecting-IP') || 'unknown';
+			return cfIp || 'unknown';
 	}
 }
 
