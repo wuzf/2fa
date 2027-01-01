@@ -322,7 +322,7 @@ const otp = binary % 1000000;
 **关键特性**:
 
 - JWT tokens 存储在 HttpOnly, Secure, SameSite=Strict cookies
-- Token 默认有效期 30 天（可在设置中自定义），剩余不足 7 天时自动续期
+- Token 默认有效期 30 天（可在设置中自定义 1–365 天）；有效期 `>= 4` 天时剩余不足 `Math.floor(有效期 / 4)` 天触发自动续期（默认 30 天对应 7 天），`1–3` 天按总有效期的 `1/4` 比例计算（例如 1 天对应 6 小时）
 - 首次使用通过 `/setup` 设置密码
 
 #### 加密模块 (`utils/encryption.js`)

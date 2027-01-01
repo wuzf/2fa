@@ -130,51 +130,51 @@ Set-Cookie: auth_token=<NEW_JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-A
 
 限流列表示当前应用代码实际调用的限流规则；`-` 表示没有显式调用应用限流。各类操作分别计数，计数方式见 [Rate Limiting](#rate-limiting)。
 
-| 端点                                               | 方法   | 认证 | 限流   | 描述                         |
-| -------------------------------------------------- | ------ | ---- | ------ | ---------------------------- |
-| `/api/setup`                                       | POST   | ❌   | 5/min  | 首次设置                     |
-| [/api/time](#获取服务端时间)                       | GET    | ❌   | -      | 获取 Worker Unix 毫秒时间    |
-| [/api/secrets](#获取所有密钥)                      | GET    | ✅   | -      | 获取所有密钥                 |
-| [/api/secrets](#添加新密钥)                        | POST   | ✅   | -      | 添加新密钥                   |
-| [/api/secrets/{id}](#更新密钥)                     | PUT    | ✅   | -      | 更新指定密钥                 |
-| [/api/secrets/{id}](#删除密钥)                     | DELETE | ✅   | 10/min | 删除指定密钥                 |
-| [/api/secrets/{id}/counter](#递增-hotp-计数器)     | POST   | ✅   | -      | 递增 HOTP 计数器             |
-| [/api/secrets/counters/compact](#压实-hotp-计数器) | POST   | ✅   | -      | 回滚前压实 HOTP 计数器       |
-| [/api/secrets/batch](#批量添加密钥)                | POST   | ✅   | 20/5m  | 批量添加密钥                 |
-| [/api/secrets/export](#批量导出密钥)               | POST   | ✅   | 10/min | 导出标准 TXT/JSON/CSV/HTML   |
-| [/api/backup](#手动触发备份)                       | POST   | ✅   | 10/min | 手动触发备份                 |
-| [/api/backup](#获取备份列表)                       | GET    | ✅   | -      | 获取备份列表                 |
-| [/api/backup/export/{backupKey}](#导出备份)        | GET    | ✅   | -      | 导出指定备份                 |
-| [/api/backup/restore](#恢复备份)                   | POST   | ✅   | -      | 恢复或预览指定备份           |
-| `/api/change-password`                             | POST   | ✅   | 10/min | 修改密码                     |
-| `/api/settings`                                    | GET    | ✅   | -      | 获取系统设置                 |
-| `/api/settings`                                    | POST   | ✅   | 10/min | 保存系统设置                 |
-| `/api/webdav/config`                               | GET    | ✅   | -      | 获取 WebDAV 目标             |
-| `/api/webdav/config`                               | POST   | ✅   | 10/min | 新增或更新 WebDAV 目标       |
-| `/api/webdav/config?id={id}`                       | DELETE | ✅   | 10/min | 删除 WebDAV 目标             |
-| `/api/webdav/test`                                 | POST   | ✅   | 10/min | 测试 WebDAV 连接和写入       |
-| `/api/webdav/toggle`                               | POST   | ✅   | 10/min | 启用或禁用 WebDAV 目标       |
-| `/api/s3/config`                                   | GET    | ✅   | -      | 获取 S3 目标                 |
-| `/api/s3/config`                                   | POST   | ✅   | 10/min | 新增或更新 S3 目标           |
-| `/api/s3/config?id={id}`                           | DELETE | ✅   | 10/min | 删除 S3 目标                 |
-| `/api/s3/test`                                     | POST   | ✅   | 10/min | 测试 S3 连接和写入           |
-| `/api/s3/toggle`                                   | POST   | ✅   | 10/min | 启用或禁用 S3 目标           |
-| `/api/onedrive/config`                             | GET    | ✅   | -      | 获取 OneDrive 目标           |
-| `/api/onedrive/config`                             | POST   | ✅   | 10/min | 保存 OneDrive 目标           |
-| `/api/onedrive/config?id={id}`                     | DELETE | ✅   | 10/min | 删除 OneDrive 目标           |
-| `/api/onedrive/toggle`                             | POST   | ✅   | 10/min | 启用或禁用 OneDrive 目标     |
-| `/api/onedrive/oauth/start`                        | POST   | ✅   | 10/min | 启动 OneDrive OAuth          |
-| `/api/onedrive/oauth/callback`                     | GET    | ❌   | -      | OneDrive OAuth 回调          |
-| `/api/gdrive/config`                               | GET    | ✅   | -      | 获取 Google Drive 目标       |
-| `/api/gdrive/config`                               | POST   | ✅   | 10/min | 保存 Google Drive 目标       |
-| `/api/gdrive/config?id={id}`                       | DELETE | ✅   | 10/min | 删除 Google Drive 目标       |
-| `/api/gdrive/toggle`                               | POST   | ✅   | 10/min | 启用或禁用 Google Drive 目标 |
-| `/api/gdrive/oauth/start`                          | POST   | ✅   | 10/min | 启动 Google Drive OAuth      |
-| `/api/gdrive/oauth/callback`                       | GET    | ❌   | -      | Google Drive OAuth 回调      |
-| [/api/login](#获取认证-token)                      | POST   | ❌   | 5/min  | 用户登录                     |
-| [/api/logout](#退出登录)                           | POST   | ❌   | 10/min | 退出登录（清除 Cookie）      |
-| [/api/refresh-token](#token-刷新)                  | POST   | ✅   | -      | 刷新 Token                   |
-| [/otp/{secret}](#生成-otp)                         | GET    | ❌   | -      | 公开 OTP 生成                |
+| 端点                                               | 方法   | 认证 | 限流    | 描述                             |
+| -------------------------------------------------- | ------ | ---- | ------- | -------------------------------- |
+| `/api/setup`                                       | POST   | ❌   | 5/min   | 首次设置                         |
+| [/api/time](#获取服务端时间)                       | GET    | ❌   | -       | 获取 Worker Unix 毫秒时间        |
+| [/api/secrets](#获取所有密钥)                      | GET    | ✅   | -       | 获取所有密钥                     |
+| [/api/secrets](#添加新密钥)                        | POST   | ✅   | -       | 添加新密钥                       |
+| [/api/secrets/{id}](#更新密钥)                     | PUT    | ✅   | -       | 更新指定密钥                     |
+| [/api/secrets/{id}](#删除密钥)                     | DELETE | ✅   | 10/min  | 删除指定密钥                     |
+| [/api/secrets/{id}/counter](#递增-hotp-计数器)     | POST   | ✅   | -       | 递增 HOTP 计数器                 |
+| [/api/secrets/counters/compact](#压实-hotp-计数器) | POST   | ✅   | -       | 回滚前压实 HOTP 计数器           |
+| [/api/secrets/batch](#批量添加密钥)                | POST   | ✅   | 20/5m   | 批量添加密钥                     |
+| [/api/secrets/export](#批量导出密钥)               | POST   | ✅   | 10/min  | 导出标准 TXT/JSON/CSV/HTML       |
+| [/api/backup](#手动触发备份)                       | POST   | ✅   | 10/min  | 手动触发备份                     |
+| [/api/backup](#获取备份列表)                       | GET    | ✅   | -       | 获取备份列表                     |
+| [/api/backup/export/{backupKey}](#导出备份)        | GET    | ✅   | 10/min  | 导出指定备份                     |
+| [/api/backup/restore](#恢复备份)                   | POST   | ✅   | 10/min  | 恢复或预览指定备份（预览不限流） |
+| `/api/change-password`                             | POST   | ✅   | 10/min  | 修改密码                         |
+| `/api/settings`                                    | GET    | ✅   | -       | 获取系统设置                     |
+| `/api/settings`                                    | POST   | ✅   | 180/min | 保存系统设置                     |
+| `/api/webdav/config`                               | GET    | ✅   | -       | 获取 WebDAV 目标                 |
+| `/api/webdav/config`                               | POST   | ✅   | 10/min  | 新增或更新 WebDAV 目标           |
+| `/api/webdav/config?id={id}`                       | DELETE | ✅   | 10/min  | 删除 WebDAV 目标                 |
+| `/api/webdav/test`                                 | POST   | ✅   | 10/min  | 测试 WebDAV 连接和写入           |
+| `/api/webdav/toggle`                               | POST   | ✅   | 10/min  | 启用或禁用 WebDAV 目标           |
+| `/api/s3/config`                                   | GET    | ✅   | -       | 获取 S3 目标                     |
+| `/api/s3/config`                                   | POST   | ✅   | 10/min  | 新增或更新 S3 目标               |
+| `/api/s3/config?id={id}`                           | DELETE | ✅   | 10/min  | 删除 S3 目标                     |
+| `/api/s3/test`                                     | POST   | ✅   | 10/min  | 测试 S3 连接和写入               |
+| `/api/s3/toggle`                                   | POST   | ✅   | 10/min  | 启用或禁用 S3 目标               |
+| `/api/onedrive/config`                             | GET    | ✅   | -       | 获取 OneDrive 目标               |
+| `/api/onedrive/config`                             | POST   | ✅   | 10/min  | 保存 OneDrive 目标               |
+| `/api/onedrive/config?id={id}`                     | DELETE | ✅   | 10/min  | 删除 OneDrive 目标               |
+| `/api/onedrive/toggle`                             | POST   | ✅   | 10/min  | 启用或禁用 OneDrive 目标         |
+| `/api/onedrive/oauth/start`                        | POST   | ✅   | 10/min  | 启动 OneDrive OAuth              |
+| `/api/onedrive/oauth/callback`                     | GET    | ❌   | 10/min  | OneDrive OAuth 回调              |
+| `/api/gdrive/config`                               | GET    | ✅   | -       | 获取 Google Drive 目标           |
+| `/api/gdrive/config`                               | POST   | ✅   | 10/min  | 保存 Google Drive 目标           |
+| `/api/gdrive/config?id={id}`                       | DELETE | ✅   | 10/min  | 删除 Google Drive 目标           |
+| `/api/gdrive/toggle`                               | POST   | ✅   | 10/min  | 启用或禁用 Google Drive 目标     |
+| `/api/gdrive/oauth/start`                          | POST   | ✅   | 10/min  | 启动 Google Drive OAuth          |
+| `/api/gdrive/oauth/callback`                       | GET    | ❌   | 10/min  | Google Drive OAuth 回调          |
+| [/api/login](#获取认证-token)                      | POST   | ❌   | 5/min   | 用户登录                         |
+| [/api/logout](#退出登录)                           | POST   | ❌   | 10/min  | 退出登录（清除 Cookie）          |
+| [/api/refresh-token](#token-刷新)                  | POST   | ✅   | 10/min  | 刷新 Token                       |
+| [/otp/{secret}](#生成-otp)                         | GET    | ❌   | -       | 公开 OTP 生成                    |
 
 ---
 
@@ -1596,11 +1596,11 @@ OneDrive 和 Google Drive 使用同一套目标管理模型:
 
 **密码规则**:
 
-- 长度至少 8 位
+- 长度 8–128 位
 - 至少包含 1 个大写字母
 - 至少包含 1 个小写字母
 - 至少包含 1 个数字
-- 至少包含 1 个特殊字符
+- 至少包含 1 个非空白特殊字符（空格、制表符等空白字符不计为特殊字符；历史已有密码登录与改密验证不受新规则影响）
 
 **成功响应** (200 OK):
 
@@ -2012,23 +2012,26 @@ Cache-Control: no-store
 
 当前由各处理函数显式调用限流，并未在路由入口统一限流。实际调用的规则如下：
 
-| 操作                                                       | 限流规则 | 窗口时间 | 预设名称    |
-| ---------------------------------------------------------- | -------- | -------- | ----------- |
-| 登录、首次设置                                             | 5 次     | 1 分钟   | `login`     |
-| 退出登录、修改密码、保存系统设置                           | 10 次    | 1 分钟   | `sensitive` |
-| 删除密钥、手动触发备份                                     | 10 次    | 1 分钟   | `sensitive` |
-| WebDAV/S3 保存、删除、连接测试、切换启用状态               | 10 次    | 1 分钟   | `sensitive` |
-| OneDrive/Google Drive 保存、删除、切换启用状态、启动 OAuth | 10 次    | 1 分钟   | `sensitive` |
-| 批量添加密钥 (`POST /api/secrets/batch`)                   | 20 次    | 5 分钟   | `bulk`      |
-| 批量导出密钥 (`POST /api/secrets/export`)                  | 10 次    | 1 分钟   | `sensitive` |
+| 操作                                                       | 限流规则 | 窗口时间 | 预设名称                         |
+| ---------------------------------------------------------- | -------- | -------- | -------------------------------- |
+| 登录、首次设置                                             | 5 次     | 1 分钟   | `login`                          |
+| 退出登录、令牌刷新、修改密码                               | 10 次    | 1 分钟   | `sensitive`                      |
+| 保存系统设置 (`POST /api/settings`)                        | 180 次   | 1 分钟   | `sensitive`（自定义 180 次上限） |
+| 删除密钥、手动触发备份、备份导出、备份恢复（非预览）       | 10 次    | 1 分钟   | `sensitive`                      |
+| WebDAV/S3 保存、删除、连接测试、切换启用状态               | 10 次    | 1 分钟   | `sensitive`                      |
+| OneDrive/Google Drive 保存、删除、切换启用状态、启动 OAuth | 10 次    | 1 分钟   | `sensitive`                      |
+| OneDrive/Google Drive OAuth 回调                           | 10 次    | 1 分钟   | `sensitive`                      |
+| 批量添加密钥 (`POST /api/secrets/batch`)                   | 20 次    | 5 分钟   | `bulk`                           |
+| 批量导出密钥 (`POST /api/secrets/export`)                  | 10 次    | 1 分钟   | `sensitive`                      |
+| Favicon 代理 (`GET /api/favicon/{domain}`)                 | 120 次   | 1 分钟   | 自定义滑动窗口                   |
 
-每类操作用 `scopedRateLimitKey(操作名, IP)` 生成自己的键（如 `login:<IP>`、`settings:<IP>`、`export:<IP>`），记录在 `ratelimit:v2:<键>`，因此一类操作不会用掉另一类的配额，例如连续删除账户不会挡住登录。同一类的多个接口共用一个计数：WebDAV 的保存、删除、连接测试、切换启用状态共用 `webdav:<IP>`，S3、OneDrive、Google Drive 同理。
+每类操作用 `scopedRateLimitKey(操作名, IP)` 生成自己的键（如 `login:<IP>`、`settings:<IP>`、`export:<IP>`），记录在 `ratelimit:v2:<键>`，因此一类操作不会用掉另一类的配额，例如连续删除账户不会挡住登录。同一类的多个接口共用一个计数：WebDAV 的保存、删除、连接测试、切换启用状态共用 `webdav:<IP>`，S3 同理；OneDrive、Google Drive 的保存、删除、切换启用状态与启动 OAuth 共用 `onedrive:<IP>` / `gdrive:<IP>`，而公开的 OAuth 回调分别使用独立的 `onedrive-oauth-callback:<IP>` / `gdrive-oauth-callback:<IP>`，不会消耗管理操作配额。
 
-密钥读取/新增/更新、HOTP 计数器操作、备份列表/导出/恢复、系统设置和云盘配置读取、时间校准、Token 刷新、OAuth 回调、Favicon 代理以及公开 OTP 生成，当前没有显式应用限流。`api`（30 次 / 分钟）和 `global`（100 次 / 分钟）虽然定义在预设中，但当前路由未使用这些预设。
+密钥读取/新增/更新、HOTP 计数器操作、备份列表与恢复预览、系统设置和云盘配置读取、时间校准以及公开 OTP 生成，当前没有显式应用限流。`api`（30 次 / 分钟）和 `global`（100 次 / 分钟）虽然定义在预设中，但当前路由未使用这些预设。
 
 ### 限流响应头
 
-登录和首次设置的成功响应包含以下三个响应头。由限流器生成的 429 响应还包含 `Retry-After` 和 `X-RateLimit-Algorithm`；其他响应不保证携带限流头。
+登录、首次设置和令牌刷新的成功响应包含以下三个响应头。由限流器生成的 429 响应还包含 `Retry-After`、`X-RateLimit-Algorithm` 与 `Cache-Control: no-store`；其他响应不保证携带限流头。
 
 ```http
 X-RateLimit-Limit: 5
@@ -2094,7 +2097,8 @@ X-RateLimit-Algorithm: sliding-window
 **实现说明**:
 
 - 基于 Cloudflare KV 存储限流状态
-- 客户端 IP 优先取 `CF-Connecting-IP`，其次为 `X-Real-IP`、`X-Forwarded-For` 的首项；缺失时使用 `unknown`。限流键为 `操作名:IP`，每类操作单独计数
+- 客户端 IP 默认仅信任经严格校验与规范化的 `CF-Connecting-IP`（IPv4 拒绝前导零，IPv6 按 RFC 5952 归并唯一键），缺失或非法时使用 `unknown`；仅在本机回环地址（`localhost`、`*.localhost`、`127.0.0.0/8`、`::1`）或显式启用代理头回退时使用 `X-Real-IP` / `X-Forwarded-For` 的首项。限流键为 `操作名:IP`，每类操作单独计数
+- 缺少 `no-store` 指令的敏感动态非 `OPTIONS` 响应（`/api/*` 排除 `/api/favicon/*`、`/mcp`、带密钥 `/otp/<secret>` 与初始化跳转）统一补齐 `Cache-Control: no-store`（已有 `no-store` 的响应原样保留）；未自带 HSTS 的非本机/非 IP HTTPS 主机响应统一附加 `Strict-Transport-Security: max-age=15552000`（不含 `includeSubDomains` / `preload`；浏览器会记住该主机名 180 天仅通过 HTTPS 访问，并对同主机名下所有端口生效）
 - KV 自动过期机制确保窗口状态自动清理
 - 限流检查失败时采用 "fail open" 策略（允许请求通过，不影响正常用户）
 

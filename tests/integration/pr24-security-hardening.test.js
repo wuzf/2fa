@@ -15,7 +15,6 @@ import { getSettingsCode } from '../../src/ui/scripts/settings.js';
 import { applyEdgeResponseHeaders } from '../../src/utils/security.js';
 import { createJsonResponse } from '../../src/utils/response.js';
 import { RATE_LIMIT_PRESETS } from '../../src/utils/rateLimit.js';
-import { getBuildId } from '../../src/utils/build.js';
 
 const EXPECTED_HSTS = 'max-age=15552000';
 
@@ -484,11 +483,13 @@ describe('PR #24 后续健壮性与边界加固集成测试', () => {
 			expect(faviconRes.headers.get('Cache-Control')).not.toContain('no-store');
 			expect(faviconRes.headers.get('Strict-Transport-Security')).toBe(EXPECTED_HSTS);
 
-			// 生产 /modules/*.js 保持 public, max-age=3600 不被覆盖为 no-store
-			const buildId = getBuildId();
-			if (buildId) {
+			// 生产 /modules/*.js 保持 public, max-age=3600 不被覆盖为 no-store（显式注入构建号确保断言真实执行）
+			const prevBuildId = globalThis.__2FA_BUILD_ID__;
+			const testBuildId = 'test-build-id-pr24';
+			globalThis.__2FA_BUILD_ID__ = testBuildId;
+			try {
 				const modRes = await worker.fetch(
-					new Request(`https://2fa.example.com/modules/export.js?build=${encodeURIComponent(buildId)}`, {
+					new Request(`https://2fa.example.com/modules/export.js?build=${encodeURIComponent(testBuildId)}`, {
 						headers: { Cookie: `auth_token=${token}` },
 					}),
 					env,
@@ -496,6 +497,12 @@ describe('PR #24 后续健壮性与边界加固集成测试', () => {
 				expect(modRes.status).toBe(200);
 				expect(modRes.headers.get('Cache-Control')).toBe('public, max-age=3600');
 				expect(modRes.headers.get('Strict-Transport-Security')).toBe(EXPECTED_HSTS);
+			} finally {
+				if (prevBuildId === undefined) {
+					delete globalThis.__2FA_BUILD_ID__;
+				} else {
+					globalThis.__2FA_BUILD_ID__ = prevBuildId;
+				}
 			}
 
 			// CORS 预检在正式 HTTPS 域名下附带 HSTS，保留 Access-Control-Max-Age
@@ -554,6 +561,18 @@ describe('PR #24 后续健壮性与边界加固集成测试', () => {
 			expect(unchanged).toBe(withExistingHsts);
 			expect(unchanged.headers.get('Strict-Transport-Security')).toBe('max-age=86400');
 			expect(unchanged.headers.get('Cache-Control')).toBe('private, no-store');
+
+			// 主题公开静态资源 (/theme-assets/*) 保持长缓存不被覆盖为 no-store，同时附带 HSTS
+			const themeAssetReq = new Request('https://2fa.example.com/theme-assets/demo/logo.png', { method: 'GET' });
+			const themeAssetRes = applyEdgeResponseHeaders(
+				themeAssetReq,
+				new Response('png', {
+					status: 200,
+					headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000, immutable' },
+				}),
+			);
+			expect(themeAssetRes.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
+			expect(themeAssetRes.headers.get('Strict-Transport-Security')).toBe(EXPECTED_HSTS);
 
 			// createJsonResponse 允许小写 cache-control 显式覆盖默认 no-store
 			const customCache = createJsonResponse({ ok: true }, 200, req, { 'cache-control': 'no-cache' });

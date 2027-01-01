@@ -426,7 +426,14 @@ describe('homepage configuration reads', () => {
 			appearance.resolve();
 			await rendering;
 		}
-		const expected = { customCodes, appearance: saved.active, buildId: 'fixture-build-2026', safeMode: false, lazyLoad: true };
+		const expected = {
+			customCodes,
+			appearance: saved.active,
+			buildId: 'fixture-build-2026',
+			safeMode: false,
+			lazyLoad: true,
+			agentStoreBound: true,
+		};
 		expect(createMainPage).toHaveBeenCalledExactlyOnceWith(expected);
 		expect(await (await rendering).json()).toEqual(expected);
 		expect(h.requests).toHaveLength(1);
@@ -457,6 +464,7 @@ describe('homepage configuration reads', () => {
 			buildId: 'fixture-build-2026',
 			safeMode: false,
 			lazyLoad: true,
+			agentStoreBound: true,
 		};
 		expect(response.status).toBe(200);
 		expect(createMainPage).toHaveBeenCalledExactlyOnceWith(expected);

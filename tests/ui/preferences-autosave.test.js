@@ -22,14 +22,30 @@ function createHarness({ settings = { jwtExpiryDays: 30, maxBackups: 100, defaul
 	const elements = new Map();
 	for (const match of html.matchAll(/<(?:input|select|p)\b([^>]*\bid="([^"]+)"[^>]*)>/g)) {
 		const attributes = Object.fromEntries([...match[1].matchAll(/([\w-]+)="([^"]*)"/g)].map((a) => [a[1], a[2]]));
+		const dataset = {};
+		for (const [attrName, attrValue] of Object.entries(attributes)) {
+			if (attrName.startsWith('data-')) {
+				const key = attrName.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+				dataset[key] = attrValue;
+			}
+		}
+		const strippedKeyValues = match[1].replace(/[\w-]+="[^"]*"/g, ' ');
 		elements.set(match[2], {
 			attributes,
+			dataset,
+			checked: Object.hasOwn(attributes, 'checked') || /(?:^|\s)checked(?=\s|\/|$)/i.test(strippedKeyValues),
 			value: attributes.value || '',
 			textContent: '',
 			className: attributes.class || '',
 			style: {},
 			setAttribute(name, value) {
-				this.attributes[name] = value;
+				const normalizedName = String(name).toLowerCase();
+				const normalizedValue = String(value);
+				this.attributes[normalizedName] = normalizedValue;
+				if (normalizedName.startsWith('data-')) {
+					const key = normalizedName.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+					this.dataset[key] = normalizedValue;
+				}
 			},
 		});
 	}
