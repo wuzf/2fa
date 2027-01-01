@@ -443,7 +443,13 @@ export function getAuthCode() {
             headers: languageRequestHeaders({ 'X-Requested-With': 'XMLHttpRequest' }),
             signal
           });
-          return { response, data: response.ok ? null : await response.json().catch(() => ({})) };
+          if (response.ok) {
+            if (typeof response.text === 'function') {
+              await response.text().catch(() => '');
+            }
+            return { response, data: null };
+          }
+          return { response, data: await response.json().catch(() => ({})) };
         });
         if (sessionGeneration !== secretSessionGeneration) return false;
 

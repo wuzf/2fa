@@ -249,6 +249,10 @@ export function getBackupCode() {
         if (!response.ok) {
           throw await readBackupErrorResponse(response);
         }
+        // 消费成功响应体，避免 no-store 分块流在浏览器中滞留未完结
+        if (typeof response.text === 'function') {
+          await response.text().catch(() => '');
+        }
         showCenterToast('✅', t('backupCreatedSuccess'));
         await loadBackupList();
       } catch (error) {
