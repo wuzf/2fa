@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Window } from 'happy-dom';
 
+import { getBaseStyles } from '../../src/ui/styles/base.js';
 import { getWorkspaceStyles } from '../../src/ui/styles/workspace.js';
 import { getAppearanceStyles } from '../../src/ui/styles/appearance.js';
 
@@ -49,5 +50,23 @@ describe('official theme search row', () => {
 	it('keeps the same spacing inside a custom appearance layout', () => {
 		// That layout zeroed the margin; the row's padding needs the same negative margin there.
 		expect(getAppearanceStyles()).toContain('.appearance-layout .search-section {margin:-12px 0;}');
+	});
+
+	it('sits below the action menu overlay so opening the FAB dims the sticky search row', () => {
+		const window = new Window();
+		windows.push(window);
+		window.happyDOM.setWindowSize({ width: 390, height: 900 });
+		window.document.head.innerHTML = '<style></style>';
+		window.document.querySelector('style').textContent = `${getBaseStyles()}\n${getWorkspaceStyles()}`;
+		window.document.body.className = 'fluent-app';
+		window.document.body.innerHTML =
+			'<div class="container"><div class="content"><div class="search-section"></div><div class="menu-overlay show"></div></div></div><div class="action-menu-float"></div>';
+
+		const searchZ = Number(window.getComputedStyle(window.document.querySelector('.search-section')).zIndex);
+		const overlayZ = Number(window.getComputedStyle(window.document.querySelector('.menu-overlay')).zIndex);
+		const fabZ = Number(window.getComputedStyle(window.document.querySelector('.action-menu-float')).zIndex);
+
+		expect(overlayZ).toBeGreaterThan(searchZ);
+		expect(fabZ).toBeGreaterThan(overlayZ);
 	});
 });

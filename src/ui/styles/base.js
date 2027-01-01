@@ -582,7 +582,7 @@ export function getBaseStyles() {
       color: var(--danger-dark);
     }
 
-    /* 背景遮罩 */
+    /* 背景遮罩（高于吸顶搜索栏与离线横幅，低于悬浮操作菜单 1001） */
     .menu-overlay {
       position: fixed;
       top: 0;
@@ -593,7 +593,7 @@ export function getBaseStyles() {
       opacity: 0;
       visibility: hidden;
       transition: all 0.3s ease;
-      z-index: 1;
+      z-index: 1000;
     }
 
     .menu-overlay.show {

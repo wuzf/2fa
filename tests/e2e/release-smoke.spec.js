@@ -213,8 +213,14 @@ test('release smoke: full end-to-end user flows on built Worker in real Chromium
 			if (msg.type() === 'error') {
 				const text = msg.text();
 				const locationUrl = msg.location()?.url || '';
-				// Ignore Chromium's network error ONLY for external URLs explicitly aborted by context.route above.
-				if (text === 'Failed to load resource: net::ERR_FAILED' && blockedExternalUrls.has(locationUrl)) {
+				// Ignore Chromium's network or SW-fallback 404 error ONLY for external URLs explicitly aborted by context.route above.
+				// After the Service Worker claims the page (e.g. following Step 8 reload), aborted cross-origin fetches like the
+				// GitHub update check are caught by serviceworker.js and turned into a synthetic 404 response.
+				if (
+					blockedExternalUrls.has(locationUrl) &&
+					(text === 'Failed to load resource: net::ERR_FAILED' ||
+						text === 'Failed to load resource: the server responded with a status of 404 (Not Found)')
+				) {
 					return;
 				}
 				// Ignore expected headless camera-unavailable logs while opening #qrScanModal in Step 3.
@@ -342,10 +348,10 @@ test('release smoke: full end-to-end user flows on built Worker in real Chromium
 		await test.step('3. QR upload and clipboard paste direct save (Issue #25)', async () => {
 			allowExpectedCameraError = true;
 			try {
-				const qrUploadPng = await QRCode.toBuffer(
-					`otpauth://totp/QRUpload:upload@example.test?issuer=QRUpload&secret=${SEEDS.qrUpload}`,
-					{ width: 320, margin: 4 },
-				);
+				const qrUploadPng = await QRCode.toBuffer(`otpauth://totp/QRUpload:upload@example.test?issuer=QRUpload&secret=${SEEDS.qrUpload}`, {
+					width: 320,
+					margin: 4,
+				});
 				await openFabAction(page, 'fabScanQR');
 				await waitForModalVisible(page, '#qrScanModal');
 				await Promise.all([
@@ -361,10 +367,10 @@ test('release smoke: full end-to-end user flows on built Worker in real Chromium
 				await expect(cardByService(page, 'QRUpload').locator('[data-part="code"]')).toHaveText(/^\d{6}$/);
 
 				// 3b. Paste QR screenshot via Ctrl+V paste event inside scanner modal
-				const qrPastePng = await QRCode.toBuffer(
-					`otpauth://totp/QRPaste:paste@example.test?issuer=QRPaste&secret=${SEEDS.qrPaste}`,
-					{ width: 320, margin: 4 },
-				);
+				const qrPastePng = await QRCode.toBuffer(`otpauth://totp/QRPaste:paste@example.test?issuer=QRPaste&secret=${SEEDS.qrPaste}`, {
+					width: 320,
+					margin: 4,
+				});
 				await openFabAction(page, 'fabScanQR');
 				await waitForModalVisible(page, '#qrScanModal');
 				const pasteResponsePromise = page.waitForResponse(
@@ -438,10 +444,7 @@ test('release smoke: full end-to-end user flows on built Worker in real Chromium
 			await waitForModalVisible(page, '#encryptedExportModal');
 			await page.locator('#encryptedExportPassword').fill(EXPORT_PASSWORD);
 			await page.locator('#encryptedExportConfirmPassword').fill(EXPORT_PASSWORD);
-			const [encryptedDownload] = await Promise.all([
-				page.waitForEvent('download'),
-				page.locator('#encryptedExportSubmitBtn').click(),
-			]);
+			const [encryptedDownload] = await Promise.all([page.waitForEvent('download'), page.locator('#encryptedExportSubmitBtn').click()]);
 			const encryptedText = await readDownloadText(encryptedDownload);
 			expect(encryptedText).not.toContain(SEEDS.totp);
 			const envelope = JSON.parse(encryptedText);
@@ -580,11 +583,7 @@ test('release smoke: full end-to-end user flows on built Worker in real Chromium
 				(res) => res.url().endsWith('/api/settings') && res.request().method() === 'GET' && res.status() === 200,
 			);
 			await waitForModalHidden(page, '#restoreModal');
-			const [, postRestoreSecretsRes] = await Promise.all([
-				restoreReloadPromise,
-				postRestoreSecretsPromise,
-				postRestoreSettingsPromise,
-			]);
+			const [, postRestoreSecretsRes] = await Promise.all([restoreReloadPromise, postRestoreSecretsPromise, postRestoreSettingsPromise]);
 			const restoredSecrets = await postRestoreSecretsRes.json();
 			expect(Array.isArray(restoredSecrets) ? restoredSecrets.map((s) => s.name) : []).toEqual(
 				expect.arrayContaining(ALL_EXPECTED_SERVICES),
